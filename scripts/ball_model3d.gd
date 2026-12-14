@@ -1,9 +1,9 @@
 class_name BallModel
 extends Node3D
-## The morph ball (an original design): six bronze armour panels on a cube-
-## sphere, each with a raised centre plate, over a glowing energy core that
-## shows through the seams. Gold studs where three seams meet. The panels
-## breathe outward with speed and pop on a bomb; the core pulses.
+## The morph ball (an original design): six flush bronze armour panels on a
+## smooth cube-sphere, each with an inlaid glowing ring, over an energy core
+## that shows through hairline seams. Flush gold caps where seams meet. The
+## seams glow brighter with speed; panels pop open briefly on a bomb/boost.
 ## Draw calls: 6 panels + studs + core.
 
 var r := 0.4
@@ -45,14 +45,14 @@ func _ready() -> void:
 	for ax: Vector3 in AXES:
 		var st := SurfaceTool.new()
 		st.begin(Mesh.PRIMITIVE_TRIANGLES)
-		_panel(st, ax, r * 0.955, r * 0.82, 0.085, 10)
+		_panel(st, ax, r * 0.96, r * 0.84, 0.045, 12)
 		st.generate_tangents()
 		var pm := st.commit()
 		pm.surface_set_material(0, armor)
-		# Glowing ring set into the raised centre plate.
+		# Glowing ring inlaid at the panel centre.
 		var gs := SurfaceTool.new()
 		gs.begin(Mesh.PRIMITIVE_TRIANGLES)
-		var R := r * 0.955 * 1.035 + 0.002
+		var R := r * 0.96 + 0.0015
 		var ring: Array = []
 		for rho in [0.2, 0.15]:
 			ring.append(Vector2(rho * r, sqrt(R * R - rho * r * rho * r)))
@@ -75,7 +75,12 @@ func _ready() -> void:
 				var d := Vector3(sx, sy, sz).normalized()
 				var b := Basis.looking_at(-d, d.cross(Vector3.RIGHT).normalized() if absf(d.x) < 0.9 else Vector3.UP)
 				# Lathe runs along local Z; looking_at(-d) points local -Z at -d, so +Z is outward.
-				MeshGen.lathe(st2, Transform3D(b, d * r * 0.86), [Vector2(0.075, 0.0), Vector2(0.075, 0.085), Vector2(0.05, 0.12), Vector2(0.0, 0.13)].map(func(v): return v * r), 10)
+				# Flush with the shell (a thin spherical cap), so the silhouette stays round.
+				var cap: Array = []
+				var RS := r * 0.962
+				for rho in [0.085, 0.06, 0.03, 0.0]:
+					cap.append(Vector2(rho * r, sqrt(RS * RS - rho * r * rho * r)))
+				MeshGen.lathe(st2, Transform3D(b, Vector3.ZERO), cap, 12)
 	var studs := MeshInstance3D.new()
 	studs.mesh = st2.commit()
 	studs.material_override = trim
@@ -98,7 +103,7 @@ func roll(axis: Vector3, angle: float) -> void:
 func tick(delta: float, speed01: float) -> void:
 	_t += delta
 	_pop = move_toward(_pop, 0.0, delta * 3.0)
-	_spread = lerpf(_spread, 0.004 + 0.014 * speed01 + 0.05 * _pop, minf(1.0, delta * 10.0))
+	_spread = lerpf(_spread, 0.03 * _pop, minf(1.0, delta * 14.0))
 	for p in panels:
 		p.position = (p.get_meta("axis") as Vector3) * _spread
 	core_mat.emission_energy_multiplier = 1.6 + 0.6 * sin(_t * 3.5) + 1.2 * speed01 + 4.0 * _pop
@@ -108,24 +113,14 @@ func tick(delta: float, speed01: float) -> void:
 func pop(amount := 1.0) -> void:
 	_pop = maxf(_pop, amount)
 
-## One cube-sphere panel with a raised centre plate (smoothstep step), inner
-## face and seam walls. Normals from the surface itself (finite differences).
+## One smooth cube-sphere panel, inner
+## face and seam walls; smooth sphere normals.
 static func _panel(st: SurfaceTool, axis: Vector3, r_out: float, r_in: float, gap: float, grid: int) -> void:
 	var u := Vector3(axis.y, axis.z, axis.x)
 	var v := axis.cross(u)
 	var lim := 1.0 - gap
-	var S := func(a: float, b: float, rr: float, raised: bool) -> Vector3:
-		var h := 0.0
-		if raised:
-			var m := maxf(absf(a), absf(b)) / lim
-			h = rr * 0.035 * clampf((0.72 - m) / 0.12, 0.0, 1.0)
-		return (axis + u * a + v * b).normalized() * (rr + h)
-	var N := func(a: float, b: float) -> Vector3:
-		var e := 0.004
-		var da: Vector3 = S.call(a + e, b, r_out, true) - S.call(a - e, b, r_out, true)
-		var db: Vector3 = S.call(a, b + e, r_out, true) - S.call(a, b - e, r_out, true)
-		var n := da.cross(db).normalized()
-		return n if n.dot(axis + u * a + v * b) > 0.0 else -n
+	var S := func(a: float, b: float, rr: float, _raised: bool) -> Vector3:
+		return (axis + u * a + v * b).normalized() * rr
 	var g := func(i: int) -> float: return -lim + 2.0 * lim * i / grid
 	for i in grid:
 		for j in grid:
@@ -137,7 +132,7 @@ static func _panel(st: SurfaceTool, axis: Vector3, r_out: float, r_in: float, ga
 			var uv: Array = []
 			for k in 4:
 				o.append(S.call(A[k], B[k], r_out, true))
-				ns.append(N.call(A[k], B[k]))
+				ns.append((o[k] as Vector3).normalized())
 				inn.append(S.call(A[k], B[k], r_in, false))
 				uv.append(Vector2(A[k], B[k]) * 0.5 + Vector2(0.5, 0.5))
 			MeshGen.quad(st, o[0], o[1], o[2], o[3], (o[0] + o[2]).normalized(), uv, ns)

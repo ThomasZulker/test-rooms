@@ -398,7 +398,7 @@ func _spawn_shot(kind: String, dmg: int, radius: float, speed: float, color: Col
 	get_parent().add_child(p)
 	p.global_position = from
 	p.setup(radius)
-	Util.flash(get_parent(), from, color, 0.35, 0.08)
+	BeamFX.muzzle(muzzle, color, clampf(radius * 4.0, 0.35, 1.2))
 
 func _shoot(charged: bool) -> void:
 	Perf.note("charged shot" if charged else "shot")

@@ -86,6 +86,13 @@ func _prewarm() -> void:
 	mats.append(Props.dark_mat())
 	mats.append_array(player.gun.mats)
 	mats.append_array(player.ball_mesh.mats)
+	# Beam sprites, streaks and spark particles for every beam colour.
+	for b in preload("res://scripts/player3d.gd").BEAMS:
+		BeamFX.mat(b.color)
+		BeamFX.mat(b.color, "streak")
+	BeamFX.mat(Color.WHITE, "spark")
+	mats.append_array(BeamFX.all_mats())
+	BeamFX.impact(root, root.global_position, Vector3.UP, Color.WHITE, 0.05)   # particle variant
 	var bm := BoxMesh.new()
 	bm.size = Vector3.ONE * 0.004
 	var i := 0
