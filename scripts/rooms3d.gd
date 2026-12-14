@@ -33,12 +33,13 @@ var root: Node3D     # room being built
 var first := false   # first visit: add its boxes to the map
 var room_id := ""
 var m := {}
+var deco: Props.Batch   # set dressing of the room being built (merged at the end)
 
 func _init(game: Node) -> void:
 	g = game
-	m.rock = Util.mat(Color(0.42, 0.45, 0.5))
-	m.floor = Util.mat(Color(0.32, 0.35, 0.38))
-	m.metal = Util.mat(Color(0.5, 0.53, 0.58))
+	m.rock = Looks.room("rock")
+	m.floor = Looks.room("floor")
+	m.metal = Looks.room("metal")
 	m.dark = Util.mat(Color(0.12, 0.13, 0.16))
 	m.edge = Util.mat(Color(0.2, 0.75, 0.8), 1.2, false)
 	m.warm = Util.mat(Color(0.55, 0.42, 0.32))
@@ -47,9 +48,22 @@ func build(id: String, node: Node3D, first_visit: bool) -> void:
 	root = node
 	first = first_visit
 	room_id = id
+	deco = Props.Batch.new()
 	call("_" + id)
+	call("_" + id + "_deco")
+	deco.commit(root)
 
 # ---------------- helpers ----------------
+## Set dressing (visual only): a boulder of rough size s (squashed a bit).
+func boulder(p: Vector3, s: float, seed: int) -> void:
+	Props.boulder(deco, p, Vector3(s, s * 0.75, s), seed, seed * 0.7)
+
+func rib(base: Vector3, along: Vector3, out: Vector3, w := 4.0, h := 9.0) -> void:
+	Props.rib(deco, base, along, out, w, h)
+
+func pipe(a: Vector3, b: Vector3, r := 0.18) -> void:
+	Props.pipe(deco, a, b, r)
+
 func box(c: Vector3, s: Vector3, mat: Material, on_map := true) -> StaticBody3D:
 	if first and on_map:
 		g.boxes.append([c, s])
@@ -351,3 +365,56 @@ func _descent() -> void:
 	crawler(Vector3(38, 11.4, -16), Vector3(1, 0, 0), 4.0)
 	turret(Vector3(34, 0, 3))
 	pickup("corner", Vector3(42, 0.8, 16))
+
+# ---------------- set dressing ----------------
+## Support ribs and pipes on the walls, boulders gathered in corners and along
+## wall bases, so the rooms read as a carved-out facility.
+func _hall_deco() -> void:
+	for z in [-8.0, 2.0]:
+		rib(Vector3(-22.0, 0, z), Vector3(0, 0, 1), Vector3(1, 0, 0), 4.0, 10.0)
+	for x in [-12.0, 2.0, 12.0]:
+		rib(Vector3(x, 0, 22.0), Vector3(1, 0, 0), Vector3(0, 0, -1), 4.0, 10.0)
+	pipe(Vector3(-21.5, 11.5, 21.7), Vector3(21.5, 11.5, 21.7))
+	pipe(Vector3(-21.5, 12.2, 21.4), Vector3(21.5, 12.2, 21.4), 0.12)
+	pipe(Vector3(-21.7, 11.5, -21.5), Vector3(-21.7, 11.5, 21.5))
+	boulder(Vector3(-20.6, 0.7, 20.6), 2.2, 1)
+	boulder(Vector3(-18.4, 0.4, 21.3), 1.1, 2)
+	boulder(Vector3(-21.3, 0.4, 18.2), 0.9, 3)
+	boulder(Vector3(20.8, 0.6, 21.0), 1.6, 4)
+	boulder(Vector3(-21.0, 0.6, -20.6), 1.8, 5)
+	boulder(Vector3(-8.7, 0.3, 5.6), 0.6, 6)
+	boulder(Vector3(8.9, 0.35, 7.9), 0.7, 7)
+	boulder(Vector3(21.2, 0.5, -20.8), 1.3, 8)
+
+func _passage_deco() -> void:
+	boulder(Vector3(-30.5, 0.3, 13.5), 0.6, 11)
+	boulder(Vector3(-49.0, 0.45, 13.4), 1.1, 12)
+	boulder(Vector3(-44.9, 0.3, -16.0), 0.7, 13)
+	pipe(Vector3(-24.0, 4.6, 14.0), Vector3(-49.5, 4.6, 14.0), 0.12)
+
+func _shaft_deco() -> void:
+	boulder(Vector3(-51.8, 0.6, -23.5), 1.5, 21)
+	boulder(Vector3(-42.4, 0.5, -30.6), 1.3, 22)
+	boulder(Vector3(-42.6, 0.35, -21.6), 0.8, 23)
+	for y in [8.0, 16.0, 24.0]:
+		pipe(Vector3(-52.4, y, -31.4), Vector3(-52.4, y, -20.6), 0.14)
+
+func _chasm_deco() -> void:
+	# Big rocks down in the pit (seen from the platforms), a few on the ledges.
+	boulder(Vector3(-25.0, 1.2, -29.0), 4.0, 31)
+	boulder(Vector3(-12.0, 1.0, -33.0), 3.2, 32)
+	boulder(Vector3(2.0, 1.4, -27.5), 4.5, 33)
+	boulder(Vector3(16.0, 1.0, -33.5), 3.0, 34)
+	boulder(Vector3(22.0, 1.2, -26.5), 3.6, 35)
+	boulder(Vector3(-39.8, 21.4, -35.0), 0.9, 36)
+	boulder(Vector3(30.0, 21.5, -25.0), 1.2, 37)
+	for x in [-24.0, -6.0, 12.0]:
+		rib(Vector3(x, 0.0, -35.5), Vector3(1, 0, 0), Vector3(0, 0, 1), 5.0, 33.8)
+
+func _descent_deco() -> void:
+	boulder(Vector3(32.4, 0.6, 4.0), 1.5, 41)
+	boulder(Vector3(43.6, 0.5, 4.5), 1.2, 42)
+	boulder(Vector3(43.5, 11.4, -12.6), 0.9, 43)
+	boulder(Vector3(32.6, 16.4, -20.8), 1.0, 44)
+	pipe(Vector3(44.4, 7.2, -35.0), Vector3(44.4, 7.2, 9.5), 0.16)
+	pipe(Vector3(44.4, 7.8, -35.0), Vector3(44.4, 7.8, 9.5), 0.1)

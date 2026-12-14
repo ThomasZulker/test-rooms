@@ -75,6 +75,25 @@ func _prewarm() -> void:
 	mi.mesh = sm
 	mi.material_override = Util.glow(Color(1, 0.7, 0.3), 3.0)
 	root.add_child(mi)
+	# Every textured look and both door colour sets, on a mesh with tangents
+	# (as the real ones have), lit by the light below: each shader variant
+	# compiles now, not when a door or new room first comes into view.
+	var mats: Array = []
+	for k in ["beam", "missile"]:
+		mats.append_array(preload("res://scripts/door3d.gd").mats(k).values())
+	for k in ["rock", "floor", "metal", "boulder"]:
+		mats.append(Looks.room(k))
+	mats.append(Props.dark_mat())
+	var bm := BoxMesh.new()
+	bm.size = Vector3.ONE * 0.004
+	var i := 0
+	for mt in mats:
+		var w := MeshInstance3D.new()
+		w.mesh = bm
+		w.material_override = mt
+		w.position = Vector3((i % 8 - 4) * 0.005, (i / 8) * 0.005, 0)
+		root.add_child(w)
+		i += 1
 	var l := OmniLight3D.new()
 	l.light_energy = 0.01
 	l.omni_range = 0.5

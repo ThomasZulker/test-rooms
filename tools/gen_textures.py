@@ -108,3 +108,72 @@ alb = np.dstack([base * 1.0, base * 0.97, base * 0.95])
 height = ribs * 0.9 - plates
 save("frame_plate", alb, height, 2.0)
 print("wrote", sorted(os.listdir(OUT)))
+
+
+# --- Collar ring, made for polar UVs: u runs around the ring (one 45 deg
+# segment per tile), v runs outward. Smooth brushed gunmetal, sweeping
+# tangential streaks, two engraved concentric grooves, a raised inner lip,
+# a darker centre band and one clean segment joint. No plates, no rivets.
+def collar():
+    w, h = 256, 128
+    yy, xx = np.mgrid[0:h, 0:w]
+    v = yy / (h - 1)
+    streak = noise(1.5, aniso=(1.0, 0.02))[:h, :w]
+    streak = (streak - streak.min()) / (streak.max() - streak.min())
+    def groove(c, wdt):
+        return np.clip(1 - np.abs(v - c) / wdt, 0, 1) ** 2
+    g = groove(0.16, 0.035) + groove(0.84, 0.035)
+    band = ((v > 0.34) & (v < 0.66)).astype(float)
+    band = ndimage.gaussian_filter(band, 1.2)
+    lip = np.clip(1 - v / 0.08, 0, 1)
+    joint = np.clip(1 - np.minimum(xx, w - xx) / 2.5, 0, 1)
+    base = 0.56 + 0.12 * streak - 0.16 * band - 0.3 * g - 0.25 * joint + 0.12 * lip
+    alb = np.dstack([base * 0.92, base * 0.96, base * 1.04])
+    height = -g * 1.0 + band * 0.35 + lip * 0.6 - joint * 0.8 + streak * 0.05
+    gx = (np.roll(height, -1, 1) - np.roll(height, 1, 1)) * 2.5
+    gy = (np.roll(height, -1, 0) - np.roll(height, 1, 0)) * 2.5
+    n = np.dstack([-gx, gy, np.ones_like(height)])
+    n /= np.linalg.norm(n, axis=2, keepdims=True)
+    Image.fromarray((np.clip(alb, 0, 1) * 255).astype(np.uint8)).save(os.path.join(OUT, "collar_albedo.png"))
+    Image.fromarray(((n * 0.5 + 0.5) * 255).astype(np.uint8)).save(os.path.join(OUT, "collar_normal.png"))
+collar()
+
+
+# --- Rock (walls, ceilings, boulders): layered strata, cracks, lichen-ish
+# colour variation. Tileable, used with triplanar mapping.
+def cracks(cells, width):
+    """Worley-style cell edges (tileable): 1 on the cracks."""
+    pts = rng.random((cells, 2)) * N
+    y, x = np.mgrid[0:N, 0:N]
+    d = []
+    for px, py in pts:
+        dx = np.minimum(np.abs(x - px), N - np.abs(x - px))
+        dy = np.minimum(np.abs(y - py), N - np.abs(y - py))
+        d.append(np.sqrt(dx * dx + dy * dy))
+    d = np.sort(np.stack(d), axis=0)
+    edge = d[1] - d[0]
+    return np.clip(1 - edge / width, 0, 1)
+cr = cracks(18, 3.0)
+strata = np.sin((y / N) * 2 * np.pi * 6 + noise(20.0) * 4.0) * 0.5 + 0.5
+rough = noise(3.0)
+big = noise(45.0)
+h_r = 0.5 * rough + 0.3 * strata + 0.4 * big - 0.8 * cr
+base = 0.36 + 0.14 * rough + 0.08 * strata + 0.1 * (big - 0.5) - 0.18 * cr
+tint = noise(60.0)
+alb = np.dstack([base * (1.02 + 0.06 * tint), base * (0.97 + 0.03 * tint), base * (0.9 - 0.05 * tint)])
+save("rock", alb, h_r, 3.5)
+
+# --- Floor: dark plating with a staggered rectangular plate pattern, worn
+# walkway, small grip dimples.
+y2, x2 = np.mgrid[0:N, 0:N]
+rowp = 64
+seam_h = np.clip(1 - np.abs(((y2 + 1) % rowp) - 0.5) / 1.5, 0, 1)
+stag = ((y2 // rowp) % 2) * 64
+seam_v = np.clip(1 - np.abs(((x2 + stag) % 128) - 0.5) / 1.5, 0, 1)
+fseam = np.maximum(seam_h, seam_v)
+dimple = ((x2 % 16 < 3) & (y2 % 16 < 3)).astype(float)
+dimple = ndimage.gaussian_filter(dimple, 0.8, mode="wrap")
+base = 0.34 + 0.06 * noise(4.0) - 0.2 * fseam - 0.05 * dimple + wear(fseam, 0.08) - (1 - noise(40.0)) ** 3 * 0.08
+alb = np.dstack([base, base * 1.01, base * 1.05])
+save("floor", alb, -fseam - dimple * 0.4 + noise(4.0) * 0.1, 2.5)
+print("wrote", sorted(os.listdir(OUT)))

@@ -40,26 +40,35 @@ var uv_rot := 0.0
 var uv_scale := 0.5
 var uv_off := Vector2.ZERO
 
-const TEX := {
-	"metal": [preload("res://textures/metal_plate_albedo.png"), preload("res://textures/metal_plate_normal.png")],
-	"petal": [preload("res://textures/petal_paint_albedo.png"), preload("res://textures/petal_paint_normal.png")],
-	"frame": [preload("res://textures/frame_plate_albedo.png"), preload("res://textures/frame_plate_normal.png")],
-}
+var uv_polar := Vector2.ZERO   # (inner, outer radius) > 0: polar UVs for the collar ring
 
-## A textured material (256 px albedo + normal map, mipmapped).
-static func tex_mat(key: String, tint: Color, triplanar := false, uv_s := 1.0) -> StandardMaterial3D:
-	var m := StandardMaterial3D.new()
-	m.albedo_color = tint
-	m.albedo_texture = TEX[key][0]
-	m.normal_enabled = true
-	m.normal_texture = TEX[key][1]
-	m.normal_scale = 1.0
-	m.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
-	if triplanar:
-		m.uv1_triplanar = true
-		m.uv1_world_triplanar = true
-		m.uv1_scale = Vector3.ONE * uv_s
-	return m
+static var _mats := {}
+
+## Materials shared by every door of a kind (one set per colour): fewer shader
+## variants, and room3d draws each once while loading so none compiles on
+## first sight (that compile was the hitch just before a door came on screen).
+static func mats(kind: String) -> Dictionary:
+	if _mats.has(kind):
+		return _mats[kind]
+	var col := Color(1.0, 0.45, 0.12) if kind == "missile" else Color(0.25, 0.6, 1.0)
+	var d := {}
+	d.frame = Looks.tex_mat("frame", Color(0.85, 0.88, 0.95), true, 0.5)
+	d.collar = Looks.tex_mat("collar", Color(1, 1, 1))
+	d.collar.metallic = 0.65
+	d.collar.roughness = 0.3
+	d.dark = Util.mat(Color(0.12, 0.13, 0.16), 0.0, false)
+	d.seam = Util.mat(col, 2.5, false)
+	d.core = Util.mat(col, 3.0, false)
+	d.petal = Looks.tex_mat("petal", col.lerp(Color.WHITE, 0.1))
+	d.petal.emission_enabled = true
+	d.petal.emission = col
+	d.petal.emission_energy_multiplier = 0.15
+	d.petal.metallic = 0.3
+	d.petal.roughness = 0.4
+	for k in ["collar", "seam", "core", "petal"]:
+		d[k].cull_mode = BaseMaterial3D.CULL_DISABLED   # generated meshes: draw both sides, whatever the winding
+	_mats[kind] = d
+	return d
 
 func _ready() -> void:
 	add_to_group("doors")
@@ -73,11 +82,11 @@ func _ready() -> void:
 		scan_text = "Standard pressure hatch. Its sensor opens it when struck by any weapon fire."
 	var across := Vector3(0, 0, 1) if axis == "x" else Vector3(1, 0, 0)
 	var thick := Vector3(1, 0, 0) if axis == "x" else Vector3(0, 0, 1)
-	var col := Color(1.0, 0.45, 0.12) if kind == "missile" else Color(0.25, 0.6, 1.0)
+	var M := mats(kind)
 
 	# Frame slab: fills the wall hole, solid, 0.96 thick so its faces sit
 	# inside the wall faces instead of on them.
-	var frame_m := tex_mat("frame", Color(0.85, 0.88, 0.95), true, 0.5)
+	var frame_m: Material = M.frame
 	var opening := across * W + Vector3(0, H, 0) + thick * 3.0
 	for p in Util.subtract([Vector3(0, HOLE / 2.0, 0), across * (HOLE - 0.04) + Vector3(0, HOLE - 0.04, 0) + thick * 0.96], [Vector3(0, H / 2.0, 0), opening]):
 		_box_part(p[0], p[1], frame_m)
@@ -86,30 +95,19 @@ func _ready() -> void:
 	face.position = Vector3(0, CY, 0)
 	face.rotation.y = PI / 2.0 if axis == "x" else 0.0
 	add_child(face)
-	var metal := tex_mat("metal", Color(1.0, 1.0, 1.0))
-	metal.metallic = 0.55
-	metal.roughness = 0.45
-	var dark := Util.mat(Color(0.12, 0.13, 0.16), 0.0, false)
-	var seam := Util.mat(col, 2.5, false)
-	for m in [metal, seam]:
-		m.cull_mode = BaseMaterial3D.CULL_DISABLED   # generated meshes: draw both sides, whatever the winding
 	# All static detail is merged into one mesh per material (3 draw calls per
-	# door instead of ~45): collar, seam ring, bolts, pistons.
+	# door): collar + pistons, seam ring + piston lights, piston rods.
 	var sts := {}
 	for k in ["metal", "dark", "seam"]:
 		sts[k] = SurfaceTool.new()
 		sts[k].begin(Mesh.PRIMITIVE_TRIANGLES)
-	# Collar: thick octagonal ring standing 0.17 proud of the frame on both sides,
-	# with a bevelled lip and an inner glowing seam ring.
+	# Collar: smooth round ring standing 0.17 proud of the frame on both sides,
+	# bevelled inner lip; its texture is mapped around it (polar UVs), so the
+	# grooves run in circles. Inner glowing seam ring.
+	uv_polar = Vector2(R_IN, R_OUT)
 	sts.metal.append_from(_ring(R_IN, R_OUT, 1.3, 0.12), 0, Transform3D())
+	uv_polar = Vector2.ZERO
 	sts.seam.append_from(_ring(R_IN - 0.06, R_IN + 0.04, 0.5, 0.0), 0, Transform3D())
-	# 8 bolts, evenly spaced between the seams, front and back.
-	var bolt := _cyl_mesh(0.07, 0.09, 0.08, 6)
-	for i in 8:
-		var ang := TAU * (i + 0.5) / 8.0
-		var pos := Vector2(cos(ang), sin(ang)) * (R_OUT - 0.3)
-		for z: float in [-0.68, 0.68]:
-			sts.dark.append_from(bolt, 0, Transform3D(Basis(Vector3.RIGHT, PI / 2.0), Vector3(pos.x, pos.y, z)))
 	# One hydraulic piston on each side (left and right), lying on both collar
 	# faces: housing + rod + end light.
 	var housing := _cyl_mesh(0.12, 0.12, 0.5, 8)
@@ -123,22 +121,15 @@ func _ready() -> void:
 			sts.metal.append_from(housing, 0, Transform3D(rot, dir * 2.15 + zv))
 			sts.dark.append_from(rod, 0, Transform3D(rot, dir * 1.75 + zv))
 			sts.seam.append_from(tip, 0, Transform3D(rot, dir * 2.43 + zv))
-	_mesh(sts.metal.commit(), metal)
-	_mesh(sts.dark.commit(), dark)
-	_mesh(sts.seam.commit(), seam)
+	_mesh(sts.metal.commit(), M.collar)
+	_mesh(sts.dark.commit(), M.dark)
+	_mesh(sts.seam.commit(), M.seam)
 	# Light core behind the petals: shows through the seams.
-	core_m = Util.mat(col, 3.0, false)
-	core_m.cull_mode = BaseMaterial3D.CULL_DISABLED
+	core_m = M.core
 	core = _mesh(_prism(_poly(R_IN - 0.02, 0.0, TAU), 0.06), core_m)
 	# Iris: four petals (top, bottom, left, right quarters), split along the
 	# diagonals, plated in the door colour.
-	var petal_m := tex_mat("petal", col.lerp(Color.WHITE, 0.1))
-	petal_m.emission_enabled = true
-	petal_m.emission = col
-	petal_m.emission_energy_multiplier = 0.15
-	petal_m.metallic = 0.3
-	petal_m.roughness = 0.4
-	petal_m.cull_mode = BaseMaterial3D.CULL_DISABLED
+	var petal_m: Material = M.petal
 	for i in 4:
 		var a0 := TAU * i / 4.0 - TAU / 8.0
 		var pts := _poly(R_IN - 0.03, a0, TAU / 4.0)
@@ -271,10 +262,31 @@ func _ring(ri: float, ro: float, depth: float, bev: float) -> ArrayMesh:
 
 func _tri(st: SurfaceTool, a: Vector3, b: Vector3, c: Vector3) -> void:
 	var n := (b - a).cross(c - a).normalized()
+	var uvs := []
+	if uv_polar.y > 0.0:
+		# u: around the ring, one texture tile per 45 deg; v: outward. Keep a
+		# triangle's angles together so none spans the 0/360 wrap.
+		var ang := []
+		for v: Vector3 in [a, b, c]:
+			ang.append(fposmod(atan2(v.y, v.x), TAU))
+		if ang.max() - ang.min() > PI:
+			for i in 3:
+				if ang[i] < PI:
+					ang[i] += TAU
+		var k := 0
+		for v: Vector3 in [a, b, c]:
+			var rr := clampf((Vector2(v.x, v.y).length() - uv_polar.x) / (uv_polar.y - uv_polar.x), 0.0, 1.0)
+			uvs.append(Vector2(ang[k] / TAU * 8.0, rr))
+			k += 1
+	else:
+		for v: Vector3 in [a, b, c]:
+			uvs.append(Vector2(v.x, v.y).rotated(-uv_rot) * uv_scale + uv_off)
+	var j := 0
 	for v in [a, b, c]:
 		st.set_normal(n)
-		st.set_uv(Vector2(v.x, v.y).rotated(-uv_rot) * uv_scale + uv_off)
+		st.set_uv(uvs[j])
 		st.add_vertex(v)
+		j += 1
 
 func _quad(st: SurfaceTool, a: Vector3, b: Vector3, c: Vector3, d: Vector3) -> void:
 	_tri(st, a, b, c)
