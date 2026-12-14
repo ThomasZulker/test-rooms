@@ -4,19 +4,19 @@ extends StaticBody3D
 ## longer in are unloaded (so only one or two rooms are ever drawn).
 ## Blue: any beam or missile opens it. Orange: missiles only.
 ##
-## Look: a heavy frame slab with an octagonal collar standing proud of it, a
-## glowing seam ring, four hydraulic pistons, and an iris of four armored
-## petals that slide apart into the frame. A light core glows through the
-## seams between the petals. Every surface sits a few cm off any other
-## (no shared planes), so nothing z-fights.
+## Look (symmetric left/right and top/bottom): a round 16-sided collar standing
+## proud of the frame, a glowing inner ring, 8 evenly spaced bolts, a piston on
+## each side, and an iris of four petals split along the diagonals (an X) that
+## slide apart into the frame. A light core glows through the seams. Every
+## surface sits a few cm off any other (no shared planes), so nothing z-fights.
 
 const W := 3.0      # passable width (collision)
 const H := 3.5      # passable height (collision)
 const HOLE := 6.0   # square hole the rooms leave in their walls; the frame fills it
-const R_IN := 1.62  # iris circumradius: its flat sides line up with the 3 m opening
-const R_OUT := 2.35 # collar outer circumradius
-const CY := 1.52    # iris centre height: its bottom edge sits 2 cm above the floor
-const SIDES := 8
+const R_IN := 1.5   # iris radius: 3 m across, like the opening
+const R_OUT := 2.6  # collar outer radius: covers the corners of the opening box
+const CY := 1.52    # iris centre height: its bottom point sits 2 cm above the floor
+const SIDES := 16   # corners at every 22.5 deg, so the diagonals (petal seams) land on corners
 const OPEN_SLIDE := 1.3
 
 var game: Node
@@ -78,26 +78,26 @@ func _ready() -> void:
 	# with a bevelled lip and an inner glowing seam ring.
 	sts.metal.append_from(_ring(R_IN, R_OUT, 1.3, 0.12), 0, Transform3D())
 	sts.seam.append_from(_ring(R_IN - 0.06, R_IN + 0.04, 0.5, 0.0), 0, Transform3D())
-	# Raised bolts on the collar, front and back.
+	# 8 bolts, evenly spaced between the seams, front and back.
 	var bolt := _cyl_mesh(0.07, 0.09, 0.08, 6)
-	for i in SIDES:
-		var ang := TAU * (i + 0.5) / SIDES
-		var pos := Vector2(cos(ang), sin(ang)) * (R_OUT - 0.22)
+	for i in 8:
+		var ang := TAU * (i + 0.5) / 8.0
+		var pos := Vector2(cos(ang), sin(ang)) * (R_OUT - 0.3)
 		for z: float in [-0.68, 0.68]:
 			sts.dark.append_from(bolt, 0, Transform3D(Basis(Vector3.RIGHT, PI / 2.0), Vector3(pos.x, pos.y, z)))
-	# Hydraulic pistons (left, right and the two upper diagonals; the lower
-	# ones would sink into the floor), on both faces: housing + rod + end light.
-	var housing := _cyl_mesh(0.13, 0.13, 0.55, 8)
-	var rod := _cyl_mesh(0.06, 0.06, 0.5, 8)
-	var tip := _cyl_mesh(0.15, 0.15, 0.06, 8)
-	for ang: float in [0.0, PI / 4.0, 3.0 * PI / 4.0, PI]:
+	# One hydraulic piston on each side (left and right), lying on both collar
+	# faces: housing + rod + end light.
+	var housing := _cyl_mesh(0.12, 0.12, 0.5, 8)
+	var rod := _cyl_mesh(0.055, 0.055, 0.4, 8)
+	var tip := _cyl_mesh(0.14, 0.14, 0.05, 8)
+	for ang: float in [0.0, PI]:
 		var dir := Vector3(cos(ang), sin(ang), 0)
 		var rot := Basis(Vector3.BACK, ang - PI / 2.0)
-		for z: float in [-0.62, 0.62]:
+		for z: float in [-0.78, 0.78]:
 			var zv := Vector3(0, 0, z)
-			sts.metal.append_from(housing, 0, Transform3D(rot, dir * (R_OUT + 0.25) + zv))
-			sts.dark.append_from(rod, 0, Transform3D(rot, dir * (R_OUT - 0.1) + zv))
-			sts.seam.append_from(tip, 0, Transform3D(rot, dir * (R_OUT + 0.55) + zv))
+			sts.metal.append_from(housing, 0, Transform3D(rot, dir * 2.15 + zv))
+			sts.dark.append_from(rod, 0, Transform3D(rot, dir * 1.75 + zv))
+			sts.seam.append_from(tip, 0, Transform3D(rot, dir * 2.43 + zv))
 	_mesh(sts.metal.commit(), metal)
 	_mesh(sts.dark.commit(), dark)
 	_mesh(sts.seam.commit(), seam)
@@ -105,15 +105,14 @@ func _ready() -> void:
 	core_m = Util.mat(col, 3.0, false)
 	core_m.cull_mode = BaseMaterial3D.CULL_DISABLED
 	core = _mesh(_prism(_poly(R_IN - 0.02, 0.0, TAU), 0.06), core_m)
-	# Iris: four petals (each a quarter of the octagon), plated in the door
-	# colour, with a darker armour rib along the middle.
+	# Iris: four petals (top, bottom, left, right quarters), split along the
+	# diagonals, plated in the door colour.
 	var petal_m := Util.mat(col.darkened(0.35), 0.4, false)
 	petal_m.metallic = 0.5
 	petal_m.roughness = 0.35
 	petal_m.cull_mode = BaseMaterial3D.CULL_DISABLED
-	var rib_m := Util.mat(col.darkened(0.6), 0.0, false)
 	for i in 4:
-		var a0 := TAU * i / 4.0 + TAU / 16.0
+		var a0 := TAU * i / 4.0 - TAU / 8.0
 		var pts := _poly(R_IN - 0.03, a0, TAU / 4.0)
 		var mid := a0 + TAU / 8.0
 		var gap := Vector2(cos(mid), sin(mid)) * 0.035     # seam between petals
@@ -121,14 +120,6 @@ func _ready() -> void:
 		for q in pts:
 			shifted.append(q + gap)
 		var pet := _mesh(_prism(shifted, 0.32), petal_m)
-		var rib := MeshInstance3D.new()
-		var bm := BoxMesh.new()
-		bm.size = Vector3(0.18, R_IN * 0.8, 0.4)
-		rib.mesh = bm
-		rib.material_override = rib_m
-		rib.position = Vector3(cos(mid), sin(mid), 0) * (R_IN * 0.5)
-		rib.rotation.z = mid - PI / 2.0
-		pet.add_child(rib)
 		pet.set_meta("dir", Vector3(cos(mid), sin(mid), 0))
 		petals.append(pet)
 
@@ -169,17 +160,21 @@ func _cyl_mesh(r_top: float, r_bot: float, h: float, seg: int) -> ArrayMesh:
 	cm.height = h
 	cm.radial_segments = seg
 	cm.rings = 1
-	var am := ArrayMesh.new()
-	am.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, cm.get_mesh_arrays())
-	return am
+	# Un-indexed, like the generated rings: merging indexed and un-indexed
+	# geometry in one SurfaceTool drops the un-indexed triangles.
+	var st := SurfaceTool.new()
+	st.create_from(cm, 0)
+	st.deindex()
+	return st.commit()
 
-## Points of an octagon arc (circumradius r) from angle a0 spanning `span`, plus the centre.
+## Points of the polygon arc (radius r, corners every 22.5 deg) from angle a0
+## spanning `span`, plus the centre; or the whole polygon if span is a full turn.
 func _poly(r: float, a0: float, span: float) -> PackedVector2Array:
 	var pts := PackedVector2Array()
 	var n := int(round(span / (TAU / SIDES)))
 	if n >= SIDES:
 		for i in SIDES:
-			var t := a0 + TAU * i / SIDES + TAU / 16.0
+			var t := a0 + TAU * i / SIDES
 			pts.append(Vector2(cos(t), sin(t)) * r)
 		return pts
 	pts.append(Vector2.ZERO)
@@ -203,15 +198,15 @@ func _prism(pts: PackedVector2Array, depth: float) -> ArrayMesh:
 		_quad(st, Vector3(p.x, p.y, hz), Vector3(p.x, p.y, -hz), Vector3(q.x, q.y, -hz), Vector3(q.x, q.y, hz))
 	return st.commit()
 
-## An octagonal ring (flat sides) between circumradii ri and ro, `depth` thick,
+## A 16-sided ring between radii ri and ro, `depth` thick,
 ## with a bevel of size `bev` on the inner front and back edges.
 func _ring(ri: float, ro: float, depth: float, bev: float) -> ArrayMesh:
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var hz := depth / 2.0
 	for i in SIDES:
-		var t0 := TAU * i / SIDES + TAU / 16.0
-		var t1 := TAU * (i + 1) / SIDES + TAU / 16.0
+		var t0 := TAU * i / SIDES
+		var t1 := TAU * (i + 1) / SIDES
 		var d0 := Vector2(cos(t0), sin(t0))
 		var d1 := Vector2(cos(t1), sin(t1))
 		var i0 := d0 * ri
