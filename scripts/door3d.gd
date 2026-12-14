@@ -35,6 +35,31 @@ var face: Node3D          # door details, built in local XY (normal +Z), turned 
 var petals: Array[MeshInstance3D] = []
 var core: MeshInstance3D
 var core_m: StandardMaterial3D
+# UV mapping for generated faces: uv = rotate(xy, -uv_rot) * uv_scale + uv_off
+var uv_rot := 0.0
+var uv_scale := 0.5
+var uv_off := Vector2.ZERO
+
+const TEX := {
+	"metal": [preload("res://textures/metal_plate_albedo.png"), preload("res://textures/metal_plate_normal.png")],
+	"petal": [preload("res://textures/petal_paint_albedo.png"), preload("res://textures/petal_paint_normal.png")],
+	"frame": [preload("res://textures/frame_plate_albedo.png"), preload("res://textures/frame_plate_normal.png")],
+}
+
+## A textured material (256 px albedo + normal map, mipmapped).
+static func tex_mat(key: String, tint: Color, triplanar := false, uv_s := 1.0) -> StandardMaterial3D:
+	var m := StandardMaterial3D.new()
+	m.albedo_color = tint
+	m.albedo_texture = TEX[key][0]
+	m.normal_enabled = true
+	m.normal_texture = TEX[key][1]
+	m.normal_scale = 1.0
+	m.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+	if triplanar:
+		m.uv1_triplanar = true
+		m.uv1_world_triplanar = true
+		m.uv1_scale = Vector3.ONE * uv_s
+	return m
 
 func _ready() -> void:
 	add_to_group("doors")
@@ -52,7 +77,7 @@ func _ready() -> void:
 
 	# Frame slab: fills the wall hole, solid, 0.96 thick so its faces sit
 	# inside the wall faces instead of on them.
-	var frame_m := Util.mat(Color(0.22, 0.24, 0.28))
+	var frame_m := tex_mat("frame", Color(0.85, 0.88, 0.95), true, 0.5)
 	var opening := across * W + Vector3(0, H, 0) + thick * 3.0
 	for p in Util.subtract([Vector3(0, HOLE / 2.0, 0), across * (HOLE - 0.04) + Vector3(0, HOLE - 0.04, 0) + thick * 0.96], [Vector3(0, H / 2.0, 0), opening]):
 		_box_part(p[0], p[1], frame_m)
@@ -61,9 +86,9 @@ func _ready() -> void:
 	face.position = Vector3(0, CY, 0)
 	face.rotation.y = PI / 2.0 if axis == "x" else 0.0
 	add_child(face)
-	var metal := Util.mat(Color(0.46, 0.49, 0.55), 0.0, false)
-	metal.metallic = 0.6
-	metal.roughness = 0.4
+	var metal := tex_mat("metal", Color(1.0, 1.0, 1.0))
+	metal.metallic = 0.55
+	metal.roughness = 0.45
 	var dark := Util.mat(Color(0.12, 0.13, 0.16), 0.0, false)
 	var seam := Util.mat(col, 2.5, false)
 	for m in [metal, seam]:
@@ -107,9 +132,12 @@ func _ready() -> void:
 	core = _mesh(_prism(_poly(R_IN - 0.02, 0.0, TAU), 0.06), core_m)
 	# Iris: four petals (top, bottom, left, right quarters), split along the
 	# diagonals, plated in the door colour.
-	var petal_m := Util.mat(col.darkened(0.35), 0.4, false)
-	petal_m.metallic = 0.5
-	petal_m.roughness = 0.35
+	var petal_m := tex_mat("petal", col.lerp(Color.WHITE, 0.1))
+	petal_m.emission_enabled = true
+	petal_m.emission = col
+	petal_m.emission_energy_multiplier = 0.15
+	petal_m.metallic = 0.3
+	petal_m.roughness = 0.4
 	petal_m.cull_mode = BaseMaterial3D.CULL_DISABLED
 	for i in 4:
 		var a0 := TAU * i / 4.0 - TAU / 8.0
@@ -119,7 +147,14 @@ func _ready() -> void:
 		var shifted := PackedVector2Array()
 		for q in pts:
 			shifted.append(q + gap)
+		# Texture runs outward along the petal, centred across it.
+		uv_rot = mid
+		uv_scale = 1.0 / 2.2
+		uv_off = Vector2(0.0, 0.5)
 		var pet := _mesh(_prism(shifted, 0.32), petal_m)
+		uv_rot = 0.0
+		uv_scale = 0.5
+		uv_off = Vector2.ZERO
 		pet.set_meta("dir", Vector3(cos(mid), sin(mid), 0))
 		petals.append(pet)
 
@@ -196,6 +231,7 @@ func _prism(pts: PackedVector2Array, depth: float) -> ArrayMesh:
 		var p := pts[i]
 		var q := pts[(i + 1) % n]
 		_quad(st, Vector3(p.x, p.y, hz), Vector3(p.x, p.y, -hz), Vector3(q.x, q.y, -hz), Vector3(q.x, q.y, hz))
+	st.generate_tangents()
 	return st.commit()
 
 ## A 16-sided ring between radii ri and ro, `depth` thick,
@@ -230,13 +266,14 @@ func _ring(ri: float, ro: float, depth: float, bev: float) -> ArrayMesh:
 		var zi2 := hz - bev
 		_quad(st, Vector3(o0.x, o0.y, hz), Vector3(o0.x, o0.y, -hz), Vector3(o1.x, o1.y, -hz), Vector3(o1.x, o1.y, hz))      # outer side
 		_quad(st, Vector3(i1.x, i1.y, zi2), Vector3(i1.x, i1.y, -zi2), Vector3(i0.x, i0.y, -zi2), Vector3(i0.x, i0.y, zi2))  # inner side
+	st.generate_tangents()
 	return st.commit()
 
 func _tri(st: SurfaceTool, a: Vector3, b: Vector3, c: Vector3) -> void:
 	var n := (b - a).cross(c - a).normalized()
 	for v in [a, b, c]:
 		st.set_normal(n)
-		st.set_uv(Vector2(v.x, v.y) * 0.5)
+		st.set_uv(Vector2(v.x, v.y).rotated(-uv_rot) * uv_scale + uv_off)
 		st.add_vertex(v)
 
 func _quad(st: SurfaceTool, a: Vector3, b: Vector3, c: Vector3, d: Vector3) -> void:
