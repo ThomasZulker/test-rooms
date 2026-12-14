@@ -84,6 +84,8 @@ func _prewarm() -> void:
 	for k in ["rock", "floor", "metal", "boulder"]:
 		mats.append(Looks.room(k))
 	mats.append(Props.dark_mat())
+	mats.append_array(player.gun.mats)
+	mats.append_array(player.ball_mesh.mats)
 	var bm := BoxMesh.new()
 	bm.size = Vector3.ONE * 0.004
 	var i := 0

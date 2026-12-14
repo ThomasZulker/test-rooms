@@ -11,6 +11,7 @@ const TEX := {
 	"collar": [preload("res://textures/collar_albedo.png"), preload("res://textures/collar_normal.png")],
 	"rock": [preload("res://textures/rock_albedo.png"), preload("res://textures/rock_normal.png")],
 	"floor": [preload("res://textures/floor_albedo.png"), preload("res://textures/floor_normal.png")],
+	"armor": [preload("res://textures/armor_albedo.png"), preload("res://textures/armor_normal.png")],
 }
 
 static var made: Array[Material] = []   # every material made here (for the prewarm)

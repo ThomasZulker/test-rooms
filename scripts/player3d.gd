@@ -56,10 +56,10 @@ const CHARGE_TIME := 0.9
 var yaw := 0.0
 var pitch := 0.0
 var cam: Camera3D
-var gun: Node3D
+var gun: Arm3D
 var gun_tip_mat: StandardMaterial3D
 var muzzle: Node3D
-var ball_mesh: MeshInstance3D
+var ball_mesh: BallModel
 var stand_shape: CollisionShape3D
 var ball_shape: CollisionShape3D
 var morphed := false
@@ -131,75 +131,20 @@ func _ready() -> void:
 	add_child(cam)
 	cam.make_current()
 
-	# Arm cannon: simple shapes parented to the camera.
-	gun = Node3D.new()
-	gun.position = Vector3(0.28, -0.27, -0.5)
-	gun.scale = Vector3.ONE * 0.6
-	cam.add_child(gun)
-	var body := MeshInstance3D.new()
-	var cyl := CylinderMesh.new()
-	cyl.top_radius = 0.07
-	cyl.bottom_radius = 0.1
-	cyl.height = 0.6
-	cyl.radial_segments = 12
-	cyl.rings = 1
-	body.mesh = cyl
-	body.rotation.x = -PI / 2
-	var gm := Util.mat(Color(0.75, 0.42, 0.18), 0.0, false)
-	gm.metallic = 0.7
-	gm.roughness = 0.35
-	body.material_override = gm
-	gun.add_child(body)
-	var band := MeshInstance3D.new()
-	var bandm := CylinderMesh.new()
-	bandm.top_radius = 0.115
-	bandm.bottom_radius = 0.115
-	bandm.height = 0.12
-	bandm.radial_segments = 12
-	bandm.rings = 1
-	band.mesh = bandm
-	band.rotation.x = -PI / 2
-	band.position.z = 0.12
-	var bm := Util.mat(Color(0.25, 0.27, 0.3), 0.0, false)
-	bm.metallic = 0.8
-	band.material_override = bm
-	gun.add_child(band)
-	var tip := MeshInstance3D.new()
-	var tipm := SphereMesh.new()
-	tipm.radius = 0.06
-	tipm.height = 0.12
-	tipm.radial_segments = 8
-	tipm.rings = 4
-	tip.mesh = tipm
-	tip.position.z = -0.31
+	# Arm cannon (scripts/arm3d.gd), parented to the camera.
 	gun_tip_mat = Util.glow(Color(0.4, 0.9, 1.0), 1.0)
-	tip.material_override = gun_tip_mat
-	gun.add_child(tip)
-	muzzle = Node3D.new()
-	muzzle.position.z = -0.36
-	gun.add_child(muzzle)
+	gun = Arm3D.new(gun_tip_mat)
+	gun.position = Vector3(0.25, -0.25, -0.44)
+	gun.rotation.y = 0.07          # angled slightly in toward the reticle
+	gun.scale = Vector3.ONE * 0.85
+	cam.add_child(gun)
+	muzzle = gun.muzzle
 
-	ball_mesh = MeshInstance3D.new()
-	var bs := SphereMesh.new()
-	bs.radius = BALL_R
-	bs.height = BALL_R * 2.0
-	bs.radial_segments = 20
-	bs.rings = 10
-	ball_mesh.mesh = bs
-	var ballm := Util.mat(Color(0.8, 0.5, 0.2), 0.0, true)
-	ballm.metallic = 0.5
-	ballm.roughness = 0.4
-	ballm.uv1_triplanar = false
-	ballm.uv1_scale = Vector3(2, 1, 1)
-	ball_mesh.material_override = ballm
+	# Morph ball model (scripts/ball_model3d.gd).
+	ball_mesh = BallModel.new(BALL_R)
 	ball_mesh.position.y = BALL_R
 	ball_mesh.visible = false
 	add_child(ball_mesh)
-	var ball_light := OmniLight3D.new()
-	ball_light.light_color = Color(1.0, 0.7, 0.4)
-	ball_light.light_energy = 0.6
-	ball_light.omni_range = 3.0
-	ball_mesh.add_child(ball_light)
 
 func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventMouseMotion and not Controls.touch_active:
@@ -372,7 +317,10 @@ func _stand(delta: float) -> void:
 			Util.flash(get_parent(), muzzle.global_position, BEAMS[i].color, 0.4, 0.15)
 			gun_tip_mat.albedo_color = BEAMS[i].color
 			gun_tip_mat.emission = BEAMS[i].color
+			ball_mesh.set_color(BEAMS[i].color)
+			gun.switch_beam()
 	gun_tip_mat.emission_energy_multiplier = 1.0 + 5.0 * (charge / CHARGE_TIME)
+	gun.tick(delta, clampf(charge / CHARGE_TIME, 0.0, 1.0))
 	recoil = move_toward(recoil, 0.0, delta * 0.6)
 
 ## Where to aim at a target: its aim_pos() if it has one (doors, turrets), else its origin.
@@ -460,9 +408,11 @@ func _shoot(charged: bool) -> void:
 	if charged:
 		_spawn_shot(kind, b.dmg * 4, b.r * 2.6, b.speed * 0.85, b.color, lock_target, 6.0)
 		recoil = 0.12
+		gun.fire(true)
 	else:
 		_spawn_shot(kind, b.dmg, b.r, b.speed, b.color, lock_target if b.turn > 0.0 else null, b.turn)
 		recoil = 0.05
+		gun.fire(false)
 
 func _missile() -> void:
 	if missiles <= 0:
@@ -472,6 +422,7 @@ func _missile() -> void:
 	Perf.note("missile")
 	_spawn_shot("missile", 3, 0.14, 34.0, Color(1.0, 0.45, 0.2), lock_target)
 	recoil = 0.15
+	gun.fire(true)
 
 func add_missiles(n: int) -> void:
 	max_missiles += n
@@ -545,7 +496,8 @@ func _ball(delta: float) -> void:
 	_ball_tow(delta)
 	if hv.length() > 0.05:
 		var axis := Vector3.UP.cross(hv.normalized())
-		ball_mesh.global_rotate(axis, hv.length() * delta / BALL_R)
+		ball_mesh.roll(axis, hv.length() * delta / BALL_R)
+	ball_mesh.tick(delta, clampf(hv.length() / BALL_SPEED, 0.0, 1.0))
 	# Bombs (fire) and boost (hold jump, release).
 	if Input.is_action_just_pressed("fire") and get_tree().get_nodes_in_group("bombs").size() < 3:
 		var b := Node3D.new()
@@ -554,12 +506,14 @@ func _ball(delta: float) -> void:
 		b.add_to_group("bombs")
 		get_parent().add_child(b)
 		b.global_position = global_position + Vector3(0, 0.25, 0)
+		ball_mesh.pop(0.6)
 	if Input.is_action_pressed("jump"):
 		boost = minf(boost + delta, 1.0)
 	if Input.is_action_just_released("jump"):
 		if boost > 0.25 and is_on_floor():
 			var d := hv.normalized() if hv.length() > 0.5 else basis * Vector3(0, 0, -1)
 			velocity += d * (7.0 + 9.0 * boost)
+			ball_mesh.pop(boost)
 		boost = 0.0
 
 # Towed camera: like a parachute on springy strings tied to the ball. It only
@@ -697,4 +651,4 @@ func _camera(delta: float) -> void:
 		tp = Transform3D(Basis(), want).looking_at(center, Vector3.UP)
 	cam.global_transform = fp.interpolate_with(tp, t)
 	gun.visible = cam_blend < 0.4
-	gun.position = Vector3(0.28 + sin(bob) * 0.012, -0.27 + absf(cos(bob)) * 0.01 - land_dip * 0.3, -0.5 + recoil)
+	gun.position = Vector3(0.25 + sin(bob) * 0.012, -0.25 + absf(cos(bob)) * 0.01 - land_dip * 0.3, -0.44 + recoil)

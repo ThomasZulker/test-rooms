@@ -177,3 +177,25 @@ base = 0.34 + 0.06 * noise(4.0) - 0.2 * fseam - 0.05 * dimple + wear(fseam, 0.08
 alb = np.dstack([base, base * 1.01, base * 1.05])
 save("floor", alb, -fseam - dimple * 0.4 + noise(4.0) * 0.1, 2.5)
 print("wrote", sorted(os.listdir(OUT)))
+
+
+# --- Armor (arm cannon + morph ball): smooth enamel with a faint brushed
+# grain, a few engraved hairlines and chevrons, light edge wear. Tinted by the
+# material colour, so the albedo stays near neutral.
+def armor():
+    s = 256
+    yy, xx = np.mgrid[0:s, 0:s]
+    u, v = xx / s, yy / s
+    grain = noise(2.0, aniso=(1.0, 0.03))
+    grain = (grain - grain.min()) / (grain.max() - grain.min())
+    def line(d, w=1.2):
+        return np.clip(1 - np.abs(d) * s / w, 0, 1)
+    eng = line(v - 0.5) + line(v - 0.06) * 0.7
+    chev = line(np.abs(u - 0.5) * 0.6 - (v - 0.22)) * ((v > 0.22) & (v < 0.42))
+    chev += line(np.abs(u - 0.5) * 0.6 - (v - 0.70)) * ((v > 0.70) & (v < 0.90))
+    eng = np.clip(eng + chev, 0, 1)
+    spots = np.clip(noise(6.0) * 3.0 - 1.6, 0, 1) * 0.25
+    base = 0.78 + 0.08 * grain - 0.35 * eng - spots * 0.4
+    alb = np.dstack([base, base * 0.98, base * 0.95])
+    save("armor", alb, -eng * 1.0 + grain * 0.08, 2.0)
+armor()
