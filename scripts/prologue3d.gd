@@ -69,9 +69,10 @@ func _ready() -> void:
 
 func _night(on: bool) -> void:
 	if _sun:
-		_sun.light_energy = 0.1 if on else 0.45
+		_sun.light_energy = 0.4 if on else 0.45
+		_sun.light_color = Color(0.6, 0.7, 1.0) if on else Color(0.65, 0.8, 0.95)
 	if _env:
-		_env.ambient_light_energy = 0.22 if on else 0.55
+		_env.ambient_light_energy = 0.5 if on else 0.55
 
 func _say(key: String) -> Array:
 	var out := []
@@ -81,8 +82,9 @@ func _say(key: String) -> Array:
 
 func _intro() -> void:
 	var p: Vector3 = player.global_position
-	var steps: Array = [{"cam": [p + Vector3(-12, 14, 14), p + Vector3(0, 0, -20)]},
-		{"move": [p + Vector3(6, 6, 6), p + Vector3(0, 2, -16)], "t": 5.0}]
+	# Inside the yard: a slow drift from the far corner down to the hunter.
+	var steps: Array = [{"cam": [Vector3(314, 8, -14), Vector3(298, 1, 10)]},
+		{"move": [Vector3(304, 3, 18), p + Vector3(0, 1.5, -10)], "t": 6.0}]
 	steps.append_array(_say("intro"))
 	await cs.play(steps)
 	player.hud.message("OBJECTIVE: FIND BROTHER CADDOC")

@@ -414,7 +414,10 @@ func find_target(group := "lockable") -> Node3D:
 		if dist > LOCK_RANGE:
 			continue
 		var ang := fwd.angle_to(to)
-		if ang > LOCK_CONE:
+		# Grapple points sit overhead: you could never look up at one while
+		# holding LT (LT+RT is view lock), so they get a much wider cone.
+		var cone := 1.25 if t.has_method("grapple_point") else LOCK_CONE
+		if ang > cone:
 			continue
 		var q := PhysicsRayQueryParameters3D.create(eye, tpos(t))
 		q.exclude = [get_rid()]

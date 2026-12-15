@@ -39,8 +39,10 @@ func _physics_process(_d: float) -> void:
 			Input.action_release("jump"); w = 10
 		3:
 			print("after intro: state=", dir.state, " cutscene=", pl.cutscene)
-			for c in room.rooms["pro_yard"].get_children():
-				if c.has_method("grapple_point"): gp = c
+			gp = StaticBody3D.new()     # the yard has no grapple point now: test one here
+			gp.set_script(load("res://scripts/grapple3d.gd"))
+			gp.position = Vector3(300, 8, 0)
+			room.rooms["pro_yard"].add_child(gp)
 			_put(Vector3(300, 3.0, 6.0)); pl.velocity = Vector3(0, 6, -2)
 			Input.action_press("lock"); w = 2
 		4:

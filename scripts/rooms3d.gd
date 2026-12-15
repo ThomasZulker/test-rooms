@@ -511,19 +511,13 @@ func _tomb_deco() -> void:
 func _pro_yard() -> void:
 	var ss := Looks.room("sandstone")
 	var sand := Looks.room("sand")
-	box(Vector3(300, -0.5, 12.5), Vector3(40, 1, 15), sand)
-	box(Vector3(300, -0.5, -12.5), Vector3(40, 1, 15), sand)
-	box(Vector3(300, -15.5, 0), Vector3(40, 1, 10), Looks.room("rock"), false)
+	box(Vector3(300, -0.5, 0), Vector3(40, 1, 40), sand)
 	wall(Vector3(300, 5, 19.5), Vector3(40, 12, 1), ss)
 	wall(Vector3(280.5, 0, 0), Vector3(1, 32, 40), ss)
 	wall(Vector3(319.5, 0, 0), Vector3(1, 32, 40), ss)
 	wall(Vector3(300, 5, -19.5), Vector3(40, 12, 1), ss, [[Vector3(306, 0.5, -19.5), Vector3(1.2, 1.0, 1.2)]])
 	box(Vector3(306, 1.1, -19.5), Vector3(1.4, 0.2, 1.4), ss, false)
 	breakable("pro_bomb", "bomb", Vector3(306, 0.5, -19.0), Vector3(1, 1, 0.6), Color(0.6, 0.15, 0.12))
-	var gp := StaticBody3D.new()
-	gp.set_script(preload("res://scripts/grapple3d.gd"))
-	gp.position = Vector3(300, 8, 0)
-	root.add_child(gp)
 	# The sealed gate of the inner sanctum (not for guests).
 	box(Vector3(294, 3.5, -19.2), Vector3(6, 7, 0.6), Props.dark_mat(), false)
 	var sign := StaticBody3D.new()
@@ -552,7 +546,9 @@ func _pro_yard() -> void:
 	heat.size = Vector3(6, 4, 19)
 	heat.position = Vector3(306, 2, -30)
 	root.add_child(heat)
-	light(Vector3(300, 10, 6), Color(0.45, 0.55, 0.9), 0.7, 30)
+	light(Vector3(300, 10, 6), Color(0.55, 0.65, 0.95), 1.4, 32)
+	light(Vector3(290, 8, -10), Color(0.55, 0.65, 0.95), 1.0, 22)
+	light(Vector3(312, 8, -10), Color(0.55, 0.65, 0.95), 1.0, 22)
 
 func _pro_yard_deco() -> void:
 	boulder(Vector3(282.0, 0.4, 17.5), 1.6, 21)
@@ -586,7 +582,8 @@ func _pro_ritual() -> void:
 	for p in [Vector3(292, 4, -48.6), Vector3(320, 4, -48.6)]:
 		_banner(p, PI)
 	_banner(Vector3(306, 8, -80.9), 0.0)
-	light(Vector3(306, 10, -60), Color(0.7, 0.25, 0.15), 0.8, 34)
+	light(Vector3(306, 10, -60), Color(0.8, 0.35, 0.2), 1.4, 36)
+	light(Vector3(306, 3, -46), Color(0.6, 0.6, 0.8), 0.8, 10)
 
 func _pro_ritual_deco() -> void:
 	pass
