@@ -12,6 +12,7 @@ const DOORS := [
 	{"id": "D4", "a": "chasm", "b": "descent", "pos": Vector3(31, 21, -30), "axis": "x", "kind": "beam"},
 	{"id": "D5", "a": "descent", "b": "hall", "pos": Vector3(23, 0, 16), "axis": "x", "kind": "missile"},
 	{"id": "D6", "a": "hall", "b": "tomb", "pos": Vector3(7, 0, 23), "axis": "z", "kind": "beam"},
+	{"id": "DP1", "a": "pro_yard", "b": "pro_ritual", "pos": Vector3(306, 0, -40), "axis": "z", "kind": "beam"},
 ]
 
 ## name, the boxes that make up the room's space (for "which room am I in"),
@@ -24,6 +25,8 @@ static func info(id: String) -> Dictionary:
 		"chasm": return {"name": "Chasm", "kill_y": 12.0, "space": [AABB(Vector3(-41, -1, -36), Vector3(72, 36, 12))]}
 		"descent": return {"name": "Descent", "kill_y": -20.0, "space": [AABB(Vector3(31, -1, -36), Vector3(14, 32, 56)), AABB(Vector3(23, -1, 12), Vector3(8, 7, 8))]}
 		"tomb": return {"name": "Martyr's Tomb", "kill_y": -20.0, "space": [AABB(Vector3(-5, -1, 23), Vector3(24, 12, 22)), AABB(Vector3(5, -1, 45), Vector3(14, 9, 12))]}
+		"pro_yard": return {"name": "Cloister Yard", "kill_y": -10.0, "space": [AABB(Vector3(280, -16, -20), Vector3(40, 36, 40)), AABB(Vector3(303, -1, -40), Vector3(6, 8, 20))]}
+		"pro_ritual": return {"name": "Inner Sanctum", "kill_y": -30.0, "space": [AABB(Vector3(286, -21, -82), Vector3(40, 40, 42))]}
 	return {}
 
 static func door_hole(d: Dictionary) -> Array:
@@ -500,3 +503,109 @@ func _tomb_deco() -> void:
 	boulder(Vector3(17.4, 0.25, 43.6), 1.4, 13)
 	boulder(Vector3(17.2, 0.2, 24.6), 1.2, 14)
 	boulder(Vector3(15.6, 0.3, 34.2), 0.8, 15)
+
+# ---------------- prologue (Iconoclast cloister, night) ----------------
+## Arrival yard: a chasm you cross with the grapple, the sealed sanctum gate,
+## a morph-ball crawlspace behind a bomb block, and a superheated vent
+## corridor (Varia) leading to the door above the inner sanctum.
+func _pro_yard() -> void:
+	var ss := Looks.room("sandstone")
+	var sand := Looks.room("sand")
+	box(Vector3(300, -0.5, 12.5), Vector3(40, 1, 15), sand)
+	box(Vector3(300, -0.5, -12.5), Vector3(40, 1, 15), sand)
+	box(Vector3(300, -15.5, 0), Vector3(40, 1, 10), Looks.room("rock"), false)
+	wall(Vector3(300, 5, 19.5), Vector3(40, 12, 1), ss)
+	wall(Vector3(280.5, 0, 0), Vector3(1, 32, 40), ss)
+	wall(Vector3(319.5, 0, 0), Vector3(1, 32, 40), ss)
+	wall(Vector3(300, 5, -19.5), Vector3(40, 12, 1), ss, [[Vector3(306, 0.5, -19.5), Vector3(1.2, 1.0, 1.2)]])
+	box(Vector3(306, 1.1, -19.5), Vector3(1.4, 0.2, 1.4), ss, false)
+	breakable("pro_bomb", "bomb", Vector3(306, 0.5, -19.0), Vector3(1, 1, 0.6), Color(0.6, 0.15, 0.12))
+	var gp := StaticBody3D.new()
+	gp.set_script(preload("res://scripts/grapple3d.gd"))
+	gp.position = Vector3(300, 8, 0)
+	root.add_child(gp)
+	# The sealed gate of the inner sanctum (not for guests).
+	box(Vector3(294, 3.5, -19.2), Vector3(6, 7, 0.6), Props.dark_mat(), false)
+	var sign := StaticBody3D.new()
+	sign.set_script(preload("res://scripts/lore3d.gd"))
+	sign.size = Vector3(1.6, 1.0, 0.2)
+	sign.position = Vector3(290, 1.2, -18.6)
+	sign.scan_name = "SANCTUM GATE"
+	sign.scan_text = "Sealed. Carved above it: THE PURE NEED NO IMAGE. Fresh soot stains the threshold; something below burns day and night."
+	root.add_child(sign)
+	for x in [286.0, 296.0, 310.0]:
+		_banner(Vector3(x, 6, 18.9), PI)
+	_banner(Vector3(301, 7, -18.9), 0.0)
+	for p in [Vector3(285, 0, 8), Vector3(315, 0, 8), Vector3(286, 0, -8), Vector3(314, 0, -8)]:
+		_brazier(p)
+	# Superheated vent corridor behind the crawlspace.
+	box(Vector3(306, -0.5, -30), Vector3(6, 1, 20), Looks.room("floor"))
+	box(Vector3(306, 7, -30), Vector3(6, 1, 20), ss, false)
+	wall(Vector3(302.5, 3.25, -30), Vector3(1, 6.5, 20), ss)
+	wall(Vector3(309.5, 3.25, -30), Vector3(1, 6.5, 20), ss)
+	wall(Vector3(306, 3.25, -39.5), Vector3(6, 6.5, 1), ss)
+	for z in [-24.0, -29.0, -34.0]:
+		box(Vector3(306, 0.02, z), Vector3(4, 0.06, 1.2), Util.mat(Color(1.0, 0.35, 0.08), 1.5, false), false)
+		light(Vector3(306, 0.6, z), Color(1.0, 0.4, 0.12), 1.4, 5)
+	var heat := Area3D.new()
+	heat.set_script(preload("res://scripts/heat3d.gd"))
+	heat.size = Vector3(6, 4, 19)
+	heat.position = Vector3(306, 2, -30)
+	root.add_child(heat)
+	light(Vector3(300, 10, 6), Color(0.45, 0.55, 0.9), 0.7, 30)
+
+func _pro_yard_deco() -> void:
+	boulder(Vector3(282.0, 0.4, 17.5), 1.6, 21)
+	boulder(Vector3(318.0, 0.3, -17.6), 1.2, 22)
+	boulder(Vector3(284.0, 0.3, -17.0), 1.0, 23)
+	for c in [Vector3(290, 0, 14), Vector3(291.6, 0, 14.3), Vector3(312, 0, -14)]:
+		box(c + Vector3(0, 0.6, 0), Vector3(1.2, 1.2, 1.2), m.metal)
+
+## The inner sanctum: balcony at the door, the ritual on the floor 10 m below.
+func _pro_ritual() -> void:
+	var ss := Looks.room("sandstone")
+	box(Vector3(306, -10.5, -61), Vector3(40, 1, 42), Looks.room("floor"))
+	box(Vector3(306, 14.5, -61), Vector3(40, 1, 42), ss, false)
+	wall(Vector3(306, 2, -40.5), Vector3(40, 24, 1), ss)
+	wall(Vector3(306, 2, -81.5), Vector3(40, 24, 1), ss)
+	wall(Vector3(286.5, 2, -61), Vector3(1, 24, 42), ss)
+	wall(Vector3(325.5, 2, -61), Vector3(1, 24, 42), ss)
+	var bal := box(Vector3(306, -0.25, -44), Vector3(10, 0.5, 7), m.metal)
+	bal.name = "Balcony"
+	for r in [[Vector3(306, 0.5, -47.4), Vector3(10, 1, 0.2)], [Vector3(301.1, 0.5, -44), Vector3(0.2, 1, 7)], [Vector3(310.9, 0.5, -44), Vector3(0.2, 1, 7)]]:
+		var rb := box(r[0], r[1], Props.dark_mat(), false)
+		rb.reparent(bal)
+	var rit := Node3D.new()
+	rit.set_script(preload("res://scripts/ritual3d.gd"))
+	rit.name = "Ritual"
+	rit.position = Vector3(306, -10, -64)
+	root.add_child(rit)
+	for x in [292.0, 320.0]:
+		for z in [-50.0, -64.0, -78.0]:
+			box(Vector3(x, 2, z), Vector3(2, 24, 2), ss, false)
+	for p in [Vector3(292, 4, -48.6), Vector3(320, 4, -48.6)]:
+		_banner(p, PI)
+	_banner(Vector3(306, 8, -80.9), 0.0)
+	light(Vector3(306, 10, -60), Color(0.7, 0.25, 0.15), 0.8, 34)
+
+func _pro_ritual_deco() -> void:
+	pass
+
+func _banner(p: Vector3, yaw: float) -> void:
+	var q := MeshInstance3D.new()
+	var qm := QuadMesh.new()
+	qm.size = Vector2(2.2, 4.4)
+	q.mesh = qm
+	q.material_override = Looks.icon("banner")
+	q.position = p
+	q.rotation.y = yaw
+	root.add_child(q)
+
+func _brazier(p: Vector3) -> void:
+	var n := Node3D.new()
+	n.position = p
+	root.add_child(n)
+	Shrine.incense(n, Vector3.ZERO)
+	BeamFX.emitter(n, Vector3(0, 1.0, 0), PackedVector3Array([Vector3(-0.12, 0, 0), Vector3(0.12, 0, 0), Vector3(0, 0, 0.12)]), "spark", 24, 0.5, Vector3(0, 1.3, 0), Vector2(0.15, 0.3),
+		PackedColorArray([Color(1.0, 0.9, 0.6, 1.0), Color(1.0, 0.45, 0.1, 0.9), Color(0.6, 0.1, 0.02, 0.0)]))
+	light(p + Vector3(0, 1.6, 0), Color(1.0, 0.55, 0.25), 1.3, 8)

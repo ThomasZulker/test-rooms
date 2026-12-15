@@ -81,6 +81,14 @@ var ball_frame := 0.0      # yaw the stick is read against
 var ball_stick_ang := 0.0  # last stick angle, to see how the stick moves
 var ball_steering := false
 var boost := 0.0
+## Suit abilities. The prologue takes some away; act 1 gives them back.
+var powers := {"pulse": true, "arc": true, "frost": true, "ember": true, "charge": true,
+	"missile": true, "morph": true, "bomb": true, "boost": true, "scan": true, "grapple": true, "varia": true}
+const GRAPPLE_RANGE := 16.0
+var grappling := false
+var grapple_len := 0.0
+var _rope: MeshInstance3D
+var cutscene := false    # a cutscene has control: no player input
 var bob := 0.0
 var land_dip := 0.0
 var recoil := 0.0
@@ -160,14 +168,56 @@ func eye_pos() -> Vector3:
 func classic() -> bool:
 	return Controls.classic_3d and Controls.using_pad
 
+func _draw_rope(anchor: Vector3) -> void:
+	if _rope == null:
+		_rope = BeamFX.sprite(get_parent(), Color(0.45, 0.85, 1.0), 1.0, "beam")
+		_rope.top_level = true
+	_rope.visible = grappling
+	if not grappling:
+		return
+	var a := muzzle.global_position
+	var len := a.distance_to(anchor)
+	if len < 0.05:
+		return
+	var xf := Transform3D(Basis(), (a + anchor) / 2.0).looking_at(anchor, Vector3.UP if absf((anchor - a).normalized().y) < 0.95 else Vector3.RIGHT)
+	_rope.global_transform = xf.scaled_local(Vector3(0.14, 0.14, len))
+
+func has_power(p: String) -> bool:
+	return powers.get(p, false)
+
+## Switch an ability on/off; notify shows "X ONLINE" / "X OFFLINE" on the HUD.
+func set_power(p: String, on: bool, notify := true) -> void:
+	powers[p] = on
+	if not on:
+		if p == BEAMS[beam].name.to_lower():
+			beam = 0
+			gun_tip_mat.albedo_color = BEAMS[0].color
+			gun_tip_mat.emission = BEAMS[0].color
+			ball_mesh.set_color(BEAMS[0].color)
+		if p == "morph" and morphed:
+			_toggle_morph()
+		if p == "scan" and visor == "scan":
+			visor = "combat"
+	if notify and hud:
+		var names := {"pulse": "PULSE BEAM", "arc": "ARC BEAM", "frost": "FROST BEAM", "ember": "EMBER BEAM", "charge": "CHARGE BEAM",
+			"missile": "MISSILE LAUNCHER", "morph": "MORPH BALL", "bomb": "MORPH BALL BOMBS", "boost": "BOOST BALL", "scan": "SCAN VISOR",
+			"grapple": "GRAPPLE BEAM", "varia": "VARIA SUIT"}
+		hud.message("%s %s" % [names.get(p, p.to_upper()), "ONLINE" if on else "OFFLINE"])
+
 func _physics_process(delta: float) -> void:
+	if cutscene:
+		velocity.x = 0.0
+		velocity.z = 0.0
+		velocity.y = maxf(velocity.y - 30.0 * delta, -MAX_FALL) if not is_on_floor() else 0.0
+		move_and_slide()
+		return
 	cooldown -= delta
 	denied_t -= delta
 	hurt_t -= delta
 	stun_t -= delta
 	fire_block_t -= delta
 	_visor_input()
-	if Input.is_action_just_pressed("morph"):
+	if Input.is_action_just_pressed("morph") and (morphed or has_power("morph")):
 		_toggle_morph()
 	if morphed:
 		_ball(delta)
@@ -250,6 +300,16 @@ func _stand(delta: float) -> void:
 		acc = 0.0
 	if free_aim and not on_floor:
 		acc = 0.0   # RT in mid-air keeps the jump's momentum (as in Prime), so you can aim while platforming
+	# Grapple (Prime-style): in mid-air, lock on to a grapple point in range
+	# and the beam latches on; you swing on it until LT is released.
+	var gp: Node3D = lock_target if lock_target and lock_target.has_method("grapple_point") else null
+	if gp and has_power("grapple") and not on_floor and not grappling and gp.grapple_point().distance_to(eye_pos()) < GRAPPLE_RANGE:
+		grappling = true
+		grapple_len = clampf(gp.grapple_point().distance_to(eye_pos()), 3.0, GRAPPLE_RANGE)
+		Perf.note("grapple")
+	if grappling and (gp == null or on_floor):
+		grappling = false
+	var swing_v := velocity
 	velocity.x = move_toward(velocity.x, wish.x * WALK, acc * delta)
 	velocity.z = move_toward(velocity.z, wish.z * WALK, acc * delta)
 	if dash_t > 0.0:
@@ -285,8 +345,22 @@ func _stand(delta: float) -> void:
 			velocity.y = maxf(velocity.y, JUMP_MIN_V)
 			lift_t = LIFT_TIME
 			Perf.note("jump")
+	if grappling:
+		lift_t = 0.0
+		velocity = swing_v + Vector3(0, -GRAVITY, 0) * delta + wish * 10.0 * delta
 	var vy := velocity.y
 	move_and_slide()
+	if grappling:
+		var anchor: Vector3 = gp.grapple_point()
+		var d := eye_pos() - anchor
+		if d.length() > grapple_len:
+			var n := d.normalized()
+			global_position += anchor + n * grapple_len - eye_pos()
+			var rv := velocity.dot(n)
+			if rv > 0.0:
+				velocity -= n * rv
+		grapple_len = move_toward(grapple_len, minf(grapple_len, 6.0), delta * 1.5)   # reel in a little
+	_draw_rope(gp.grapple_point() if grappling else Vector3.ZERO)
 	if is_on_floor() and not on_floor:
 		land_dip = clampf(-vy * 0.012, 0.0, 0.2)
 	var hspeed := Vector2(velocity.x, velocity.z).length()
@@ -300,17 +374,17 @@ func _stand(delta: float) -> void:
 			_shoot(false)
 		charging = true
 		charge = 0.0
-	if charging and Input.is_action_pressed("fire"):
+	if charging and has_power("charge") and Input.is_action_pressed("fire"):
 		charge = minf(charge + delta, CHARGE_TIME)
 	if Input.is_action_just_released("fire"):
 		if charge >= CHARGE_TIME:
 			_shoot(true)
 		charging = false
 		charge = 0.0
-	if can_fire and Input.is_action_just_pressed("missile"):
+	if can_fire and has_power("missile") and Input.is_action_just_pressed("missile"):
 		_missile()
 	for i in 4:
-		if Input.is_action_just_pressed(["beam_up", "beam_right", "beam_down", "beam_left"][i]) and i != beam:
+		if Input.is_action_just_pressed(["beam_up", "beam_right", "beam_down", "beam_left"][i]) and i != beam and has_power(BEAMS[i].name.to_lower()):
 			beam = i
 			charge = 0.0
 			charging = false
@@ -499,7 +573,7 @@ func _ball(delta: float) -> void:
 		ball_mesh.roll(axis, hv.length() * delta / BALL_R)
 	ball_mesh.tick(delta, clampf(hv.length() / BALL_SPEED, 0.0, 1.0))
 	# Bombs (fire) and boost (hold jump, release).
-	if Input.is_action_just_pressed("fire") and get_tree().get_nodes_in_group("bombs").size() < 3:
+	if has_power("bomb") and Input.is_action_just_pressed("fire") and get_tree().get_nodes_in_group("bombs").size() < 3:
 		var b := Node3D.new()
 		b.set_script(preload("res://scripts/bomb3d.gd"))
 		b.player = self
@@ -507,7 +581,7 @@ func _ball(delta: float) -> void:
 		get_parent().add_child(b)
 		b.global_position = global_position + Vector3(0, 0.25, 0)
 		ball_mesh.pop(0.6)
-	if Input.is_action_pressed("jump"):
+	if has_power("boost") and Input.is_action_pressed("jump"):
 		boost = minf(boost + delta, 1.0)
 	if Input.is_action_just_released("jump"):
 		if boost > 0.25 and is_on_floor():
@@ -553,7 +627,7 @@ func _ball_cam_yaw(center: Vector3) -> void:
 ## D-pad left: Scan Visor. D-pad up, or A, goes back to the Combat Visor
 ## (that A press does not fire). No weapons while scanning, as in Prime.
 func _visor_input() -> void:
-	if visor == "combat" and Input.is_action_just_pressed("visor_scan") and not morphed:
+	if visor == "combat" and has_power("scan") and Input.is_action_just_pressed("visor_scan") and not morphed:
 		visor = "scan"
 		charging = false
 		charge = 0.0

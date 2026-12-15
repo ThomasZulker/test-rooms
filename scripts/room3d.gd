@@ -18,6 +18,7 @@ var scanned := {}        # scan names already in the log (rescans are quicker)
 var scan_open := false   # a finished scan is on screen; the game is paused
 var builder: RefCounted
 const Rooms := preload("res://scripts/rooms3d.gd")
+static var start_prologue := false   # set by the menu's Prologue button
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
@@ -27,10 +28,14 @@ func _ready() -> void:
 	add_child(world)
 	_environment()
 	builder = Rooms.new(self)
-	load_room("hall")
+	var pro := start_prologue
+	start_prologue = false
+	if pro:
+		current = "pro_yard"
+	load_room(current)
 	player = CharacterBody3D.new()
 	player.set_script(preload("res://scripts/player3d.gd"))
-	player.position = Vector3(0, 0.1, 14)
+	player.position = Vector3(300, 0.1, 15) if pro else Vector3(0, 0.1, 14)
 	world.add_child(player)
 	_prewarm()
 	var layer := CanvasLayer.new()
@@ -59,7 +64,14 @@ func _ready() -> void:
 	map_view.room = self
 	map_view.visible = false
 	layer.add_child(map_view)
-	hud.message("Hold LT to lock on. Find the walkway, the orange door and the low tunnel.")
+	if pro:
+		var dir := Node.new()
+		dir.set_script(preload("res://scripts/prologue3d.gd"))
+		dir.game = self
+		dir.process_mode = Node.PROCESS_MODE_PAUSABLE
+		add_child(dir)
+	if not pro:
+		hud.message("Hold LT to lock on. Find the walkway, the orange door and the low tunnel.")
 
 # Draw the glow material and a point light once, tiny and just in front of the
 # camera, so their shaders compile during loading instead of on the first shot
@@ -81,8 +93,8 @@ func _prewarm() -> void:
 	var mats: Array = []
 	for k in ["beam", "missile"]:
 		mats.append_array(preload("res://scripts/door3d.gd").mats(k).values())
-	for k in ["rock", "floor", "metal", "boulder", "sandstone", "sand", "icon_a", "icon_b"]:
-		mats.append(Looks.icon(k) if k.begins_with("icon") else Looks.room(k))
+	for k in ["rock", "floor", "metal", "boulder", "sandstone", "sand", "icon_a", "icon_b", "banner"]:
+		mats.append(Looks.icon(k) if k.begins_with("icon") or k == "banner" else Looks.room(k))
 	mats.append(Props.dark_mat())
 	mats.append_array(player.gun.mats)
 	mats.append_array(player.ball_mesh.mats)

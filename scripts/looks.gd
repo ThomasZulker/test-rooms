@@ -57,6 +57,10 @@ static func icon(key: String) -> StandardMaterial3D:
 	m.albedo_texture = load("res://textures/%s.png" % key)
 	m.roughness = 0.35
 	m.metallic = 0.15
+	if key == "banner":
+		m.cull_mode = BaseMaterial3D.CULL_DISABLED
+		m.roughness = 1.0
+		m.metallic = 0.0
 	made.append(m)
 	_cache[key] = m
 	return m

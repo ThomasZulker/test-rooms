@@ -263,3 +263,22 @@ def icon_b():
 
 icon_a()
 icon_b()
+
+
+# --- Iconoclast banner: coarse dark-red cloth, a crude white ring struck
+# through (the broken image). Their mark is deliberately rough and ugly.
+def banner():
+    w, h = 64, 128
+    yy, xx = np.mgrid[0:h, 0:w]
+    weave = 0.85 + 0.1 * ((xx % 2) ^ (yy % 2)) + 0.1 * rng.random((h, w))
+    img = np.dstack([0.42 * weave, 0.07 * weave, 0.06 * weave])
+    r = np.hypot(xx - w / 2, yy - h * 0.38)
+    ring = (np.abs(r - 18) < 3.5 + rng.random((h, w)) * 1.5)
+    slash = np.abs((xx - w / 2) + (yy - h * 0.38) * 0.9) < 3.0 + rng.random((h, w))
+    slash &= r < 27
+    mark = ring | slash
+    img[mark] = np.array([0.85, 0.8, 0.72])[None, :] * (0.8 + 0.2 * rng.random((mark.sum(), 1)))
+    fray = (yy > h - 10) & (rng.random((h, w)) < (yy - (h - 10)) / 10.0)
+    img[fray] = 0
+    Image.fromarray((np.clip(img, 0, 1) * 255).astype(np.uint8)).save(os.path.join(OUT, "banner.png"))
+banner()

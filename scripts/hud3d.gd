@@ -103,7 +103,8 @@ func _draw() -> void:
 	_txt(Vector2(m + 12, m + 30), "ENERGY  %02d" % player.energy, 22, ec)
 	draw_rect(Rect2(m + 12, m + 40, 200, 8), Color(TEAL, 0.2))
 	draw_rect(Rect2(m + 12, m + 40, 200.0 * player.energy / player.max_energy, 8), ec)
-	_txt(Vector2(m + 12, m + 72), "MISSILES  %d / %d" % [player.missiles, player.max_missiles], 18, ORANGE if player.denied_t > 0.0 else TEAL)
+	if player.has_power("missile"):
+		_txt(Vector2(m + 12, m + 72), "MISSILES  %d / %d" % [player.missiles, player.max_missiles], 18, ORANGE if player.denied_t > 0.0 else TEAL)
 	# Beam selector, laid out like the C-stick: up, right, down, left.
 	var bc := Vector2(sz.x - m - 70, m + 70)
 	var offs := [Vector2(0, -26), Vector2(26, 0), Vector2(0, 26), Vector2(-26, 0)]
@@ -111,7 +112,10 @@ func _draw() -> void:
 		var b: Dictionary = player.BEAMS[i]
 		var sel: bool = i == player.beam
 		var r := Rect2(bc + offs[i] - Vector2(10, 10), Vector2(20, 20))
-		draw_rect(r, Color(b.color, 0.9 if sel else 0.25))
+		if player.has_power(b.name.to_lower()):
+			draw_rect(r, Color(b.color, 0.9 if sel else 0.25))
+		else:
+			draw_rect(r, Color(0.5, 0.5, 0.5, 0.25), false, 1.0)
 		if sel:
 			draw_rect(r.grow(3), TEAL, false, 2.0)
 	_txt(Vector2(bc.x - 100, bc.y + 62), player.BEAMS[player.beam].name + " BEAM", 15, player.BEAMS[player.beam].color, HORIZONTAL_ALIGNMENT_CENTER, 200)

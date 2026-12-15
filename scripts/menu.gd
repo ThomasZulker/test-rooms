@@ -28,7 +28,8 @@ func _ready() -> void:
 	sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	sub.add_theme_color_override("font_color", Color(0.7, 0.75, 0.8))
 	box.add_child(sub)
-	_button(box, "Start", "res://room3d.tscn")
+	_button(box, "Prologue (new game)", "res://room3d.tscn", func(): load("res://scripts/room3d.gd").start_prologue = true)
+	_button(box, "Test rooms (full kit)", "res://room3d.tscn")
 	var inv := Button.new()
 	inv.custom_minimum_size = Vector2(0, 52)
 	inv.add_theme_font_size_override("font_size", 20)
@@ -51,12 +52,15 @@ func _ready() -> void:
 	box.add_child(help)
 	buttons[0].grab_focus()
 
-func _button(parent: Control, text: String, scene: String) -> void:
+func _button(parent: Control, text: String, scene: String, before := Callable()) -> void:
 	var b := Button.new()
 	b.text = text
 	b.custom_minimum_size = Vector2(0, 64)
 	b.add_theme_font_size_override("font_size", 24)
-	b.pressed.connect(func(): get_tree().change_scene_to_file(scene))
+	b.pressed.connect(func():
+		if before.is_valid():
+			before.call()
+		get_tree().change_scene_to_file(scene))
 	parent.add_child(b)
 	buttons.append(b)
 
