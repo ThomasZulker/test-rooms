@@ -199,3 +199,67 @@ def armor():
     alb = np.dstack([base, base * 0.98, base * 0.95])
     save("armor", alb, -eng * 1.0 + grain * 0.08, 2.0)
 armor()
+
+
+# --- Icon panels (tomb shrines): ORIGINAL allegorical images, no real-world
+# iconography. Gold-leaf ground, deep border, aged varnish and craquelure.
+# icon_a: a radiant light above the flood waters, a small vessel carried safe.
+# icon_b: a tree of light growing from a split stone, with a broken chain.
+# Placeholders until Tom directs the art.
+def icon_base(w, h):
+    yy, xx = np.mgrid[0:h, 0:w]
+    x, y = (xx - w / 2) / w, yy / h
+    img = np.ones((h, w, 3)) * np.array([0.86, 0.66, 0.28]) * (0.9 + 0.15 * noise(3.0)[:h, :w, None])
+    border = (xx < 7) | (xx > w - 8) | (yy < 7) | (yy > h - 8)
+    return img, x, y, border
+
+def icon_finish(name, img, border):
+    img[border] = [0.35, 0.1, 0.12]
+    img *= (0.88 + 0.12 * noise(6.0)[:img.shape[0], :img.shape[1], None])
+    crack = cracks(10, 1.0)[:img.shape[0], :img.shape[1]]
+    img *= (1 - 0.25 * crack)[..., None]
+    Image.fromarray((np.clip(img, 0, 1) * 255).astype(np.uint8)).save(os.path.join(OUT, name + ".png"))
+
+def icon_a():
+    w, h = 128, 192
+    img, x, y, border = icon_base(w, h)
+    r = np.hypot(x * w, (y - 0.3) * h)
+    ang = np.arctan2((y - 0.3) * h, x * w)
+    rays = (np.cos(ang * 12) > 0.6) & (r < 58) & (r > 20)
+    img[rays] = img[rays] * 1.18
+    img[r < 20] = [1.0, 0.93, 0.7]
+    img[(r < 23) & (r >= 20)] = [0.75, 0.5, 0.18]
+    water_top = 0.68 + 0.025 * np.sin(x * 40)
+    water = y > water_top
+    img[water] = [0.12, 0.22, 0.38]
+    wave = water & (np.sin(x * 40 + y * 90) > 0.85)
+    img[wave] = [0.3, 0.45, 0.6]
+    hull = (np.abs(x) < 0.2 - (y - 0.62) * 1.2) & (y > 0.62) & (y < 0.7)
+    img[hull] = [0.4, 0.22, 0.12]
+    house = (np.abs(x) < 0.09) & (y > 0.56) & (y < 0.62)
+    img[house] = [0.55, 0.32, 0.16]
+    beam = (np.abs(x) < 0.03 + (y - 0.3) * 0.08) & (y > 0.3) & (y < 0.6)
+    img[beam] = img[beam] * 0.6 + np.array([1.0, 0.95, 0.75]) * 0.4
+    icon_finish("icon_a", img, border)
+
+def icon_b():
+    w, h = 128, 192
+    img, x, y, border = icon_base(w, h)
+    stone = (y > 0.8) & (np.abs(x) < 0.38)
+    img[stone] = [0.42, 0.36, 0.3]
+    split = stone & (np.abs(x - 0.03 * np.sin(y * 60)) < 0.015)
+    img[split] = [1.0, 0.9, 0.6]
+    trunk = (np.abs(x) < 0.03 + (y - 0.45) * 0.05) & (y > 0.45) & (y < 0.82)
+    img[trunk] = [0.35, 0.2, 0.1]
+    crown = np.hypot(x * w / 46.0, (y - 0.34) * h / 44.0) < 1
+    nz = ndimage.gaussian_filter(rng.random((h, w)), 3.0)
+    leaf = crown & (nz > np.median(nz[crown]))
+    img[crown] = [0.18, 0.32, 0.18]
+    img[leaf] = [0.95, 0.85, 0.5]
+    for cx in (-0.32, 0.32):
+        link = (np.hypot((x - cx) * w / 6.0, (y - 0.86) * h / 4.0) < 1.2) & (np.hypot((x - cx) * w / 6.0, (y - 0.86) * h / 4.0) > 0.7)
+        img[link] = [0.25, 0.25, 0.27]
+    icon_finish("icon_b", img, border)
+
+icon_a()
+icon_b()

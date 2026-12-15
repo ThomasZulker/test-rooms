@@ -81,8 +81,8 @@ func _prewarm() -> void:
 	var mats: Array = []
 	for k in ["beam", "missile"]:
 		mats.append_array(preload("res://scripts/door3d.gd").mats(k).values())
-	for k in ["rock", "floor", "metal", "boulder"]:
-		mats.append(Looks.room(k))
+	for k in ["rock", "floor", "metal", "boulder", "sandstone", "sand", "icon_a", "icon_b"]:
+		mats.append(Looks.icon(k) if k.begins_with("icon") else Looks.room(k))
 	mats.append(Props.dark_mat())
 	mats.append_array(player.gun.mats)
 	mats.append_array(player.ball_mesh.mats)
@@ -91,7 +91,12 @@ func _prewarm() -> void:
 		BeamFX.mat(b.color)
 		BeamFX.mat(b.color, "streak")
 	BeamFX.mat(Color.WHITE, "spark")
+	mats.append_array([Shrine.bronze(), Shrine.gold(), Shrine.wax()])
+	BeamFX.mat(Color(1.0, 0.82, 0.5, 0.35), "beam")
+	BeamFX.mat(Color(1.0, 0.82, 0.5).lerp(Color.WHITE, 0.5), "beam")
+	BeamFX.mat(Color.WHITE, "smoke")
 	mats.append_array(BeamFX.all_mats())
+	BeamFX.emitter(root, Vector3.ZERO, PackedVector3Array([Vector3.ZERO]), "smoke", 2, 0.2, Vector3.UP * 0.01, Vector2(0.001, 0.002), PackedColorArray([Color(1, 1, 1, 0), Color(1, 1, 1, 0)]))
 	BeamFX.impact(root, root.global_position, Vector3.UP, Color.WHITE, 0.05)   # particle variant
 	var bm := BoxMesh.new()
 	bm.size = Vector3.ONE * 0.004

@@ -11,6 +11,7 @@ const DOORS := [
 	{"id": "D3", "a": "shaft", "b": "chasm", "pos": Vector3(-41, 21, -28), "axis": "x", "kind": "beam"},
 	{"id": "D4", "a": "chasm", "b": "descent", "pos": Vector3(31, 21, -30), "axis": "x", "kind": "beam"},
 	{"id": "D5", "a": "descent", "b": "hall", "pos": Vector3(23, 0, 16), "axis": "x", "kind": "missile"},
+	{"id": "D6", "a": "hall", "b": "tomb", "pos": Vector3(7, 0, 23), "axis": "z", "kind": "beam"},
 ]
 
 ## name, the boxes that make up the room's space (for "which room am I in"),
@@ -22,6 +23,7 @@ static func info(id: String) -> Dictionary:
 		"shaft": return {"name": "Shaft", "kill_y": -20.0, "space": [AABB(Vector3(-53, -1, -32), Vector3(12, 32, 12))]}
 		"chasm": return {"name": "Chasm", "kill_y": 12.0, "space": [AABB(Vector3(-41, -1, -36), Vector3(72, 36, 12))]}
 		"descent": return {"name": "Descent", "kill_y": -20.0, "space": [AABB(Vector3(31, -1, -36), Vector3(14, 32, 56)), AABB(Vector3(23, -1, 12), Vector3(8, 7, 8))]}
+		"tomb": return {"name": "Martyr's Tomb", "kill_y": -20.0, "space": [AABB(Vector3(-5, -1, 23), Vector3(24, 12, 22)), AABB(Vector3(5, -1, 45), Vector3(14, 9, 12))]}
 	return {}
 
 static func door_hole(d: Dictionary) -> Array:
@@ -145,7 +147,7 @@ func turret(p: Vector3, scan := true) -> void:
 	e.scannable = scan
 	root.add_child(e)
 
-func pickup(key: String, p: Vector3, scan := true) -> void:
+func pickup(key: String, p: Vector3, scan := true, kind := "missile") -> void:
 	key = room_id + ":" + key
 	if g.taken.has(key):
 		return
@@ -153,6 +155,10 @@ func pickup(key: String, p: Vector3, scan := true) -> void:
 	n.set_script(preload("res://scripts/pickup3d.gd"))
 	n.position = p
 	n.scannable = scan
+	n.kind = kind
+	if kind == "relic":
+		n.scan_name = "MARTYR'S RELIC"
+		n.scan_text = "Kept here for one who would come. Whoever laid it down did not leave this place again."
 	n.on_gone = func(): g.taken[key] = true
 	root.add_child(n)
 
@@ -372,7 +378,7 @@ func _descent() -> void:
 func _hall_deco() -> void:
 	for z in [-8.0, 2.0]:
 		rib(Vector3(-22.0, 0, z), Vector3(0, 0, 1), Vector3(1, 0, 0), 4.0, 10.0)
-	for x in [-12.0, 2.0, 12.0]:
+	for x in [-12.0, 0.0, 16.0]:
 		rib(Vector3(x, 0, 22.0), Vector3(1, 0, 0), Vector3(0, 0, -1), 4.0, 10.0)
 	pipe(Vector3(-21.5, 11.5, 21.7), Vector3(21.5, 11.5, 21.7))
 	pipe(Vector3(-21.5, 12.2, 21.4), Vector3(21.5, 12.2, 21.4), 0.12)
@@ -418,3 +424,79 @@ func _descent_deco() -> void:
 	boulder(Vector3(32.6, 16.4, -20.8), 1.0, 44)
 	pipe(Vector3(44.4, 7.2, -35.0), Vector3(44.4, 7.2, 9.5), 0.16)
 	pipe(Vector3(44.4, 7.8, -35.0), Vector3(44.4, 7.8, 9.5), 0.1)
+
+## The first martyr's tomb (south of the Landing Hall). Trial hall: sunlight
+## enters through a slit in the west wall; turn three bronze mirrors (shoot
+## them) to carry it onto the sun seal in the south wall, which sinks and
+## opens the burial chamber: sarcophagus, relic, icons with candles, incense.
+func _tomb() -> void:
+	var ss := Looks.room("sandstone")
+	var sand := Looks.room("sand")
+	box(Vector3(7, -0.5, 34), Vector3(24, 1, 22), sand)
+	box(Vector3(7, 10.5, 34), Vector3(24, 1, 22), ss, false)
+	wall(Vector3(7, 5, 23.5), Vector3(24, 10, 1), ss)
+	wall(Vector3(-4.5, 5, 34), Vector3(1, 10, 22), ss, [[Vector3(-4.5, 1.6, 39), Vector3(1.2, 0.5, 0.35)]])
+	wall(Vector3(18.5, 5, 34), Vector3(1, 10, 22), ss)
+	wall(Vector3(7, 5, 44.5), Vector3(24, 10, 1), ss, [[Vector3(13, 2.1, 44.5), Vector3(4, 4.2, 1.2)]])
+	# Daylight outside the slit, and the shaft of sun it lets in.
+	box(Vector3(-5.3, 1.6, 39), Vector3(0.1, 1.0, 1.0), Util.glow(Color(1.0, 0.92, 0.75), 3.0), false)
+	var sun := Node3D.new()
+	sun.set_script(preload("res://scripts/sunbeam3d.gd"))
+	sun.position = Vector3(-5.0, 1.6, 39)
+	sun.dir = Vector3.RIGHT
+	root.add_child(sun)
+	light(Vector3(-3.4, 2.2, 39), Color(1.0, 0.85, 0.6), 1.4, 7)
+	light(Vector3(7, 8, 32), Color(1.0, 0.72, 0.48), 0.55, 24)
+	# Mirrors (start turned away; solution steps 5 / 1 / 7).
+	for mm in [[Vector3(2, 0, 39), 1], [Vector3(2, 0, 29), 6], [Vector3(13, 0, 29), 4]]:
+		box(mm[0] + Vector3(0, 0.15, 0), Vector3(1.1, 0.3, 1.1), ss)
+		var mr := StaticBody3D.new()
+		mr.set_script(preload("res://scripts/mirror3d.gd"))
+		mr.position = mm[0] + Vector3(0, 0.3, 0)
+		mr.step = mm[1]
+		root.add_child(mr)
+	var seal := StaticBody3D.new()
+	seal.set_script(preload("res://scripts/seal3d.gd"))
+	seal.position = Vector3(13, 2.1, 44.5)
+	seal.opened = g.taken.has("tomb:seal")
+	var game := g
+	seal.on_opened = func(): game.taken["tomb:seal"] = true
+	root.add_child(seal)
+	var st := StaticBody3D.new()
+	st.set_script(preload("res://scripts/lore3d.gd"))
+	st.position = Vector3(10.5, 0, 26)
+	st.scan_name = "WORN INSCRIPTION"
+	st.scan_text = "...each morning the light came in by the narrow window, and we turned the bright bronze to carry it home. Turn it once more, you who come after, and the door will know you."
+	root.add_child(st)
+	# Burial chamber.
+	box(Vector3(12, -0.5, 51), Vector3(14, 1, 12), sand)
+	box(Vector3(12, 7.5, 51), Vector3(14, 1, 12), ss, false)
+	wall(Vector3(5.5, 3.5, 51), Vector3(1, 7, 12), ss)
+	wall(Vector3(18.5, 3.5, 51), Vector3(1, 7, 12), ss)
+	wall(Vector3(12, 3.5, 56.5), Vector3(14, 7, 1), ss)
+	Shrine.sarcophagus(root, Vector3(12, 0, 51.5))
+	var plaque := StaticBody3D.new()
+	plaque.set_script(preload("res://scripts/lore3d.gd"))
+	plaque.size = Vector3(0.9, 0.45, 0.12)
+	plaque.position = Vector3(12, 0.3, 50.65)
+	plaque.scan_name = "TOMB OF A MARTYR"
+	plaque.scan_text = "Here rests one who stayed behind to keep watch over the gift, and gave their life rather than surrender it."
+	root.add_child(plaque)
+	box(Vector3(12, 0.6, 55.3), Vector3(2.4, 1.2, 1.4), ss)
+	pickup("relic", Vector3(12, 1.8, 55.3), true, "relic")
+	Shrine.icon_shrine(root, Vector3(8.6, 0, 55.4), PI, "icon_a")
+	Shrine.icon_shrine(root, Vector3(15.4, 0, 55.4), PI, "icon_b")
+	Shrine.incense(root, Vector3(6.8, 0, 53.2))
+	Shrine.incense(root, Vector3(17.2, 0, 53.2))
+	light(Vector3(12, 2.6, 53.6), Color(1.0, 0.62, 0.32), 1.6, 10)
+	light(Vector3(12, 5.5, 47), Color(1.0, 0.75, 0.5), 0.4, 10)
+
+func _tomb_deco() -> void:
+	# Broken columns along the trial hall (none in the sunbeam's path) and drifted sand.
+	for c in [[Vector3(-2.6, 0, 27), 10.0], [Vector3(-2.6, 0, 33), 3.4], [Vector3(16.6, 0, 27), 10.0], [Vector3(16.6, 0, 33), 5.2], [Vector3(16.6, 0, 39), 10.0]]:
+		box(c[0] + Vector3(0, c[1] / 2.0, 0), Vector3(1.2, c[1], 1.2), Looks.room("sandstone"))
+	boulder(Vector3(-3.3, 0.3, 32.0), 1.0, 11)
+	boulder(Vector3(-3.6, 0.2, 43.4), 1.6, 12)
+	boulder(Vector3(17.4, 0.25, 43.6), 1.4, 13)
+	boulder(Vector3(17.2, 0.2, 24.6), 1.2, 14)
+	boulder(Vector3(15.6, 0.3, 34.2), 0.8, 15)

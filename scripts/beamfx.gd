@@ -9,6 +9,7 @@ const MAX_FLASH_LIGHTS := 3
 static var shot_lights := 0
 static var flash_lights := 0
 static var _tex: Texture2D
+static var _band_tex: Texture2D
 static var _streak_tex: Texture2D
 static var _mats := {}
 static var _quad: QuadMesh
@@ -30,7 +31,22 @@ static func tex() -> Texture2D:
 		_tex = t
 	return _tex
 
-## kind: "sprite" (billboard), "streak" (along the shot), "spark" (particles).
+## Soft band: bright down the middle, fading to both sides (sunbeams).
+static func band_tex() -> Texture2D:
+	if _band_tex == null:
+		var g := Gradient.new()
+		g.offsets = PackedFloat32Array([0.0, 0.35, 0.5, 0.65, 1.0])
+		g.colors = PackedColorArray([Color(1, 1, 1, 0), Color(1, 1, 1, 0.35), Color(1, 1, 1, 1), Color(1, 1, 1, 0.35), Color(1, 1, 1, 0)])
+		var t := GradientTexture2D.new()
+		t.gradient = g
+		t.width = 64
+		t.height = 4
+		_band_tex = t
+	return _band_tex
+
+## kind: "sprite" (billboard), "streak" (along the shot), "spark" (additive
+## particles), "smoke" (alpha-blended particles), "beam" (streak with a band
+## texture, for long light shafts).
 static func mat(c: Color, kind := "sprite") -> StandardMaterial3D:
 	var key := "%s|%s" % [c.to_html(), kind]
 	if _mats.has(key):
@@ -40,10 +56,14 @@ static func mat(c: Color, kind := "sprite") -> StandardMaterial3D:
 	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	m.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
 	m.cull_mode = BaseMaterial3D.CULL_DISABLED
-	m.albedo_texture = tex()
+	m.albedo_texture = band_tex() if kind == "beam" else tex()
 	m.albedo_color = c
 	m.disable_receive_shadows = true
 	match kind:
+		"smoke":
+			m.blend_mode = BaseMaterial3D.BLEND_MODE_MIX
+			m.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
+			m.vertex_color_use_as_albedo = true
 		"sprite":
 			m.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
 			m.billboard_keep_scale = true
@@ -82,7 +102,7 @@ static func streak() -> ArrayMesh:
 ## (per-instance transparency is ignored by the Compatibility renderer).
 static func sprite(parent: Node3D, c: Color, size: float, kind := "sprite", own_mat := false) -> MeshInstance3D:
 	var mi := MeshInstance3D.new()
-	mi.mesh = streak() if kind == "streak" else quad()
+	mi.mesh = streak() if kind in ["streak", "beam"] else quad()
 	mi.material_override = mat(c, kind).duplicate() if own_mat else mat(c, kind)
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	mi.scale = Vector3.ONE * size
@@ -161,3 +181,38 @@ static func muzzle(parent: Node3D, c: Color, size: float) -> void:
 	tw.tween_property(s, "scale", Vector3.ONE * size, 0.08)
 	tw.tween_property(s.material_override, "albedo_color:a", 0.0, 0.1)
 	tw.chain().tween_callback(s.queue_free)
+
+## Looping particles (candle flames, incense smoke). pts: emission points
+## (local), all sharing one emitter = one draw call.
+static func emitter(parent: Node3D, pos: Vector3, pts: PackedVector3Array, kind: String, amount: int, life: float, vel: Vector3, size: Vector2, ramp_cols: PackedColorArray) -> CPUParticles3D:
+	var p := CPUParticles3D.new()
+	p.position = pos
+	p.mesh = quad()
+	p.material_override = mat(Color.WHITE, kind)
+	p.amount = amount
+	p.lifetime = life
+	p.preprocess = life
+	p.emission_shape = CPUParticles3D.EMISSION_SHAPE_POINTS
+	p.emission_points = pts
+	p.direction = vel.normalized() if vel.length() > 0.0 else Vector3.UP
+	p.spread = 12.0
+	p.gravity = Vector3.ZERO
+	p.initial_velocity_min = vel.length() * 0.7
+	p.initial_velocity_max = vel.length() * 1.3
+	p.scale_amount_min = size.x
+	p.scale_amount_max = size.y
+	var sc := Curve.new()
+	sc.add_point(Vector2(0, 0.5))
+	sc.add_point(Vector2(0.3, 1.0))
+	sc.add_point(Vector2(1, 1.0 if kind == "smoke" else 0.2))
+	p.scale_amount_curve = sc
+	var g := Gradient.new()
+	g.colors = ramp_cols
+	var offs := PackedFloat32Array()
+	for i in ramp_cols.size():
+		offs.append(float(i) / (ramp_cols.size() - 1))
+	g.offsets = offs
+	p.color_ramp = g
+	p.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	parent.add_child(p)
+	return p

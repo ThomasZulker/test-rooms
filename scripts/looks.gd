@@ -41,8 +41,22 @@ static func room(key: String) -> StandardMaterial3D:
 		"floor": m = tex_mat("floor", Color(0.9, 0.92, 0.95), true, 0.35)
 		"metal": m = tex_mat("metal", Color(0.95, 0.97, 1.0), true, 0.4)
 		"boulder": m = tex_mat("rock", Color(0.8, 0.76, 0.7), true, 0.45)
-	m.roughness = 0.9 if key in ["rock", "boulder"] else 0.6
+		"sandstone": m = tex_mat("rock", Color(1.25, 1.0, 0.72), true, 0.2)
+		"sand": m = tex_mat("floor", Color(1.15, 0.95, 0.7), true, 0.3)
+	m.roughness = 0.9 if key in ["rock", "boulder", "sandstone", "sand"] else 0.6
 	if key == "metal":
 		m.metallic = 0.4
+	_cache[key] = m
+	return m
+
+## Painted icon panel (tomb shrines): display only, never interactive.
+static func icon(key: String) -> StandardMaterial3D:
+	if _cache.has(key):
+		return _cache[key]
+	var m := StandardMaterial3D.new()
+	m.albedo_texture = load("res://textures/%s.png" % key)
+	m.roughness = 0.35
+	m.metallic = 0.15
+	made.append(m)
 	_cache[key] = m
 	return m
