@@ -33,6 +33,7 @@ static func info(id: String) -> Dictionary:
 		"tomb": return {"name": "Martyr's Tomb", "kill_y": -20.0, "space": [AABB(Vector3(-5, -1, 23), Vector3(24, 12, 22)), AABB(Vector3(5, -1, 45), Vector3(14, 9, 12))]}
 		"lift_b": return {"name": "West Lift", "area": "Area B (placeholder)", "kill_y": -20.0, "space": [AABB(Vector3(-10, -1, 490), Vector3(20, 10, 20))]}
 		"pro_yard": return {"name": "Cloister Yard", "area": "Prologue", "kill_y": -10.0, "space": [AABB(Vector3(280, -16, -20), Vector3(40, 36, 40)), AABB(Vector3(303, -1, -40), Vector3(6, 8, 20))]}
+		"sunward": return {"name": "Sunward Court", "area": "Sandfall Ruins", "kill_y": -20.0, "space": [AABB(Vector3(682, -1, -18), Vector3(36, 30, 36))], "bench": Vector3(700, 0.3, 13.5)}
 		"pro_ritual": return {"name": "Inner Sanctum", "area": "Prologue", "kill_y": -30.0, "space": [AABB(Vector3(286, -21, -82), Vector3(40, 40, 42))]}
 		"sh_dock": return {"name": "Docking Bay", "area": "Crusader Transport", "kill_y": -10.0, "space": [AABB(Vector3(-420, -1, -10), Vector3(40, 16, 30))]}
 		"sh_hold": return {"name": "Cargo Hold", "area": "Crusader Transport", "kill_y": -10.0, "space": [AABB(Vector3(-415, 2, -40), Vector3(30, 14, 30))]}
@@ -1118,3 +1119,13 @@ func _sh_core_deco() -> void:
 		pipe(Vector3(-400 + cos(ang) * 2.2, 4.9, -150 + sin(ang) * 2.2), Vector3(-400 + cos(ang) * 6.0, 3.95, -150 + sin(ang) * 6.0), 0.2)
 	for y in [8.0, 14.0, 20.0]:
 		Props.block(deco, "glow", Vector3(-400, y, -150), Vector3(4.1, 0.15, 4.1))
+	for x in [-412.0, -388.0]:
+		rib(Vector3(x, 3.9, -169.1), Vector3(1, 0, 0), Vector3(0, 0, 1), 3.0, 20.0)
+
+## Art showcase (Sandfall Ruins): modelled + baked in Blender, dressed in
+## scripts/art/sunward3d.gd. Reached from the title menu for now.
+func _sunward() -> void:
+	SunwardCourt.build(root)
+
+func _sunward_deco() -> void:
+	pass

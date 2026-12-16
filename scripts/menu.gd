@@ -32,6 +32,7 @@ func _ready() -> void:
 		_button(box, "Continue", "res://room3d.tscn", func(): load("res://scripts/room3d.gd").load_save = true)
 	_button(box, "Prologue (new game)", "res://room3d.tscn", func(): load("res://scripts/room3d.gd").start_prologue = true)
 	_button(box, "Test rooms (full kit)", "res://room3d.tscn")
+	_button(box, "Art showcase: Sandfall Ruins", "res://showcase.tscn")
 	var inv := Button.new()
 	inv.custom_minimum_size = Vector2(0, 52)
 	inv.add_theme_font_size_override("font_size", 20)

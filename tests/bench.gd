@@ -8,7 +8,7 @@ extends Node
 ## Run from the menu ("Benchmark") or: godot --path . res://tests/bench.tscn
 ## (add "-- --quick" to measure only the current settings).
 
-const ROOMS := ["hall", "passage", "shaft", "chasm", "descent", "tomb", "lift_b", "pro_yard", "pro_ritual", "drowned"]
+var ROOMS := ["hall", "passage", "shaft", "chasm", "descent", "tomb", "lift_b", "pro_yard", "pro_ritual", "sunward"]
 const TURN_FRAMES := 180   # frames to turn 360 degrees (measured)
 const SETTLE_FRAMES := 30  # frames after loading a room before measuring (shader compiles, physics settle)
 ## Variants: name -> settings. Applied to the root viewport and the Environment.
@@ -79,13 +79,17 @@ func _spot(id: String) -> Vector3:
 
 func _run() -> void:
 	await _frames(10)
+	var variants: Array = VARIANTS
+	var args := OS.get_cmdline_user_args()
+	if "--quick" in args:
+		variants = [VARIANTS[0]]
+	for a in args:
+		if a.begins_with("--rooms="):
+			ROOMS = Array(a.substr(8).split(","))
 	var rooms: Array = []
 	for id in ROOMS:
 		if not Rooms.info(id).is_empty():
 			rooms.append(id)
-	var variants: Array = VARIANTS
-	if "--quick" in OS.get_cmdline_user_args():
-		variants = [VARIANTS[0]]
 	for v in variants:
 		_apply(v)
 		for id in rooms:
@@ -101,6 +105,7 @@ func _run() -> void:
 			game.player.velocity = Vector3.ZERO
 			await _frames(SETTLE_FRAMES)
 			var times: Array[float] = []
+			var spikes: Array[String] = []
 			var draws := 0
 			var prims := 0
 			var objs := 0
@@ -112,7 +117,10 @@ func _run() -> void:
 				game.player.global_position = p
 				await get_tree().process_frame
 				var now := Time.get_ticks_usec()
-				times.append((now - last) / 1000.0)
+				var ft := (now - last) / 1000.0
+				times.append(ft)
+				if i > 0 and ft > 40.0 and ft > 3.0 * times[0] and spikes.size() < 4:
+					spikes.append("%.0fms@%ddeg[%s]" % [ft, i * 360 / TURN_FRAMES, ",".join(Perf.last_notes + Perf.notes)])
 				last = now
 				draws = maxi(draws, int(Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME)))
 				prims = maxi(prims, int(Performance.get_monitor(Performance.RENDER_TOTAL_PRIMITIVES_IN_FRAME)))
@@ -126,6 +134,6 @@ func _run() -> void:
 				total += t
 			var avg := total / times.size()
 			_out("%-9s %-10s | %5.1f %6.1f %6.1f | %5.2f %5.2f | %4d %7d | %4d" % [v.name, id, 1000.0 / avg,
-				times[int(times.size() * 0.95)], times[-1], cpu / TURN_FRAMES, gpu / TURN_FRAMES, draws, prims, objs])
+				times[int(times.size() * 0.95)], times[-1], cpu / TURN_FRAMES, gpu / TURN_FRAMES, draws, prims, objs] + ("  spikes: " + " ".join(spikes) if spikes else ""))
 	_out("BENCH DONE")
 	get_tree().quit()
