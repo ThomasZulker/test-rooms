@@ -67,9 +67,16 @@ static func dress(room_id: String, room_root: Node3D, alarm := false) -> bool:
 	var other := lightmap_for(room_id, not alarm)
 	for k in _kinds(art):
 		mat(k, other, not alarm)
-	if room_root.is_inside_tree():
-		prewarm(room_root.get_tree(), _mats.values())
+	# Deferred: on the first room of a session the player (and its camera)
+	# is created right after the room is built.
+	_prewarm_room.call_deferred(room_root)
 	return true
+
+static func _prewarm_room(room_root: Node3D) -> void:
+	if not is_instance_valid(room_root) or not room_root.is_inside_tree():
+		return
+	prewarm(room_root.get_tree(), _mats.values(), BAKED_LAYER)
+	prewarm(room_root.get_tree(), _ship_mats, 1)
 
 ## The hunter's gunship model (tools/gunship_blender.py), hull in the arm
 ## cannon's enamel. Lit in real time (it is not part of the room bake).
@@ -89,7 +96,14 @@ static func gunship() -> Node3D:
 			var src: Material = mi.mesh.surface_get_material(i)
 			if src and src.resource_name == "hull":
 				mi.set_surface_override_material(i, hull)
+	for mi in g.find_children("*", "MeshInstance3D", true, false):
+		for i in mi.mesh.get_surface_count():
+			var m: Material = mi.get_active_material(i)
+			if m and not _ship_mats.has(m):
+				_ship_mats.append(m)
 	return g
+
+static var _ship_mats: Array = []   # gunship materials, for the prewarm
 
 ## (Re)assign the baked materials: normal or alarm lightmap.
 static func apply_lighting(art: Node, room_id: String, alarm: bool) -> void:
@@ -147,7 +161,7 @@ static func _apply(n: Node, lm: String, alarm: bool) -> void:
 ## Draw every material once, tiny, right in front of the player's camera, so
 ## their shaders compile while the room loads instead of the first time each
 ## comes into view (that first-sight compile is a visible hitch on the Flip).
-static func prewarm(tree: SceneTree, mats: Array) -> void:
+static func prewarm(tree: SceneTree, mats: Array, layer := 1) -> void:
 	var p := tree.get_first_node_in_group("player")
 	var cam: Camera3D = p.get("cam") if p else null
 	if cam == null:
@@ -162,6 +176,7 @@ static func prewarm(tree: SceneTree, mats: Array) -> void:
 		var mi := MeshInstance3D.new()
 		mi.mesh = q
 		mi.material_override = m
+		mi.layers = 1 << (layer - 1)   # same lights as the real meshes = same shader variant
 		mi.position = Vector3((i % 10) * 0.0025, (i / 10) * 0.0025, 0)
 		root.add_child(mi)
 		i += 1
