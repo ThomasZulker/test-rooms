@@ -12,18 +12,14 @@ const DOORS := [
 	{"id": "D4", "a": "chasm", "b": "descent", "pos": Vector3(31, 21, -30), "axis": "x", "kind": "beam"},
 	{"id": "D5", "a": "descent", "b": "hall", "pos": Vector3(23, 0, 16), "axis": "x", "kind": "missile"},
 	{"id": "D6", "a": "hall", "b": "tomb", "pos": Vector3(7, 0, 23), "axis": "z", "kind": "beam"},
-	{"id": "DP1", "a": "pro_yard", "b": "pro_ritual", "pos": Vector3(306, 0, -40), "axis": "z", "kind": "beam"},
-	# Prologue ship (Crusader transport): dock -> hold -> duct -> deck -> engine -> reactor.
-	{"id": "DS1", "a": "sh_dock", "b": "sh_hold", "pos": Vector3(-400, 3, -10), "axis": "z", "kind": "beam", "lock": "sh_hatch"},
-	{"id": "DS2", "a": "sh_hold", "b": "sh_duct", "pos": Vector3(-400, 3, -40), "axis": "z", "kind": "beam", "lock": "sh_hold_clear"},
-	{"id": "DS3", "a": "sh_duct", "b": "sh_deck", "pos": Vector3(-400, 3.9, -60), "axis": "z", "kind": "beam"},
-	{"id": "DS4", "a": "sh_deck", "b": "sh_engine", "pos": Vector3(-400, 3.9, -100), "axis": "z", "kind": "beam"},
-	{"id": "DS5", "a": "sh_engine", "b": "sh_core", "pos": Vector3(-400, 3.9, -130), "axis": "z", "kind": "beam"},
-]
+] + ProRooms.DOORS   # the prologue's doors (scripts/prologue/pro_rooms.gd)
+const ProRooms := preload("res://scripts/prologue/pro_rooms.gd")
 
 ## name, the boxes that make up the room's space (for "which room am I in"),
 ## and the height below which you have fallen out (pits).
 static func info(id: String) -> Dictionary:
+	if ProRooms.has(id):
+		return ProRooms.info(id)
 	match id:
 		"hall": return {"name": "Landing Hall", "kill_y": -20.0, "space": [AABB(Vector3(-23, -1, -23), Vector3(46, 18, 46))]}
 		"passage": return {"name": "West Passage", "kill_y": -20.0, "space": [AABB(Vector3(-50, -1, 9.5), Vector3(27, 7, 5)), AABB(Vector3(-50, -1, -20), Vector3(6, 7, 29.5))]}
@@ -72,8 +68,11 @@ func build(id: String, node: Node3D, first_visit: bool) -> void:
 	first = first_visit
 	room_id = id
 	deco = Props.Batch.new()
-	call("_" + id)
-	call("_" + id + "_deco")
+	if ProRooms.has(id):
+		ProRooms.build(self, id)
+	else:
+		call("_" + id)
+		call("_" + id + "_deco")
 	deco.commit(root)
 	ArtDress.dress(id, root, g.flag("sh_escape"))   # baked art version, if one exists (scripts/art)
 

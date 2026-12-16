@@ -30,7 +30,7 @@ func _ready() -> void:
 			if root.get_node_or_null("Gunship") and root.get_node("Gunship").is_ancestor_of(mi):
 				continue   # replaced by the gunship model, not baked
 			var m: Material = mi.material_override
-			var tag: String = tags.get(m, "")
+			var tag: String = mi.get_meta("tag", tags.get(m, ""))   # kit meshes carry their tag
 			if tag == "" and m is StandardMaterial3D:
 				var sm := m as StandardMaterial3D
 				tag = ("glow_" if sm.emission_enabled or sm.shading_mode == BaseMaterial3D.SHADING_MODE_UNSHADED else "color_") + sm.albedo_color.to_html(false)
@@ -54,7 +54,10 @@ func _ready() -> void:
 		var info: Dictionary = game.Rooms.info(id) if false else load("res://scripts/rooms3d.gd").info(id)
 		var sp: AABB = info.space[0]
 		var f := FileAccess.open(out_dir.path_join(id + ".json"), FileAccess.WRITE)
-		f.store_string(JSON.stringify({"room": id, "space": [_v(sp.position), _v(sp.size)], "meshes": meshes, "lights": lights}))
+		# Prologue kit rooms also record what each piece is ("elements") and where
+		# hand-made things should go ("anchors"): see scripts/prologue/kit.gd.
+		f.store_string(JSON.stringify({"room": id, "space": [_v(sp.position), _v(sp.size)], "meshes": meshes, "lights": lights,
+			"elements": root.get_meta("elements", []), "anchors": root.get_meta("anchors", [])}))
 		print("EXPORTED ", id, " meshes=", meshes.size(), " lights=", lights.size())
 	get_tree().quit()
 

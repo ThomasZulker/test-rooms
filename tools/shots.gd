@@ -4,6 +4,10 @@ extends Node
 var game: Node
 func _ready() -> void:
 	var views := OS.get_cmdline_user_args()
+	var out := "/tmp/shots"
+	if views[0].begins_with("--out="):      # optional first argument: where the images go
+		out = views[0].substr(6)
+		views = views.slice(1)
 	var g: Node
 	if views[0].begins_with("--room="):
 		g = load("res://room3d.tscn").instantiate()
@@ -21,7 +25,7 @@ func _ready() -> void:
 	await get_tree().create_timer(1.0).timeout
 	g.player.cutscene = true
 	g.hud.visible = false
-	DirAccess.make_dir_recursive_absolute("/tmp/shots")
+	DirAccess.make_dir_recursive_absolute(out)
 	var i := 0
 	for v in views:
 		var f := v.split(",")
@@ -39,7 +43,7 @@ func _ready() -> void:
 			g.player.global_position = Vector3(float(f[0]), float(f[1]), float(f[2]))
 			await get_tree().process_frame
 		await RenderingServer.frame_post_draw
-		get_viewport().get_texture().get_image().save_png("/tmp/shots/shot_%d.png" % i)
+		get_viewport().get_texture().get_image().save_png(out.path_join("shot_%d.png" % i))
 		print("SHOT ", i, " draws=", Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME), " prims=", Performance.get_monitor(Performance.RENDER_TOTAL_PRIMITIVES_IN_FRAME))
 		i += 1
 	get_tree().quit()
