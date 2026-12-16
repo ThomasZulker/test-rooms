@@ -10,16 +10,18 @@ class Batch:
 	var rock := SurfaceTool.new()
 	var metal := SurfaceTool.new()
 	var dark := SurfaceTool.new()
-	var count := {"rock": 0, "metal": 0, "dark": 0}
+	var glow := SurfaceTool.new()      # light strips / panels (emissive)
+	var count := {"rock": 0, "metal": 0, "dark": 0, "glow": 0}
+	var glow_color := Color(0.45, 0.85, 1.0)
 
 	func _init() -> void:
-		for st: SurfaceTool in [rock, metal, dark]:
+		for st: SurfaceTool in [rock, metal, dark, glow]:
 			st.begin(Mesh.PRIMITIVE_TRIANGLES)
 
 	## Merge into the room: one MeshInstance3D per material that has anything.
 	func commit(parent: Node3D) -> void:
-		var looks := {"rock": Looks.room("boulder"), "metal": Looks.room("metal"), "dark": Props.dark_mat()}
-		for k: String in ["rock", "metal", "dark"]:
+		var looks := {"rock": Looks.room("boulder"), "metal": Looks.room("metal"), "dark": Props.dark_mat(), "glow": Props.glow_mat(glow_color)}
+		for k: String in ["rock", "metal", "dark", "glow"]:
 			if count[k] == 0:
 				continue
 			var st: SurfaceTool = get(k)
@@ -35,6 +37,20 @@ static func dark_mat() -> StandardMaterial3D:
 		_dark.metallic = 0.5
 		_dark.roughness = 0.5
 	return _dark
+
+static var _glows := {}
+static func glow_mat(c: Color) -> StandardMaterial3D:
+	var key := c.to_html()
+	if not _glows.has(key):
+		var m := Util.mat(c, 2.2, false)
+		m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		_glows[key] = m
+	return _glows[key]
+
+## A plain box into one of the batch's materials ("metal", "dark", "glow").
+static func block(b: Batch, key: String, c: Vector3, size: Vector3) -> void:
+	_box(b.get(key), c, Basis(), size)
+	b.count[key] += 1
 
 ## A boulder: a twice-subdivided icosahedron pushed in and out by smooth
 ## pseudo-noise, flat-shaded (faceted rock), ~320 triangles.

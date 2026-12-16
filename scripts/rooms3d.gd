@@ -771,30 +771,103 @@ func gunship(p: Vector3, yaw: float) -> Node3D:
 	n.add_child(cs)
 	return n
 
+
+func _in_hole(p: Vector3) -> bool:
+	for d in DOORS:
+		var h: Array = door_hole(d)
+		var lo: Vector3 = h[0] - h[1] / 2.0 - Vector3(0.3, 0.0, 0.3)
+		var hi: Vector3 = h[0] + h[1] / 2.0 + Vector3(0.3, 0.0, 0.3)
+		if p.x > lo.x and p.x < hi.x and p.y > lo.y and p.y < hi.y and p.z > lo.z and p.z < hi.z:
+			return true
+	return false
+
+## Ship interior dressing (visual only, merged into ~4 draw calls): wall ribs
+## every 3 m, a trim band, light strips along the floor, ceiling beams and
+## light panels. x0..x1, z0..z1, y0..y1 are the inner faces of the room.
+func hull(x0: float, x1: float, z0: float, z1: float, y0: float, y1: float, beams := true) -> void:
+	var walls := [
+		[Vector3(x0, 0, z0), Vector3(1, 0, 0), x1 - x0, Vector3(0, 0, 1)],
+		[Vector3(x0, 0, z1), Vector3(1, 0, 0), x1 - x0, Vector3(0, 0, -1)],
+		[Vector3(x0, 0, z0), Vector3(0, 0, 1), z1 - z0, Vector3(1, 0, 0)],
+		[Vector3(x1, 0, z0), Vector3(0, 0, 1), z1 - z0, Vector3(-1, 0, 0)],
+	]
+	var h := y1 - y0
+	for w in walls:
+		var start: Vector3 = w[0]
+		var along: Vector3 = w[1]
+		var length: float = w[2]
+		var out: Vector3 = w[3]
+		var n := int(length / 3.0)
+		for i in n + 1:
+			var p: Vector3 = start + along * (length * i / maxf(n, 1)) + out * 0.13
+			var col := p + Vector3(0, y0 + h / 2.0, 0)
+			if not _in_hole(p + Vector3(0, y0 + 1.5, 0)):
+				var sz := Vector3(0.4, h, 0.26) if along.x != 0.0 else Vector3(0.26, h, 0.4)
+				Props.block(deco, "metal", col, sz)
+			if i < n:
+				var mid: Vector3 = start + along * (length * (i + 0.5) / n) + out * 0.06
+				var seg := length / n - 0.4
+				var band := Vector3(seg, 0.22, 0.12) if along.x != 0.0 else Vector3(0.12, 0.22, seg)
+				var strip := Vector3(seg, 0.07, 0.05) if along.x != 0.0 else Vector3(0.05, 0.07, seg)
+				if not _in_hole(mid + Vector3(0, y0 + 3.2, 0)):
+					Props.block(deco, "dark", mid + Vector3(0, y0 + 3.2, 0), band)
+				if not _in_hole(mid + Vector3(0, y0 + 0.3, 0)):
+					Props.block(deco, "glow", mid + Vector3(0, y0 + 0.12, 0), strip)
+	if beams:
+		var nb := int((z1 - z0) / 4.0)
+		for i in range(1, nb):
+			var z := z0 + (z1 - z0) * i / nb
+			Props.block(deco, "dark", Vector3((x0 + x1) / 2.0, y1 - 0.25, z), Vector3(x1 - x0, 0.5, 0.4))
+			if i % 2 == 1:
+				Props.block(deco, "glow", Vector3((x0 + x1) / 2.0, y1 - 0.53, z), Vector3(minf(3.0, (x1 - x0) * 0.4), 0.05, 0.25))
+
+## A stack of cargo: a solid collision block dressed as stacked containers
+## (a seam every 2 m and a status light strip on the bottom one).
+func cargo(c: Vector3, s: Vector3) -> void:
+	box(c, s, m.dark)
+	var levels := maxi(1, int(round(s.y / 2.0)))
+	var lh := s.y / levels
+	var bottom := c.y - s.y / 2.0
+	for k in range(1, levels):
+		Props.block(deco, "metal", Vector3(c.x, bottom + lh * k, c.z), Vector3(s.x + 0.08, 0.14, s.z + 0.08))
+	Props.block(deco, "metal", Vector3(c.x, bottom + s.y, c.z), Vector3(s.x + 0.08, 0.12, s.z + 0.08))
+	Props.block(deco, "glow", Vector3(c.x, bottom + lh * 0.5, c.z), Vector3(s.x + 0.03, 0.06, s.z + 0.03))
+
 ## Docking bay. Lessons: walk + look, fire (crates), tap/hold jump onto the
-## gantry, scan the hatch lock, shoot the hatch.
+## gantry, scan the hatch lock, shoot the hatch. Cargo racks line both sides
+## so the floor is a 24 m deck around the gunship pad.
 func _sh_dock() -> void:
 	var metal: Material = m.metal
 	box(Vector3(-400, -0.5, 5), Vector3(40, 1, 30), m.floor)
-	box(Vector3(-400, 14.5, 5), Vector3(40, 1, 30), metal, false)
-	wall(Vector3(-400, 7, -9.5), Vector3(40, 14, 1), metal)
-	wall(Vector3(-400, 7, 19.5), Vector3(40, 14, 1), metal, [[Vector3(-400, 5, 19.5), Vector3(24, 8, 2)]])
-	wall(Vector3(-419.5, 7, 5), Vector3(1, 14, 30), metal)
-	wall(Vector3(-380.5, 7, 5), Vector3(1, 14, 30), metal)
-	# Atmosphere field across the open bay doors (the ship's exterior beyond).
+	box(Vector3(-400, 10.5, 5), Vector3(40, 1, 30), metal, false)
+	wall(Vector3(-400, 5, -9.5), Vector3(40, 10, 1), metal)
+	wall(Vector3(-400, 5, 19.5), Vector3(40, 10, 1), metal, [[Vector3(-400, 4, 19.5), Vector3(16, 6, 2)]])
+	wall(Vector3(-419.5, 5, 5), Vector3(1, 10, 30), metal)
+	wall(Vector3(-380.5, 5, 5), Vector3(1, 10, 30), metal)
+	# Cargo racks: solid side bays, stacked containers.
+	for x in [-416.0, -384.0]:
+		for z in [-4.0, 4.0, 12.0]:
+			cargo(Vector3(x, 2.5, z), Vector3(6, 5, 6.5))
+	# Gunship pad (raised, lit edge) and the ship.
+	box(Vector3(-400, 0.15, 12), Vector3(10, 0.3, 12), m.dark)
+	box(Vector3(-400, 0.32, 6.0), Vector3(10, 0.05, 0.1), m.edge, false)
+	gunship(Vector3(-400, 0.3, 12.5), PI)
+	# Atmosphere field across the open bay doors.
 	var field := MeshInstance3D.new()
 	var fq := QuadMesh.new()
-	fq.size = Vector2(24, 8)
+	fq.size = Vector2(16, 6)
 	field.mesh = fq
 	field.material_override = BeamFX.mat(Color(0.35, 0.7, 1.0, 0.25), "beam")
-	field.position = Vector3(-400, 5, 19.3)
+	field.position = Vector3(-400, 4, 19.3)
 	field.rotation.y = PI
 	root.add_child(field)
 	# Gantry to the hatch, with a low cargo block to hop on first.
-	box(Vector3(-400, 2.75, -7.5), Vector3(20, 0.5, 5), metal)
-	box(Vector3(-400, 3.05, -5.05), Vector3(20, 0.1, 0.1), m.edge, false)
-	box(Vector3(-394, 0.3, -3.5), Vector3(3, 0.6, 3), m.dark)
-	box(Vector3(-394, 0.62, -3.5), Vector3(3.02, 0.06, 0.2), m.edge, false)
+	box(Vector3(-400, 2.75, -7.5), Vector3(14, 0.5, 5), metal)
+	box(Vector3(-400, 3.05, -5.05), Vector3(14, 0.1, 0.1), m.edge, false)
+	for x in [-406.5, -393.5]:
+		box(Vector3(x, 1.25, -5.4), Vector3(0.4, 2.5, 0.4), m.dark)
+	box(Vector3(-395, 0.3, -3.5), Vector3(3, 0.6, 3), m.dark)
+	box(Vector3(-395, 0.62, -2.0), Vector3(3.02, 0.06, 0.1), m.edge, false)
 	var pn := StaticBody3D.new()
 	pn.set_script(preload("res://scripts/panel3d.gd"))
 	pn.position = Vector3(-404, 3, -8.6)
@@ -804,186 +877,220 @@ func _sh_dock() -> void:
 	var game := g
 	pn.on_scanned = func(): game.set_flag("sh_hatch")
 	root.add_child(pn)
-	for p in [Vector3(-410, 0, -2), Vector3(-411.3, 0, -2.2), Vector3(-410.6, 1.1, -2.1), Vector3(-388, 0, 0), Vector3(-387, 0, 1.6), Vector3(-413, 0, 10)]:
+	for p in [Vector3(-410, 0, -6), Vector3(-411.3, 0, -6.2), Vector3(-410.6, 1.1, -6.1), Vector3(-389, 0, -1), Vector3(-388, 0, 0.6), Vector3(-411, 0, 15)]:
 		crate(p)
-	gunship(Vector3(-400, 0, 12.5), PI)
-	slight(Vector3(-400, 11, 5), 1.4, 30)
-	slight(Vector3(-400, 6, -6), 1.2, 12)
-	light(Vector3(-400, 4, 17), Color(0.35, 0.7, 1.0), 1.0, 12)
+	slight(Vector3(-400, 8, 2), 1.3, 22)
+	slight(Vector3(-400, 6, -7), 1.1, 10)
+	light(Vector3(-400, 3, 16), Color(0.35, 0.7, 1.0), 1.0, 10)
 
 func _sh_dock_deco() -> void:
-	for x in [-415.0, -405.0, -395.0, -385.0]:
-		rib(Vector3(x, 0, 19.0), Vector3(1, 0, 0), Vector3(0, 0, -1), 2.0, 14.0)
-	pipe(Vector3(-419.2, 10, -9.2), Vector3(-419.2, 10, 19.2))
-	pipe(Vector3(-380.8, 10, -9.2), Vector3(-380.8, 10, 19.2))
-	pipe(Vector3(-419.2, 11, -9.2), Vector3(-380.8, 11, -9.2), 0.25)
+	deco.glow_color = Color(1.0, 0.3, 0.2) if _alarm() else Color(0.45, 0.85, 1.0)
+	hull(-419, -381, -9, 19, 0, 10)
+	Props.block(deco, "dark", Vector3(-400, 8.6, 4), Vector3(38, 0.7, 1.2))      # overhead crane rail
+	Props.block(deco, "metal", Vector3(-400, 7.6, 4), Vector3(2.0, 1.4, 1.6))    # crane trolley
+	pipe(Vector3(-419.2, 8, -9.2), Vector3(-380.8, 8, -9.2), 0.25)
 
-## Cargo hold. Specimen cages stand open: lock-on combat, charge shots, a
-## missile-only turret. The far door stays locked until the hold is clear.
+## Cargo hold: container stacks make a grid of narrow lanes (central aisle +
+## two cross aisles + wall lanes with specimen cages). Lock-on fights in
+## tight quarters; the turret sits on a stack at the far corner (missiles).
+## The far door stays locked until the hold is clear.
 func _sh_hold() -> void:
 	var metal: Material = m.metal
 	box(Vector3(-400, 2.5, -25), Vector3(30, 1, 30), m.floor)
-	box(Vector3(-400, 15.5, -25), Vector3(30, 1, 30), metal, false)
-	wall(Vector3(-400, 9, -10.5), Vector3(30, 12, 1), metal)
-	wall(Vector3(-400, 9, -39.5), Vector3(30, 12, 1), metal)
-	wall(Vector3(-414.5, 9, -25), Vector3(1, 12, 30), metal)
-	wall(Vector3(-385.5, 9, -25), Vector3(1, 12, 30), metal)
-	# Cover: cargo pallets.
-	box(Vector3(-405, 4, -24), Vector3(3, 2, 3), m.dark)
-	box(Vector3(-394, 4, -30), Vector3(3, 2, 3), m.dark)
-	box(Vector3(-398, 3.5, -17), Vector3(4, 1, 2), m.dark)
+	box(Vector3(-400, 12.5, -25), Vector3(30, 1, 30), metal, false)
+	wall(Vector3(-400, 7.5, -10.5), Vector3(30, 9, 1), metal)
+	wall(Vector3(-400, 7.5, -39.5), Vector3(30, 9, 1), metal)
+	wall(Vector3(-414.5, 7.5, -25), Vector3(1, 9, 30), metal)
+	wall(Vector3(-385.5, 7.5, -25), Vector3(1, 9, 30), metal)
+	# Container stacks: lanes 3 m wide between them.
+	for x in [-408.0, -392.0]:
+		for zc in [[-15.5, 7.0], [-25.0, 6.0], [-34.5, 7.0]]:
+			cargo(Vector3(x, 5.0, zc[0]), Vector3(7, 4, zc[1]))
+	# Low cover in the central aisle.
+	box(Vector3(-401.5, 3.5, -21), Vector3(2, 1, 1.2), m.dark)
+	box(Vector3(-398.5, 3.5, -29), Vector3(2, 1, 1.2), m.dark)
 	var esc := _alarm()
 	if not g.flag("sh_hold_clear"):
-		crawler(Vector3(-404, 3.4, -18), Vector3(1, 0, 0), 4.0)
-		crawler(Vector3(-395, 3.4, -24), Vector3(0, 0, 1), 3.0)
-		crawler(Vector3(-401, 3.4, -33), Vector3(1, 0, 0), 5.0)
-		turret(Vector3(-388, 3, -38))
+		crawler(Vector3(-400, 3.4, -27), Vector3(0, 0, 1), 3.0)
+		crawler(Vector3(-408, 3.4, -20.2), Vector3(1, 0, 0), 4.0)
+		crawler(Vector3(-392, 3.4, -29.8), Vector3(1, 0, 0), 4.0)
+		swooper(Vector3(-400, 9.5, -33))
+		turret(Vector3(-389.5, 7, -37.5))
 	elif esc:
-		swooper(Vector3(-404, 11, -28))
-		swooper(Vector3(-395, 11, -20))
-	for p in [Vector3(-412, 3, -13), Vector3(-412, 3, -14.4), Vector3(-388, 3, -13), Vector3(-409, 3, -37), Vector3(-410.3, 3, -37)]:
+		swooper(Vector3(-400, 9.5, -30))
+		swooper(Vector3(-413, 9.5, -20))
+	for p in [Vector3(-413.5, 3, -12), Vector3(-386.5, 3, -12), Vector3(-386.5, 3, -13.3), Vector3(-413.5, 3, -38), Vector3(-412.2, 3, -38)]:
 		crate(p)
-	lore("crusader_manifest", Vector3(-413.6, 3, -20), PI / 2, "terminal")
-	slight(Vector3(-400, 12, -25), 1.4, 26)
-	light(Vector3(-412, 5, -25), Color(1.0, 0.55, 0.2), 1.0, 9)
-	light(Vector3(-388, 5, -25), Color(1.0, 0.55, 0.2), 1.0, 9)
+	lore("crusader_manifest", Vector3(-413.8, 3, -25), PI / 2, "terminal")
+	for z in [-15.0, -25.0, -35.0]:
+		light(Vector3(-400, 8, z), Color(1.0, 0.25, 0.15) if esc else Color(0.55, 0.85, 1.0), 1.1, 9)
+	light(Vector3(-413, 6, -20), Color(1.0, 0.55, 0.2), 0.9, 7)
+	light(Vector3(-387, 6, -30), Color(1.0, 0.55, 0.2), 0.9, 7)
 	if esc:
-		heat_zone(Vector3(-400, 4.5, -12.5), Vector3(8, 3, 3))
+		heat_zone(Vector3(-400, 4.5, -12.5), Vector3(6, 3, 3))
 
 func _sh_hold_deco() -> void:
-	# Specimen cages along both walls, bars bent open.
-	for x in [-412.0, -388.0]:
-		for z in [-18.0, -25.0, -32.0]:
+	deco.glow_color = Color(1.0, 0.3, 0.2) if _alarm() else Color(0.45, 0.85, 1.0)
+	hull(-414, -386, -39, -11, 3, 12)
+	# Specimen cages in the wall lanes, bars bent open.
+	for x in [-413.6, -386.4]:
+		for z in [-17.0, -31.0]:
 			for k in 5:
-				var bz: float = z - 2.0 + k
-				if k == 2 or k == 3:
-					pipe(Vector3(x, 3, bz), Vector3(x + (1.2 if x < -400 else -1.2), 6.5, bz), 0.06)
+				var bz: float = z - 1.6 + k * 0.8
+				if k == 2:
+					pipe(Vector3(x, 3, bz), Vector3(x + (1.0 if x < -400 else -1.0), 6.0, bz), 0.05)
 				else:
-					pipe(Vector3(x, 3, bz), Vector3(x, 7, bz), 0.06)
-			pipe(Vector3(x, 7, z - 2.0), Vector3(x, 7, z + 2.0), 0.1)
-	pipe(Vector3(-414.2, 13, -10.8), Vector3(-414.2, 13, -39.2), 0.3)
-	pipe(Vector3(-385.8, 13, -10.8), Vector3(-385.8, 13, -39.2), 0.3)
+					pipe(Vector3(x, 3, bz), Vector3(x, 6.5, bz), 0.05)
+			pipe(Vector3(x, 6.5, z - 1.8), Vector3(x, 6.5, z + 1.8), 0.08)
+	pipe(Vector3(-414.2, 11, -10.8), Vector3(-414.2, 11, -39.2), 0.3)
+	pipe(Vector3(-385.8, 11, -10.8), Vector3(-385.8, 11, -39.2), 0.3)
 
 ## Service duct. Lessons: Morph Ball under the debris, bomb the grate, bomb
 ## jump onto the ledge.
 func _sh_duct() -> void:
 	var metal: Material = m.metal
 	box(Vector3(-400, 2.5, -50), Vector3(8, 1, 20), m.floor)
-	box(Vector3(-400, 11.5, -50), Vector3(8, 1, 20), metal, false)
-	wall(Vector3(-403.5, 7, -50), Vector3(1, 8, 20), metal)
-	wall(Vector3(-396.5, 7, -50), Vector3(1, 8, 20), metal)
-	wall(Vector3(-400, 7, -40.5), Vector3(8, 8, 1), metal)
-	wall(Vector3(-400, 7, -59.5), Vector3(8, 8, 1), metal)
-	box(Vector3(-400, 7.5, -45), Vector3(6, 7, 1.5), m.dark)          # collapsed bulkhead: 1 m gap under it
-	box(Vector3(-400, 7.5, -50), Vector3(6, 7, 1.5), m.dark)
+	box(Vector3(-400, 10.5, -50), Vector3(8, 1, 20), metal, false)
+	wall(Vector3(-403.5, 6.5, -50), Vector3(1, 7, 20), metal)
+	wall(Vector3(-396.5, 6.5, -50), Vector3(1, 7, 20), metal)
+	wall(Vector3(-400, 6.5, -40.5), Vector3(8, 7, 1), metal)
+	wall(Vector3(-400, 6.5, -59.5), Vector3(8, 7, 1), metal)
+	box(Vector3(-400, 7.0, -45), Vector3(6, 6, 1.5), m.dark)          # collapsed bulkhead: 1 m gap under it
+	box(Vector3(-400, 7.0, -50), Vector3(6, 6, 1.5), m.dark)
 	breakable("sh_grate", "bomb", Vector3(-400, 3.5, -50), Vector3(6, 1, 0.6), Color(0.9, 0.8, 0.25))
 	box(Vector3(-400, 3.45, -56.5), Vector3(6, 0.9, 7), metal)        # ledge (bomb jump)
 	box(Vector3(-400, 3.92, -53.03), Vector3(6, 0.06, 0.1), m.edge, false)
-	box(Vector3(-400, 7.95, -56), Vector3(6, 6.1, 4), m.dark)         # low ceiling: Morph Ball only
-	slight(Vector3(-400, 8, -42), 1.0, 9)
+	box(Vector3(-400, 7.45, -56), Vector3(6, 5.1, 4), m.dark)         # low ceiling: Morph Ball only
+	slight(Vector3(-400, 7, -42), 1.0, 8)
 	light(Vector3(-400, 3.6, -47.5), Color(0.3, 0.9, 0.85), 1.0, 5)
 	light(Vector3(-400, 3.6, -52), Color(1.0, 0.7, 0.3), 1.0, 5)
-	slight(Vector3(-400, 8, -59), 1.0, 8)
+	slight(Vector3(-400, 7, -59), 1.0, 7)
 
 func _sh_duct_deco() -> void:
-	pipe(Vector3(-402.8, 9, -40.8), Vector3(-402.8, 9, -59.2), 0.2)
-	pipe(Vector3(-397.2, 10, -40.8), Vector3(-397.2, 10, -59.2), 0.15)
+	deco.glow_color = Color(1.0, 0.3, 0.2) if _alarm() else Color(0.45, 0.85, 1.0)
+	hull(-403, -397, -59, -41, 3, 10, false)
+	pipe(Vector3(-402.6, 8.5, -40.8), Vector3(-402.6, 8.5, -59.2), 0.2)
+	pipe(Vector3(-397.4, 9.2, -40.8), Vector3(-397.4, 9.2, -59.2), 0.15)
 
-## Chapel deck: the chaplains' quarters. Chaplain guards, the sealed crew
-## compartment, logs to scan, and a hull breach you cross with the grapple.
+## Chapel deck: a narrow nave the chaplains took over. Pews give cover; the
+## sealed crew compartment looks in through blast glass; a hull breach cuts
+## the nave in two (grapple across); the chaplains' dais at the far end.
 func _sh_deck() -> void:
 	var metal: Material = m.metal
 	box(Vector3(-400, 3.4, -68), Vector3(40, 1, 16), m.floor)
 	box(Vector3(-400, 3.4, -92.5), Vector3(40, 1, 15), m.floor)
-	box(Vector3(-400, 3.92, -76.03), Vector3(40, 0.06, 0.1), m.edge, false)
-	box(Vector3(-400, 3.92, -84.97), Vector3(40, 0.06, 0.1), m.edge, false)
-	box(Vector3(-400, 16.5, -80), Vector3(40, 1, 40), metal, false)
-	wall(Vector3(-400, 5, -60.5), Vector3(40, 22, 1), metal)
-	wall(Vector3(-400, 5, -99.5), Vector3(40, 22, 1), metal)
-	wall(Vector3(-419.5, 5, -80), Vector3(1, 22, 40), metal)
-	wall(Vector3(-380.5, 5, -80), Vector3(1, 22, 40), metal)
+	box(Vector3(-400, 3.92, -76.03), Vector3(16, 0.06, 0.1), m.edge, false)
+	box(Vector3(-400, 3.92, -84.97), Vector3(16, 0.06, 0.1), m.edge, false)
+	box(Vector3(-400, 14.5, -80), Vector3(40, 1, 40), metal, false)
+	wall(Vector3(-400, 4, -60.5), Vector3(40, 20, 1), metal)
+	wall(Vector3(-400, 4, -99.5), Vector3(40, 20, 1), metal)
+	# The nave: 16 m wide between inner walls (the rest of the deck is solid).
+	wall(Vector3(-408.5, 4, -80), Vector3(1, 20, 38), metal)
+	wall(Vector3(-391.5, 4, -80), Vector3(1, 20, 38), metal)
 	var gp := StaticBody3D.new()
 	gp.set_script(preload("res://scripts/grapple3d.gd"))
 	gp.position = Vector3(-400, 13, -80.5)
 	root.add_child(gp)
-	# Sealed crew compartment (window on the west wall).
+	# Pews (cover), either side of the aisle.
+	for z in [-66.0, -69.5, -73.0]:
+		box(Vector3(-405, 4.35, z), Vector3(5, 0.9, 0.7), m.dark)
+		box(Vector3(-395, 4.35, z), Vector3(5, 0.9, 0.7), m.dark)
+	# Dais at the far end, either side of the door.
+	box(Vector3(-405, 4.4, -96), Vector3(6, 1, 6), metal)
+	box(Vector3(-395, 4.4, -96), Vector3(6, 1, 6), metal)
+	# Sealed crew compartment (blast glass in the west wall).
 	var win := StaticBody3D.new()
 	win.set_script(preload("res://scripts/lore3d.gd"))
-	win.size = Vector3(0.3, 2.0, 6.0)
-	win.position = Vector3(-418.9, 4.6, -70)
+	win.size = Vector3(0.3, 2.0, 5.0)
+	win.position = Vector3(-407.9, 4.6, -64.5)
 	win.scan_name = "SEALED COMPARTMENT"
 	win.scan_text = "Crew quarters, sealed from inside under the containment alert. Life signs: eleven. They cannot see you through the blast glass."
 	root.add_child(win)
-	Util.part(root, Vector3(-418.7, 6.0, -70), Vector3(0.05, 1.4, 5.0), Util.glow(Color(0.5, 0.8, 1.0), 0.8))
+	Util.part(root, Vector3(-407.7, 6.0, -64.5), Vector3(0.05, 1.4, 4.0), Util.glow(Color(0.5, 0.8, 1.0), 0.8))
 	if not g.flag("sh_escape"):
-		chaplain(Vector3(-407, 3.9, -71))
-		chaplain(Vector3(-392, 3.9, -69))
-		chaplain(Vector3(-400, 3.9, -95))
+		chaplain(Vector3(-404, 3.9, -71.5))
+		chaplain(Vector3(-396, 3.9, -68))
+		chaplain(Vector3(-400, 3.9, -93))
 	else:
-		swooper(Vector3(-394, 11, -70))
-		swooper(Vector3(-406, 11, -92))
-		heat_zone(Vector3(-410, 5.5, -93), Vector3(12, 3, 10))
-	lore("crusader_log_1", Vector3(-416, 3.9, -64), PI / 2, "terminal")
-	lore("icon_orders_1", Vector3(-384, 3.9, -96), -PI / 2, "terminal")
-	for p in [Vector3(-386, 3.9, -63), Vector3(-387.3, 3.9, -63.2), Vector3(-414, 3.9, -97), Vector3(-388, 3.9, -90)]:
+		swooper(Vector3(-396, 10, -70))
+		swooper(Vector3(-404, 10, -92))
+		heat_zone(Vector3(-404, 5.5, -92), Vector3(6, 3, 8))
+	lore("crusader_log_1", Vector3(-407.6, 3.9, -61.8), PI / 2, "terminal")
+	lore("icon_orders_1", Vector3(-392.6, 3.9, -91), -PI / 2, "terminal")
+	for p in [Vector3(-393, 3.9, -62), Vector3(-393, 3.9, -63.3), Vector3(-407, 3.9, -88), Vector3(-393, 3.9, -88)]:
 		crate(p)
-	for p in [Vector3(-392, 10, -99.0), Vector3(-408, 10, -99.0)]:
-		_banner(p, 0.0)
-	slight(Vector3(-400, 13, -68), 1.3, 24)
-	slight(Vector3(-400, 13, -93), 1.3, 22)
-	light(Vector3(-400, -3, -81.5), Color(0.25, 0.4, 1.0), 1.6, 14)
+	_banner(Vector3(-405, 9, -98.9), 0.0)
+	_banner(Vector3(-395, 9, -98.9), 0.0)
+	slight(Vector3(-400, 11, -66), 1.2, 16)
+	slight(Vector3(-400, 11, -93), 1.2, 15)
+	light(Vector3(-405, 7, -97), Color(1.0, 0.5, 0.2), 1.0, 8)
+	light(Vector3(-395, 7, -97), Color(1.0, 0.5, 0.2), 1.0, 8)
+	light(Vector3(-400, -3, -80.5), Color(0.25, 0.4, 1.0), 1.6, 12)
 
 func _sh_deck_deco() -> void:
-	for x in [-412.0, -400.0, -388.0]:
-		rib(Vector3(x, 3.9, -60.9), Vector3(1, 0, 0), Vector3(0, 0, -1), 2.0, 12.0)
+	deco.glow_color = Color(1.0, 0.3, 0.2) if _alarm() else Color(0.45, 0.85, 1.0)
+	hull(-408, -392, -99, -61, 3.9, 14)
 	# Torn hull plating around the breach.
-	pipe(Vector3(-419, 3.2, -76.5), Vector3(-381, 3.2, -76.5), 0.3)
-	pipe(Vector3(-419, 3.2, -84.5), Vector3(-381, 3.2, -84.5), 0.3)
-	boulder(Vector3(-395, 3.1, -77.2), 1.2, 41)
-	boulder(Vector3(-410, 3.1, -84.0), 1.4, 42)
+	pipe(Vector3(-407.8, 3.2, -76.5), Vector3(-392.2, 3.2, -76.5), 0.3)
+	pipe(Vector3(-407.8, 3.2, -84.5), Vector3(-392.2, 3.2, -84.5), 0.3)
+	boulder(Vector3(-396, 3.1, -77.2), 1.2, 41)
+	boulder(Vector3(-405, 3.1, -84.0), 1.4, 42)
+	# Lectern on the dais.
+	Props.block(deco, "metal", Vector3(-400, 4.6, -97.6), Vector3(1.2, 1.4, 0.6))
 
-## Engine gallery: a coolant leak has superheated the corridor (the Varia
-## suit shrugs it off). Supply crates before the reactor.
+## Engine gallery: a 12 m corridor with pipe banks jutting in from alternate
+## walls (zig-zag path, cover); a coolant leak superheats it (Varia).
+## Supply crates before the reactor.
 func _sh_engine() -> void:
 	var metal: Material = m.metal
 	box(Vector3(-400, 3.4, -115), Vector3(12, 1, 30), m.floor)
-	box(Vector3(-400, 12.5, -115), Vector3(12, 1, 30), metal, false)
-	wall(Vector3(-405.5, 8, -115), Vector3(1, 10, 30), metal)
-	wall(Vector3(-394.5, 8, -115), Vector3(1, 10, 30), metal)
-	wall(Vector3(-400, 8, -100.5), Vector3(12, 10, 1), metal)
-	wall(Vector3(-400, 8, -129.5), Vector3(12, 10, 1), metal)
+	box(Vector3(-400, 10.5, -115), Vector3(12, 1, 30), metal, false)
+	wall(Vector3(-405.5, 7, -115), Vector3(1, 8, 30), metal)
+	wall(Vector3(-394.5, 7, -115), Vector3(1, 8, 30), metal)
+	wall(Vector3(-400, 7, -100.5), Vector3(12, 8, 1), metal)
+	wall(Vector3(-400, 7, -129.5), Vector3(12, 8, 1), metal)
+	for b in [[-402.5, -106.0], [-397.5, -112.0], [-402.5, -118.0]]:
+		cargo(Vector3(b[0], 5.9, b[1]), Vector3(5, 4, 2.5))
 	var hot := Util.mat(Color(1.0, 0.35, 0.08), 1.5, false)
-	for z in [-106.0, -113.0, -120.0]:
+	for z in [-109.0, -115.0, -121.0]:
 		box(Vector3(-400, 3.92, z), Vector3(5, 0.06, 1.2), hot, false)
 		light(Vector3(-400, 4.5, z), Color(1.0, 0.4, 0.12), 1.4, 6)
 	heat_zone(Vector3(-400, 5.5, -114), Vector3(10, 3, 20))
-	for p in [Vector3(-404, 3.9, -126), Vector3(-404, 3.9, -124.6), Vector3(-396, 3.9, -126), Vector3(-396, 3.9, -124.6)]:
+	for p in [Vector3(-404, 3.9, -127), Vector3(-404, 3.9, -125.6), Vector3(-396, 3.9, -127), Vector3(-396, 3.9, -125.6)]:
 		crate(p)
 	if _alarm():
-		swooper(Vector3(-400, 10, -110))
-	slight(Vector3(-400, 10, -126), 1.0, 10)
+		swooper(Vector3(-400, 9, -110))
+	slight(Vector3(-400, 9, -126), 1.0, 9)
 
 func _sh_engine_deco() -> void:
-	for x in [-405.0, -395.0]:
-		pipe(Vector3(x, 5, -100.8), Vector3(x, 5, -129.2), 0.35)
-		pipe(Vector3(x, 7, -100.8), Vector3(x, 7, -129.2), 0.25)
+	deco.glow_color = Color(1.0, 0.3, 0.2) if _alarm() else Color(1.0, 0.55, 0.25)
+	hull(-405, -395, -129, -101, 3.9, 10)
+	for x in [-404.8, -395.2]:
+		pipe(Vector3(x, 8.4, -100.8), Vector3(x, 8.4, -129.2), 0.3)
 
-## Reactor core: the Thurible fight around the reactor column; Caddoc's
-## escape pod on a platform above the far side.
+## Reactor core: the Thurible fight around the reactor column. Four coolant
+## towers give cover; a raised outer ring; Caddoc's pod on a platform above
+## the far side.
 func _sh_core() -> void:
 	var metal: Material = m.metal
 	box(Vector3(-400, 3.4, -150), Vector3(40, 1, 40), m.floor)
-	box(Vector3(-410, 24.5, -150), Vector3(20, 1, 40), metal, false)       # ceiling, with a launch hole over the pod
-	box(Vector3(-390, 24.5, -146), Vector3(20, 1, 32), metal, false)
-	box(Vector3(-386, 24.5, -166), Vector3(12, 1, 8), metal, false)
-	wall(Vector3(-400, 13, -130.5), Vector3(40, 22, 1), metal)
-	wall(Vector3(-400, 13, -169.5), Vector3(40, 22, 1), metal)
-	wall(Vector3(-419.5, 13, -150), Vector3(1, 22, 40), metal)
-	wall(Vector3(-380.5, 13, -150), Vector3(1, 22, 40), metal)
+	box(Vector3(-410, 22.5, -150), Vector3(20, 1, 40), metal, false)       # ceiling, with a launch hole over the pod
+	box(Vector3(-390, 22.5, -146), Vector3(20, 1, 32), metal, false)
+	box(Vector3(-386, 22.5, -166), Vector3(12, 1, 8), metal, false)
+	wall(Vector3(-400, 12, -130.5), Vector3(40, 20, 1), metal)
+	wall(Vector3(-400, 12, -169.5), Vector3(40, 20, 1), metal)
+	wall(Vector3(-419.5, 12, -150), Vector3(1, 20, 40), metal)
+	wall(Vector3(-380.5, 12, -150), Vector3(1, 20, 40), metal)
+	# Raised outer ring (0.6 m step) on three sides.
+	box(Vector3(-416.5, 4.2, -150), Vector3(5, 0.6, 38), metal)
+	box(Vector3(-383.5, 4.2, -150), Vector3(5, 0.6, 38), metal)
+	box(Vector3(-400, 4.2, -166.5), Vector3(28, 0.6, 5), metal)
 	var react := Util.mat(Color(0.3, 0.8, 1.0) if not _alarm() else Color(1.0, 0.3, 0.15), 1.8, false)
-	box(Vector3(-400, 13.9, -150), Vector3(4, 20, 4), react)
+	box(Vector3(-400, 12.9, -150), Vector3(4, 18, 4), react)
 	box(Vector3(-400, 4.4, -150), Vector3(7, 1, 7), m.dark)
-	box(Vector3(-400, 23.4, -150), Vector3(7, 1, 7), m.dark, false)
+	box(Vector3(-400, 21.4, -150), Vector3(7, 1, 7), m.dark, false)
+	for t in [Vector3(-412, 0, -138), Vector3(-388, 0, -138), Vector3(-412, 0, -162), Vector3(-388, 0, -162)]:
+		cargo(Vector3(t.x, 12.9, t.z), Vector3(3, 18, 3))
 	# Pod bay platform (out of reach) and the pod.
 	box(Vector3(-394, 9.65, -166.5), Vector3(8, 0.5, 6), metal)
 	if not g.flag("sh_pod_gone"):
@@ -999,13 +1106,15 @@ func _sh_core() -> void:
 		b.name = "Boss"
 		b.position = Vector3(-400, 3.9, -150)
 		root.add_child(b)
-	slight(Vector3(-400, 18, -140), 1.4, 30)
+	slight(Vector3(-400, 17, -140), 1.3, 28)
 	light(Vector3(-400, 8, -150), Color(0.4, 0.85, 1.0) if not _alarm() else Color(1.0, 0.3, 0.15), 2.0, 16)
 	slight(Vector3(-394, 13, -165), 1.0, 10)
 
 func _sh_core_deco() -> void:
+	deco.glow_color = Color(1.0, 0.3, 0.2) if _alarm() else Color(0.45, 0.85, 1.0)
+	hull(-419, -381, -169, -131, 3.9, 22, false)
 	for a in 8:
 		var ang := a * TAU / 8.0
 		pipe(Vector3(-400 + cos(ang) * 2.2, 4.9, -150 + sin(ang) * 2.2), Vector3(-400 + cos(ang) * 6.0, 3.95, -150 + sin(ang) * 6.0), 0.2)
-	for x in [-412.0, -388.0]:
-		rib(Vector3(x, 3.9, -169.1), Vector3(1, 0, 0), Vector3(0, 0, 1), 3.0, 20.0)
+	for y in [8.0, 14.0, 20.0]:
+		Props.block(deco, "glow", Vector3(-400, y, -150), Vector3(4.1, 0.15, 4.1))

@@ -42,6 +42,10 @@ func _part(p: Vector3, s: Vector3, m: Material) -> void:
 	cs.position = p
 	add_child(cs)
 
+## Scan marker / lock point on the screen at eye level, not the base.
+func aim_pos() -> Vector3:
+	return global_transform * Vector3(0, 1.35, 0.15)
+
 func is_lockable() -> bool:
 	return true
 

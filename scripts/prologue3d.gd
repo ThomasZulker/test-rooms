@@ -84,6 +84,7 @@ var _radio_t := 0.0
 var _boom_t := 2.0
 var timer := -1.0
 var _start_pos := Vector3.ZERO
+var _crates0 := {}
 
 func _ready() -> void:
 	player = game.player
@@ -259,7 +260,9 @@ func _broken_crates(room: String) -> int:
 	for c in game.rooms[room].get_children():
 		if c.get("look") != null:
 			n += 1
-	return 6 - n
+	if not _crates0.has(room):
+		_crates0[room] = n
+	return _crates0[room] - n
 
 func _hold_foes() -> Array:
 	var out := []
@@ -273,16 +276,18 @@ func _hold_foes() -> Array:
 ## Story beats on the ship, each played once.
 func _ship_beats() -> void:
 	var pp: Vector3 = player.global_position
-	if game.current == "sh_hold" and not _seen.has("hold"):
+	# Lockdown: only once you are well inside (never as you step through the
+	# door), and the door behind you only stays locked while you are in the
+	# hold, so you can never be locked OUT.
+	var in_hold: bool = game.current == "sh_hold" and pp.z < -14.5
+	if in_hold and not _seen.has("hold"):
 		_seen.hold = true
-		if game.doors.has("DS1"):
-			game.doors["DS1"].locked = true
 		player.hud.message("CONTAINMENT BREACH: HOLD LOCKED DOWN")
 		radio("hold")
-	if _seen.has("hold") and not game.flag("sh_hold_clear") and game.current == "sh_hold" and _hold_foes().is_empty() and _t > 1.0:
+	if game.doors.has("DS1"):
+		game.doors["DS1"].locked = _seen.has("hold") and not game.flag("sh_hold_clear") and game.current == "sh_hold"
+	if _seen.has("hold") and not game.flag("sh_hold_clear") and game.current == "sh_hold" and _hold_foes().is_empty():
 		game.set_flag("sh_hold_clear")
-		if game.doors.has("DS1"):
-			game.doors["DS1"].locked = false
 		player.hud.message("LOCKDOWN LIFTED")
 	if game.current == "sh_deck" and not _seen.has("deck"):
 		_seen.deck = true

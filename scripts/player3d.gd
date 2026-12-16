@@ -18,6 +18,8 @@ const JUMP_MIN_V := 7.0     # launch speed of a tap
 const LIFT_TIME := 0.14
 const LIFT_ACCEL := 33.3    # (JUMP_V - JUMP_MIN_V) / LIFT_TIME
 const MAX_FALL := 30.0
+const FREE_LOOK_PULL := 0.9       # 1/s: free look drifting back level, stick at rest (~1.1 s to a third)
+const FREE_LOOK_PULL_HELD := 0.25 # 1/s: the same pull while you hold the stick against it
 const PITCH_RETURN := 6.0   # rad/s the view levels at after free aim
 # Damage: each touch takes energy, knocks you back and gives a short window of
 # invincibility, so touching an enemy hurts on a beat rather than every frame.
@@ -281,6 +283,10 @@ func _stand(delta: float) -> void:
 	elif free_aim:
 		yaw -= mv.x * AIM_SPEED * delta
 		pitch += mv.y * AIM_SPEED * delta * (1.0 if Controls.invert_y else -1.0)
+		# The view leans back toward the horizon over time (Tom's spec): a soft
+		# pull you can hold against with the stick, stronger once you let go.
+		var pull := FREE_LOOK_PULL if absf(mv.y) < 0.15 else FREE_LOOK_PULL_HELD
+		pitch = lerpf(pitch, 0.0, 1.0 - exp(-pull * delta))
 		fwd = 0.0
 	elif classic():
 		yaw -= mv.x * TURN_SPEED * absf(mv.x) * delta * 1.4
