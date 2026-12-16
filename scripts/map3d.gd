@@ -20,7 +20,8 @@ func _process(_d: float) -> void:
 
 func _draw() -> void:
 	draw_rect(Rect2(Vector2.ZERO, size), Color(0.01, 0.03, 0.05, 0.92))
-	var list: Array = room.boxes.duplicate()
+	var area: String = room.Rooms.area(room.current)
+	var list: Array = room.boxes.filter(func(b): return b.size() < 3 or room.Rooms.area(b[2]) == area)
 	if list.is_empty():
 		return
 	var lo := Vector2(INF, INF)

@@ -19,6 +19,14 @@ var scan_open := false   # a finished scan is on screen; the game is paused
 var builder: RefCounted
 const Rooms := preload("res://scripts/rooms3d.gd")
 static var start_prologue := false   # set by the menu's Prologue button
+static var load_save := false        # set by the menu's Continue button
+var flags := {}          # story flags: events set them, gates and rooms read them
+var logbook := {}        # id -> {cat, title, text}: everything scanned, to reread
+var play_time := 0.0
+var pause_view: Control
+var _fade: ColorRect
+var _traveling := false
+signal flag_changed(name: String, value: bool)
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
@@ -30,13 +38,19 @@ func _ready() -> void:
 	builder = Rooms.new(self)
 	var pro := start_prologue
 	start_prologue = false
+	var save := SaveGame.read() if load_save else {}
+	load_save = false
 	if pro:
 		current = "pro_yard"
+	if not save.is_empty():
+		SaveGame.apply_world(self, save)
 	load_room(current)
 	player = CharacterBody3D.new()
 	player.set_script(preload("res://scripts/player3d.gd"))
 	player.position = Vector3(300, 0.1, 15) if pro else Vector3(0, 0.1, 14)
 	world.add_child(player)
+	if not save.is_empty():
+		SaveGame.apply_player(player, save)
 	_prewarm()
 	var layer := CanvasLayer.new()
 	add_child(layer)
@@ -64,13 +78,24 @@ func _ready() -> void:
 	map_view.room = self
 	map_view.visible = false
 	layer.add_child(map_view)
+	pause_view = Control.new()
+	pause_view.set_script(preload("res://scripts/pause3d.gd"))
+	pause_view.game = self
+	layer.add_child(pause_view)
+	_fade = ColorRect.new()
+	_fade.color = Color(0, 0, 0, 0)
+	_fade.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_fade.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	layer.add_child(_fade)
+	if not save.is_empty():
+		hud.message("PROGRESS LOADED")
 	if pro:
 		var dir := Node.new()
 		dir.set_script(preload("res://scripts/prologue3d.gd"))
 		dir.game = self
 		dir.process_mode = Node.PROCESS_MODE_PAUSABLE
 		add_child(dir)
-	if not pro:
+	if not pro and save.is_empty():
 		hud.message("Hold LT to lock on. Find the walkway, the orange door and the low tunnel.")
 
 # Draw the glow material and a point light once, tiny and just in front of the
@@ -136,13 +161,74 @@ func _process(_d: float) -> void:
 			get_tree().paused = false
 			player.fire_block_t = 0.25
 		return
-	if Input.is_action_just_pressed("menu"):
-		get_tree().paused = false
-		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
-		get_tree().change_scene_to_file("res://menu.tscn")
+	if pause_view.visible:
+		if Input.is_action_just_pressed("menu"):
+			close_pause()
+		return
+	if not get_tree().paused:
+		play_time += _d
+	if Input.is_action_just_pressed("menu") and not _traveling and not player.cutscene:
+		map_view.visible = false
+		get_tree().paused = true
+		pause_view.open()
 	elif Input.is_action_just_pressed("map") or (map_view.visible and Input.is_action_just_pressed("jump")):
 		map_view.visible = not map_view.visible
 		get_tree().paused = map_view.visible
+
+func close_pause() -> void:
+	pause_view.close()
+	get_tree().paused = false
+	player.fire_block_t = 0.25
+
+func quit_to_title() -> void:
+	get_tree().paused = false
+	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+	get_tree().change_scene_to_file("res://menu.tscn")
+
+# ---------------- story flags ----------------
+func flag(name: String) -> bool:
+	return flags.get(name, false)
+
+## Set a story flag; every gate / listener in the loaded rooms reacts at once,
+## and rooms built later read it when they are built.
+func set_flag(name: String, value := true) -> void:
+	if flags.get(name, false) == value:
+		return
+	flags[name] = value
+	Perf.note("flag " + name)
+	for n in get_tree().get_nodes_in_group("flag_listeners"):
+		n.on_flag(name, value)
+	flag_changed.emit(name, value)
+
+# ---------------- travel between areas ----------------
+## Elevators: fade out, free every room, build the destination, place the
+## player, fade in.
+func travel(room_id: String, pos: Vector3, yaw: float, label := "") -> void:
+	if _traveling:
+		return
+	_traveling = true
+	Perf.note("travel " + room_id)
+	player.cutscene = true
+	var tw := create_tween()
+	tw.tween_property(_fade, "color:a", 1.0, 0.6)
+	await tw.finished
+	player.lock_target = null
+	player.hover_target = null
+	for id in rooms.keys():
+		unload_room(id)
+	await get_tree().process_frame
+	current = room_id
+	load_room(room_id)
+	player.global_position = pos
+	player.velocity = Vector3.ZERO
+	player.yaw = yaw
+	player.spawn = pos
+	await get_tree().create_timer(0.4).timeout
+	player.cutscene = false
+	var tw2 := create_tween()
+	tw2.tween_property(_fade, "color:a", 0.0, 0.8)
+	hud.message(Rooms.info(room_id).get("area", "").to_upper() if label == "" else label)
+	_traveling = false
 
 func _environment() -> void:
 	var env := Environment.new()
@@ -237,6 +323,11 @@ func in_room(id: String, p: Vector3) -> bool:
 func scan_complete(obj: Node) -> void:
 	Perf.note("scan")
 	scanned[obj.scan_name] = true
+	var lid: String = obj.get("lore_id") if obj.get("lore_id") else ""
+	if LoreDB.has(lid):
+		logbook[lid] = LoreDB.entry(lid)
+	elif obj.get("log_cat") != null or obj.is_in_group("lockable"):
+		logbook["scan:" + obj.scan_name] = {"cat": obj.get("log_cat") if obj.get("log_cat") else "Creatures", "title": obj.scan_name, "text": obj.scan_text}
 	if obj.has_method("scan_done"):
 		obj.scan_done()
 	hud.show_scan(obj.scan_name, obj.scan_text)

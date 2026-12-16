@@ -25,9 +25,14 @@ static func info(id: String) -> Dictionary:
 		"chasm": return {"name": "Chasm", "kill_y": 12.0, "space": [AABB(Vector3(-41, -1, -36), Vector3(72, 36, 12))]}
 		"descent": return {"name": "Descent", "kill_y": -20.0, "space": [AABB(Vector3(31, -1, -36), Vector3(14, 32, 56)), AABB(Vector3(23, -1, 12), Vector3(8, 7, 8))]}
 		"tomb": return {"name": "Martyr's Tomb", "kill_y": -20.0, "space": [AABB(Vector3(-5, -1, 23), Vector3(24, 12, 22)), AABB(Vector3(5, -1, 45), Vector3(14, 9, 12))]}
-		"pro_yard": return {"name": "Cloister Yard", "kill_y": -10.0, "space": [AABB(Vector3(280, -16, -20), Vector3(40, 36, 40)), AABB(Vector3(303, -1, -40), Vector3(6, 8, 20))]}
-		"pro_ritual": return {"name": "Inner Sanctum", "kill_y": -30.0, "space": [AABB(Vector3(286, -21, -82), Vector3(40, 40, 42))]}
+		"lift_b": return {"name": "West Lift", "area": "Area B (placeholder)", "kill_y": -20.0, "space": [AABB(Vector3(-10, -1, 490), Vector3(20, 10, 20))]}
+		"pro_yard": return {"name": "Cloister Yard", "area": "Prologue", "kill_y": -10.0, "space": [AABB(Vector3(280, -16, -20), Vector3(40, 36, 40)), AABB(Vector3(303, -1, -40), Vector3(6, 8, 20))]}
+		"pro_ritual": return {"name": "Inner Sanctum", "area": "Prologue", "kill_y": -30.0, "space": [AABB(Vector3(286, -21, -82), Vector3(40, 40, 42))]}
 	return {}
+
+## Which area (biome) a room belongs to: the map shows one area at a time.
+static func area(id: String) -> String:
+	return info(id).get("area", "Test Ruins")
 
 static func door_hole(d: Dictionary) -> Array:
 	var size := Vector3(4, 6, 6) if d.axis == "x" else Vector3(6, 6, 4)
@@ -71,7 +76,7 @@ func pipe(a: Vector3, b: Vector3, r := 0.18) -> void:
 
 func box(c: Vector3, s: Vector3, mat: Material, on_map := true) -> StaticBody3D:
 	if first and on_map:
-		g.boxes.append([c, s])
+		g.boxes.append([c, s, room_id])
 	return Util.box(root, c, s, mat)
 
 ## A wall: any door hole (and extra holes) that cuts it is left open.
@@ -107,6 +112,44 @@ func panel(p: Vector3, facing_deg: float, power: String, scan := true) -> void:
 			if c.has_method("set_powered"):
 				c.set_powered(true)
 	root.add_child(pn)
+
+## Scannable lore (journal stone, Iconoclast log console): text from LoreDB.
+func lore(id: String, p: Vector3, yaw := 0.0, look := "stone") -> void:
+	var n := StaticBody3D.new()
+	n.set_script(preload("res://scripts/lore3d.gd"))
+	n.lore_id = id
+	n.look = look
+	n.size = Vector3(0.9, 1.3, 0.3) if look == "stone" else Vector3(0.8, 1.5, 0.4)
+	n.position = p
+	n.rotation.y = yaw
+	root.add_child(n)
+
+func savepoint(p: Vector3) -> void:
+	var n := Area3D.new()
+	n.set_script(preload("res://scripts/savepoint3d.gd"))
+	n.position = p
+	root.add_child(n)
+
+## A barrier held shut until a story flag is set (or, with open_when false, until it is cleared).
+func gate(p: Vector3, size: Vector3, flag: String, open_when := true) -> void:
+	var n := StaticBody3D.new()
+	n.set_script(preload("res://scripts/gate3d.gd"))
+	n.flag = flag
+	n.open_when = open_when
+	n.size = size
+	n.position = p
+	root.add_child(n)
+
+## Lift to another area.
+func elevator(p: Vector3, dest_room: String, dest_pos: Vector3, dest_yaw: float, label: String) -> void:
+	var n := Area3D.new()
+	n.set_script(preload("res://scripts/elevator3d.gd"))
+	n.dest_room = dest_room
+	n.dest_pos = dest_pos
+	n.dest_yaw = dest_yaw
+	n.label = label
+	n.position = p
+	root.add_child(n)
 
 func light(p: Vector3, col: Color, e: float, r: float) -> void:
 	Util.light(root, p, col, e, r)
@@ -160,6 +203,7 @@ func pickup(key: String, p: Vector3, scan := true, kind := "missile") -> void:
 	n.scannable = scan
 	n.kind = kind
 	if kind == "relic":
+		n.flag = "relic_1"
 		n.scan_name = "MARTYR'S RELIC"
 		n.scan_text = "Kept here for one who would come. Whoever laid it down did not leave this place again."
 	n.on_gone = func(): g.taken[key] = true
@@ -214,7 +258,7 @@ func mover(a: Vector3, b: Vector3, s: Vector3, period: float, power := "", scan 
 	mv.add_child(cs)
 	root.add_child(mv)
 	if first:
-		g.boxes.append([(a + b) / 2.0, s + (b - a).abs()])
+		g.boxes.append([(a + b) / 2.0, s + (b - a).abs(), room_id])
 
 # ---------------- rooms ----------------
 ## The original test chamber: pillars, ramp, steps to a walkway, missile block,
@@ -263,6 +307,9 @@ func _hall() -> void:
 	swooper(Vector3(8, 9, 12))
 	turret(Vector3(-14, 6, -20))
 	pickup("walkway", Vector3(18, 7, -19.5))
+	savepoint(Vector3(-16, 0, 17))
+	elevator(Vector3(-17, 0, -2), "lift_b", Vector3(0, 0.2, 496), PI, "AREA B (PLACEHOLDER)")
+	lore("journal_believer_1", Vector3(-20.5, 0, 6), PI / 2)
 	pickup("tunnel", Vector3(21, 0.8, 0))
 
 ## Low corridor with a bend. Feature: a barrier you can only pass in the Morph
@@ -487,6 +534,7 @@ func _tomb() -> void:
 	root.add_child(plaque)
 	box(Vector3(12, 0.6, 55.3), Vector3(2.4, 1.2, 1.4), ss)
 	pickup("relic", Vector3(12, 1.8, 55.3), true, "relic")
+	lore("journal_naysayer_1", Vector3(-3.6, 0, 30), PI / 2)
 	Shrine.icon_shrine(root, Vector3(8.6, 0, 55.4), PI, "icon_a")
 	Shrine.icon_shrine(root, Vector3(15.4, 0, 55.4), PI, "icon_b")
 	Shrine.incense(root, Vector3(6.8, 0, 53.2))
@@ -527,6 +575,7 @@ func _pro_yard() -> void:
 	sign.scan_name = "SANCTUM GATE"
 	sign.scan_text = "Sealed. Carved above it: THE PURE NEED NO IMAGE. Fresh soot stains the threshold; something below burns day and night."
 	root.add_child(sign)
+	lore("icon_log_1", Vector3(316, 0, 12), -PI / 2, "terminal")
 	for x in [286.0, 296.0, 310.0]:
 		_banner(Vector3(x, 6, 18.9), PI)
 	_banner(Vector3(301, 7, -18.9), 0.0)
@@ -606,3 +655,25 @@ func _brazier(p: Vector3) -> void:
 	BeamFX.emitter(n, Vector3(0, 1.0, 0), PackedVector3Array([Vector3(-0.12, 0, 0), Vector3(0.12, 0, 0), Vector3(0, 0, 0.12)]), "spark", 24, 0.5, Vector3(0, 1.3, 0), Vector2(0.15, 0.3),
 		PackedColorArray([Color(1.0, 0.9, 0.6, 1.0), Color(1.0, 0.45, 0.1, 0.9), Color(0.6, 0.1, 0.02, 0.0)]))
 	light(p + Vector3(0, 1.6, 0), Color(1.0, 0.55, 0.25), 1.3, 8)
+
+## Placeholder second area, to exercise area travel: a small lift hall with
+## the return elevator, a save station, a lore console and a flag gate that
+## opens once the first martyr's relic is taken.
+func _lift_b() -> void:
+	var ss := Looks.room("sandstone")
+	box(Vector3(0, -0.5, 500), Vector3(20, 1, 20), Looks.room("sand"))
+	box(Vector3(0, 9.5, 500), Vector3(20, 1, 20), ss, false)
+	wall(Vector3(-9.5, 4.5, 500), Vector3(1, 9, 20), ss)
+	wall(Vector3(9.5, 4.5, 500), Vector3(1, 9, 20), ss)
+	wall(Vector3(0, 4.5, 509.5), Vector3(20, 9, 1), ss)
+	wall(Vector3(0, 4.5, 490.5), Vector3(20, 9, 1), ss)
+	elevator(Vector3(0, 0, 500), "hall", Vector3(-17, 0.2, 1.5), 0.0, "TEST RUINS")
+	savepoint(Vector3(6, 0, 506))
+	lore("journal_ignorant_1", Vector3(-6, 0, 506), PI)
+	gate(Vector3(0, 2.5, 491.4), Vector3(4, 5, 0.6), "relic_1")
+	box(Vector3(0, 2.5, 491.0), Vector3(4.2, 5.2, 0.2), Props.dark_mat(), false)
+	light(Vector3(0, 6, 500), Color(1.0, 0.8, 0.55), 1.4, 18)
+
+func _lift_b_deco() -> void:
+	boulder(Vector3(-8.0, 0.4, 492.0), 1.4, 31)
+	boulder(Vector3(8.2, 0.3, 508.0), 1.1, 32)

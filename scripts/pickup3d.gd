@@ -2,6 +2,7 @@ extends Area3D
 ## Missile expansion pickup.
 
 var amount := 5
+var flag := ""            # story flag set when taken
 var kind := "missile"     # "relic": a martyr's relic (placeholder upgrade)
 var mesh: MeshInstance3D
 var on_gone := Callable()   # set by the room so a taken pickup stays taken
@@ -50,6 +51,9 @@ func _on_body(b: Node) -> void:
 	Perf.note("pickup")
 	if b.has_method("add_missiles"):
 		if kind == "relic":
+			var game := get_tree().get_first_node_in_group("game")
+			if game and flag != "":
+				game.set_flag(flag)
 			if b.hud:
 				b.hud.message("MARTYR'S RELIC RECOVERED  (upgrade placeholder)")
 		else:

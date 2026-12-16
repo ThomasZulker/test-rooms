@@ -28,6 +28,8 @@ func _ready() -> void:
 	sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	sub.add_theme_color_override("font_color", Color(0.7, 0.75, 0.8))
 	box.add_child(sub)
+	if SaveGame.exists():
+		_button(box, "Continue", "res://room3d.tscn", func(): load("res://scripts/room3d.gd").load_save = true)
 	_button(box, "Prologue (new game)", "res://room3d.tscn", func(): load("res://scripts/room3d.gd").start_prologue = true)
 	_button(box, "Test rooms (full kit)", "res://room3d.tscn")
 	var inv := Button.new()

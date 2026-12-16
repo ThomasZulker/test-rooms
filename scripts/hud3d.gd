@@ -132,8 +132,9 @@ func _draw() -> void:
 		if player.charge > 0.05:
 			draw_arc(c, 18, -PI / 2, -PI / 2 + TAU * player.charge / player.CHARGE_TIME, 32, Color(0.6, 1.0, 1.0), 3.0)
 		# Lock-on reticle.
-		var tgt: Node3D = player.lock_target if player.lock_target else player.hover_target
-		if tgt and is_instance_valid(tgt) and not cam.is_position_behind(player.tpos(tgt)):
+		var lt = player.lock_target if is_instance_valid(player.lock_target) else null
+		var tgt = lt if lt else (player.hover_target if is_instance_valid(player.hover_target) else null)
+		if tgt and not cam.is_position_behind(player.tpos(tgt)):
 			var p := cam.unproject_position(player.tpos(tgt))
 			if player.lock_target:
 				var r := 34.0
