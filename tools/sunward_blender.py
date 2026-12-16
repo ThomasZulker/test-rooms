@@ -60,7 +60,7 @@ class Builder:
             loop[self.col] = (tint[0], tint[1], tint[2], 1.0)
         return f
 
-    def box(self, c, size, mat, rot=None, tint=(1, 1, 1), chamfer=0.0, skip=(), uv_scale=0.5, uv_off=None):
+    def box(self, c, size, mat, rot=None, tint=(1, 1, 1), chamfer=0.0, skip=(), uv_scale=0.5, uv_off=None, cham_faces=None):
         """Box centred at c. chamfer bevels the front (+local y... all) edges of
         the outward faces cheaply: each face is inset and pushed out."""
         if uv_off is None:
@@ -81,7 +81,7 @@ class Builder:
         for k, q in faces.items():
             if k in skip:
                 continue
-            if chamfer > 0:
+            if chamfer > 0 and (cham_faces is None or k in cham_faces):
                 # Inset the face by `chamfer` and connect with a sloped band:
                 # the bevel catches the light like real dressed stone.
                 cen = Vector((0, 0, 0))
@@ -180,7 +180,7 @@ def wall(a, b, h, inward, holes=(), ragged=0.0, thick=1.2, erode=0.02, frieze=Tr
         if z1 > top_at((u0 + u1) / 2) + 0.02 or in_hole(u0, u1, z0, z1):
             return
         B.box(at((u0 + u1) / 2, out - depth / 2, (z0 + z1) / 2), (u1 - u0 - 0.03, depth, z1 - z0 - 0.03), "stone",
-              rot=rot, tint=tint or stone_tint(), chamfer=cham, skip=("-y",))
+              rot=rot, tint=tint or stone_tint(), chamfer=cham, skip=("-y",), cham_faces=("+y", "+z"))
     def courses(u_a, u_b, z_a, z_b, ch, lmin, lmax, depth, out, cham=0.05):
         z = z_a
         row = 0
@@ -342,10 +342,10 @@ while yy < HALF - 0.1:
         sink = R.uniform(-0.07, 0.02)
         tt = 0.88 + R.random() * 0.16
         if R.random() < 0.12:   # cracked in two
-            B.box((cx - (x1 - x0) / 4, cy, -0.13 + sink), ((x1 - x0) / 2 - 0.05, depth - 0.05, 0.3), "paving", rot=tilt, tint=(tt,) * 3, chamfer=0.035, skip=("-z",))
+            B.box((cx - (x1 - x0) / 4, cy, -0.13 + sink), ((x1 - x0) / 2 - 0.05, depth - 0.05, 0.3), "paving", rot=tilt, tint=(tt,) * 3, chamfer=0.035, skip=("-z",), cham_faces=("+z",))
             B.box((cx + (x1 - x0) / 4, cy, -0.16 + sink), ((x1 - x0) / 2 - 0.05, depth - 0.05, 0.3), "paving", rot=Matrix.Rotation(0.05, 3, "Y"), tint=(tt,) * 3, chamfer=0.035, skip=("-z",))
         else:
-            B.box((cx, cy, -0.13 + sink), (x1 - x0 - 0.05, depth - 0.05, 0.3), "paving", rot=tilt, tint=(tt,) * 3, chamfer=0.035, skip=("-z",))
+            B.box((cx, cy, -0.13 + sink), (x1 - x0 - 0.05, depth - 0.05, 0.3), "paving", rot=tilt, tint=(tt,) * 3, chamfer=0.035, skip=("-z",), cham_faces=("+z",))
     yy += depth
     row += 1
 # Ground beneath everything (catches holes).

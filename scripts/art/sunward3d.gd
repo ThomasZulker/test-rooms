@@ -96,6 +96,14 @@ static func build(root: Node3D) -> void:
 	cl.set_script(preload("res://scripts/art/flicker.gd"))
 	root.add_child(cl)
 	_dust(root)
+	if root.is_inside_tree():
+		ArtDress.prewarm(root.get_tree(), warm_mats())
+
+## Everything this room draws, for the loading prewarm.
+static func warm_mats() -> Array:
+	var mats := all_mats()
+	mats.append_array([BeamFX.mat(Color(0.92, 0.78, 0.58, 0.22), "smoke"), BeamFX.mat(Color(1.0, 0.9, 0.7, 0.5), "sprite"), Shrine.bronze(), Shrine.gold(), Shrine.wax()])
+	return mats
 
 ## Swap the glb's placeholder materials for the baked-light ones.
 static func _dress(n: Node) -> void:

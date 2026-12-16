@@ -75,6 +75,7 @@ func build(id: String, node: Node3D, first_visit: bool) -> void:
 	call("_" + id)
 	call("_" + id + "_deco")
 	deco.commit(root)
+	ArtDress.dress(id, root, g.flag("sh_escape"))   # baked art version, if one exists (scripts/art)
 
 # ---------------- helpers ----------------
 ## Set dressing (visual only): a boulder of rough size s (squashed a bit).

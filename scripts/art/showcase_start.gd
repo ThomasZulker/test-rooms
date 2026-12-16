@@ -9,3 +9,4 @@ func _ready() -> void:
 	game.player.spawn = SunwardCourt.SPAWN
 	game.player.yaw = 0.0
 	game.hud.message("SANDFALL RUINS: SUNWARD COURT (ART SHOWCASE)")
+	ArtDress.prewarm(get_tree(), SunwardCourt.warm_mats())
