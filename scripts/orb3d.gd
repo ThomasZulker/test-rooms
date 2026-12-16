@@ -7,6 +7,7 @@ const LIFE := 6.0
 const PULL_RANGE := 14.0
 const PULL_SPEED := 16.0
 var amount := 10
+var kind := "energy"   # "missile": refills missiles instead (from crates)
 var t := 0.0
 var vel := Vector3.ZERO
 var base_y := 0.0
@@ -20,7 +21,7 @@ func _ready() -> void:
 	sm.radial_segments = 10
 	sm.rings = 5
 	mi.mesh = sm
-	mi.material_override = Util.glow(Color(1.0, 0.8, 0.3), 3.0)
+	mi.material_override = Util.glow(Color(1.0, 0.8, 0.3) if kind == "energy" else Color(1.0, 0.35, 0.2), 3.0)
 	add_child(mi)
 	base_y = position.y
 
@@ -37,7 +38,10 @@ func _physics_process(delta: float) -> void:
 	var to: Vector3 = p.body_center() - global_position
 	var d := to.length()
 	if d < 0.9:
-		p.heal(amount)
+		if kind == "missile":
+			p.refill_missiles(amount)
+		else:
+			p.heal(amount)
 		Perf.note("orb")
 		queue_free()
 		return

@@ -4,7 +4,7 @@ class_name LoreDB
 ## the story bible's lore is written in.
 ## Categories show in the logbook in this order.
 
-const CATEGORIES := ["Pre-Flood Journals", "Iconoclast Logs", "Martyrs", "Creatures", "Research"]
+const CATEGORIES := ["Pre-Flood Journals", "Iconoclast Logs", "Crusader Records", "Martyrs", "Creatures", "Research"]
 
 const ENTRIES := {
 	"journal_believer_1": {"cat": "Pre-Flood Journals", "title": "Journal: The Lamp-Keeper",
@@ -17,6 +17,13 @@ const ENTRIES := {
 		"text": "[PLACEHOLDER] Pious in tone. Images removed and given to the fire, as we were commanded. The brothers sang as they worked."},
 	"icon_log_2": {"cat": "Iconoclast Logs", "title": "Order Log: Furnace Quotas",
 		"text": "[PLACEHOLDER] The Hierarch asks for more, always more. Brother Caddoc questions why the furnaces must never go out."},
+	# Prologue ship (Claude drafts, for Tom to edit).
+	"crusader_manifest": {"cat": "Crusader Records", "title": "Cargo Manifest: Hold Two",
+		"text": "[DRAFT] Live specimens, six cages, bound for the Crusader research station. Handling note: keep the cages locked and the lights low. Amended in a chaplain's hand: cages to be inspected by the Order before departure."},
+	"crusader_log_1": {"cat": "Crusader Records", "title": "Captain's Log: The Refugee",
+		"text": "[DRAFT] A brother of the Order came aboard at the last supply stop and asked for sanctuary. He says he has something the High Command must hear, and that he will say it to no one else. Our chaplains want him handed over. I have told them he stays in my custody until we reach port."},
+	"icon_orders_1": {"cat": "Iconoclast Logs", "title": "Sealed Orders: Ship's Chaplains",
+		"text": "[DRAFT] Brother Caddoc must not reach port. A hunter has been engaged to bring him back to us quietly. If the hunter fails, the vessel is to be given to the fire with everyone aboard, and the loss laid at the door of our common enemy. The Hierarch thanks you for your faithfulness."},
 	"martyr_1": {"cat": "Martyrs", "title": "Tomb of the First Watcher",
 		"text": "[PLACEHOLDER] Here rests one who stayed behind to keep watch over the gift, and gave their life rather than surrender it."},
 	"defaced_icon_1": {"cat": "Research", "title": "Defaced Icon",

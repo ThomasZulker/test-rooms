@@ -13,6 +13,9 @@ var hurt_flash := 0.0
 var scan_title := ""
 var scan_body := ""
 const SCAN_BLUE := Color(0.35, 0.65, 1.0)
+var tip := ""            # tutorial prompt: stays until the lesson is done
+var timer := -1.0        # escape countdown in seconds (< 0: hidden)
+var timer_label := "REACTOR CRITICAL"
 
 func _ready() -> void:
 	set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -146,6 +149,17 @@ func _draw() -> void:
 				draw_arc(p, 26, 0, TAU, 24, Color(ORANGE, 0.45), 1.5)
 		elif player.locking:
 			_txt(Vector2(c.x - 100, c.y + 60), "STRAFE", 16, Color(TEAL, 0.7), HORIZONTAL_ALIGNMENT_CENTER, 200)
+	if tip != "":
+		var tw := minf(sz.x * 0.8, 820.0)
+		var tr := Rect2(c.x - tw / 2.0, sz.y - m - 150, tw, 40)
+		draw_rect(tr, Color(0.02, 0.08, 0.1, 0.75))
+		draw_rect(tr, Color(TEAL, 0.6), false, 1.5)
+		_txt(Vector2(tr.position.x, tr.position.y + 27), tip, 19, TEAL, HORIZONTAL_ALIGNMENT_CENTER, tw)
+	if timer >= 0.0:
+		var urgent := timer < 60.0 and fmod(spin, 0.5) < 0.25
+		var tc := Color(1.0, 0.3, 0.2) if urgent else ORANGE
+		_txt(Vector2(0, m + 30), timer_label, 16, tc, HORIZONTAL_ALIGNMENT_CENTER, sz.x)
+		_txt(Vector2(0, m + 62), "%02d:%02d" % [int(timer) / 60, int(timer) % 60], 30, tc, HORIZONTAL_ALIGNMENT_CENTER, sz.x)
 	if msg_t > 0.0:
 		_txt(Vector2(40, c.y - 120), msg, 20, Color(0.5, 1.0, 0.7, clampf(msg_t, 0, 1)), HORIZONTAL_ALIGNMENT_CENTER, sz.x - 80)
 	if scan_title != "":

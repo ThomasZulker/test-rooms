@@ -253,7 +253,15 @@ func _stand(delta: float) -> void:
 	var strafe := 0.0
 	var fwd := -mv.y
 
-	if lock_target:
+	var hv := Vector2(velocity.x, velocity.z)
+	if lock_target and grappling:
+		# Swinging: face the way you are swinging (not back at the anchor), so
+		# the stick pumps the swing and you land facing forward on release.
+		if hv.length() > 1.5 and hv.dot(Vector2(-sin(yaw), -cos(yaw))) > -0.2:
+			yaw = lerp_angle(yaw, atan2(-hv.x, -hv.y), 1.0 - exp(-4.0 * delta))
+		pitch = lerpf(pitch, 0.15, 1.0 - exp(-4.0 * delta))
+		strafe = mv.x
+	elif lock_target:
 		var to := tpos(lock_target) - eye_pos()
 		yaw = lerp_angle(yaw, atan2(-to.x, -to.z), 1.0 - exp(-14.0 * delta))
 		pitch = lerpf(pitch, atan2(to.y, Vector2(to.x, to.z).length()), 1.0 - exp(-10.0 * delta))
@@ -506,6 +514,10 @@ func add_missiles(n: int) -> void:
 	missiles = max_missiles
 	if hud:
 		hud.message("MISSILE EXPANSION  (capacity +%d)" % n)
+
+## Ammo from crates and drops: refills up to capacity (no expansion).
+func refill_missiles(n: int) -> void:
+	missiles = mini(missiles + n, max_missiles)
 
 # ---------------- Morph Ball ----------------
 func _toggle_morph() -> void:

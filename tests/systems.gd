@@ -63,5 +63,6 @@ func _physics_process(_d: float) -> void:
 			room.player.global_position = el.global_position + Vector3(0, 0.2, 0); w = 200
 		8:
 			print("elevator back: room=", room.current, " loaded=", room.rooms.keys())
+			DirAccess.remove_absolute(ProjectSettings.globalize_path(SaveGame.PATH))   # leave no test save behind
 			print("SYSTEMS TEST DONE"); get_tree().quit()
 	wait_until = frame + w

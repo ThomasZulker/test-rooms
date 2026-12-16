@@ -41,13 +41,13 @@ func _ready() -> void:
 	var save := SaveGame.read() if load_save else {}
 	load_save = false
 	if pro:
-		current = "pro_yard"
+		current = "sh_dock"
 	if not save.is_empty():
 		SaveGame.apply_world(self, save)
 	load_room(current)
 	player = CharacterBody3D.new()
 	player.set_script(preload("res://scripts/player3d.gd"))
-	player.position = Vector3(300, 0.1, 15) if pro else Vector3(0, 0.1, 14)
+	player.position = Vector3(-400, 0.1, 4) if pro else Vector3(0, 0.1, 14)
 	world.add_child(player)
 	if not save.is_empty():
 		SaveGame.apply_player(player, save)
@@ -121,6 +121,7 @@ func _prewarm() -> void:
 	for k in ["rock", "floor", "metal", "boulder", "sandstone", "sand", "icon_a", "icon_b", "banner"]:
 		mats.append(Looks.icon(k) if k.begins_with("icon") or k == "banner" else Looks.room(k))
 	mats.append(Props.dark_mat())
+	mats.append_array(preload("res://scripts/crate3d.gd").mats().values())
 	mats.append_array(player.gun.mats)
 	mats.append_array(player.ball_mesh.mats)
 	# Beam sprites, streaks and spark particles for every beam colour.
@@ -289,6 +290,7 @@ func _sync_doors() -> void:
 			door.b = d.b
 			door.axis = d.axis
 			door.kind = d.kind
+			door.lock = d.get("lock", "")
 			door.position = d.pos
 			world.add_child(door)
 			doors[d.id] = door

@@ -25,6 +25,8 @@ var a := ""
 var b := ""
 var axis := "x"     # the wall plane is x = const ("x") or z = const ("z")
 var kind := "beam"
+var lock := ""        # story flag that must be set before it opens ("" = never locked)
+var locked := false   # held shut by a script (lockdowns)
 var is_open := false
 var open_t := 0.0
 var scannable := true    # off: no scan marker, cannot be scanned
@@ -301,6 +303,11 @@ func is_lockable() -> bool:
 
 func hit(_d: int, k: String) -> void:
 	if is_open or k == "bomb":
+		return
+	if locked or (lock != "" and not game.flag(lock)):
+		Util.flash(get_parent(), aim_pos(), Color(1.0, 0.2, 0.15), 0.7, 0.2)
+		if game.player and game.player.hud:
+			game.player.hud.message("DOOR LOCKED")
 		return
 	if kind == "missile" and k != "missile":
 		Util.flash(get_parent(), aim_pos(), Color(0.6, 0.6, 0.6), 0.5, 0.15)
