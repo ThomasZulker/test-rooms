@@ -4,4 +4,3 @@
 # Import settings we choose on purpose (mipmaps for 3D textures)
 !textures/*.import
 !assets/**/*.import
-tools/art2/__pycache__/
