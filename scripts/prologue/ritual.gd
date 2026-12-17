@@ -21,7 +21,7 @@ extends Node3D
 ## is eaten away by rising smoke-noise with ember-lit edges; it fills in from
 ## the bottom up: trunk, shoulders, head, arms, horns last. Two eyes.
 
-const SHADOWS := true            # true: the furnace light casts shadows (costly in the Compatibility renderer)
+const SHADOWS := false           # a shadowed furnace light costs 350 draws a frame against 156 without (measured); the art pass bakes the shadows instead
 const COAL_Y := -2.3             # the coal bed, below the floor (the pit is 3 m deep)
 const TOP := 15.0                # horn tips above the floor when fully formed
 
