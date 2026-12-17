@@ -37,6 +37,7 @@ var face: Node3D          # door details, built in local XY (normal +Z), turned 
 var petals: Array[MeshInstance3D] = []
 var core: MeshInstance3D
 var core_m: StandardMaterial3D
+var art: Node3D           # the art thread's model of this door, when one exists (ArtDress.door)
 # UV mapping for generated faces: uv = rotate(xy, -uv_rot) * uv_scale + uv_off
 var uv_rot := 0.0
 var uv_scale := 0.5
@@ -157,6 +158,9 @@ func _ready() -> void:
 	shutter_shape.shape = sh
 	shutter_shape.position = Vector3(0, H / 2.0, 0)
 	add_child(shutter_shape)
+	# Art pass: a modelled door for these rooms hides the generated look above
+	# (collision and logic stay) and is told this door's state every tick.
+	art = ArtDress.door(self)
 
 func _box_part(pos: Vector3, size: Vector3, m: Material) -> void:
 	var mi := MeshInstance3D.new()
@@ -308,11 +312,15 @@ func hit(_d: int, k: String) -> void:
 	if is_open or pending or k == "bomb":
 		return
 	if is_locked():
+		if art:
+			art.deny()
 		Util.flash(get_parent(), aim_pos(), Color(1.0, 0.2, 0.15), 0.7, 0.2)
 		if Game.inst and Game.inst.hud:
 			Game.inst.hud.message("DOOR LOCKED")
 		return
 	if kind == "missile" and k != "missile":
+		if art:
+			art.refuse()
 		Util.flash(get_parent(), aim_pos(), Color(0.6, 0.6, 0.6), 0.5, 0.15)
 		return
 	Game.inst.world.request_open(self)
@@ -335,6 +343,8 @@ func close_now() -> void:
 	tw.tween_property(core, "scale", Vector3.ONE, 0.25)
 
 func _physics_process(delta: float) -> void:
+	if art:
+		art.sync(is_locked(), pending, is_open)
 	if not is_open:
 		# Waiting on the next room: a quick flicker, like a hatch thinking about it.
 		var rate := 0.03 if pending else 0.004
