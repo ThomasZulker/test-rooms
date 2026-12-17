@@ -1,24 +1,27 @@
 extends StaticBody3D
-## A bronze mirror on a turning yoke (tomb light trial). Each hit turns it an
-## eighth of a circle. Its polished face (local +Z) reflects the sunbeam.
+## A bronze mirror on a turning yoke (the sunlight trial). Each hit turns it
+## an eighth of a circle. Its polished face (local +Z) reflects the sunbeam.
+##   step   0..7, eighths of a turn it starts at (this, not yaw, sets its facing)
 
+const Kit := preload("res://engine/entities/kit.gd")
+const H := 1.6             # height of the mirror centre above pos
+
+var step := 0
 var scannable := true
 var scan_name := "BRONZE MIRROR"
 var scan_text := "Polished bronze on a turning yoke, its face still bright after all these years. A strike will turn it an eighth of a circle."
-var step := 0          # 0..7, eighths of a turn
 var _yaw := 0.0
-const H := 1.6         # height of the mirror centre
 
-func _ready() -> void:
-	if scannable:
-		add_to_group("scannable")
-	_yaw = step * PI / 4.0
-	rotation.y = _yaw
-	var bronze := Shrine.bronze()
-	var face := StandardMaterial3D.new()
-	face.albedo_color = Color(0.95, 0.78, 0.5)
-	face.metallic = 1.0
-	face.roughness = 0.08
+static var _frame: Mesh
+static var _face: Mesh
+static var _face_mat: StandardMaterial3D
+static var _shape: BoxShape3D
+
+static func _build() -> void:
+	_face_mat = StandardMaterial3D.new()
+	_face_mat.albedo_color = Color(0.95, 0.78, 0.5)
+	_face_mat.metallic = 1.0
+	_face_mat.roughness = 0.08
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var xf := Transform3D(Basis(), Vector3(0, H, 0))
@@ -29,23 +32,28 @@ func _ready() -> void:
 	MeshGen.box(st, Transform3D(Basis(), Vector3(0, 0.95, 0)), Vector3(1.74, 0.1, 0.18))
 	MeshGen.box(st, Transform3D(Basis(), Vector3(0, 0.45, 0)), Vector3(0.18, 0.9, 0.18))
 	st.generate_tangents()
-	_mesh(st.commit(), bronze)
+	_frame = st.commit()
 	st = SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	MeshGen.lathe(st, xf, [Vector2(0.6, 0.04), Vector2(0.0, 0.05)], 28)
-	_mesh(st.commit(), face)
+	_face = st.commit()
+	_shape = BoxShape3D.new()
+	_shape.size = Vector3(1.5, 1.5, 0.2)
+
+func _ready() -> void:
+	add_to_group("mirrors")
+	if scannable:
+		add_to_group("scannable")
+	if _frame == null:
+		_build()
+	_yaw = step * PI / 4.0
+	rotation.y = _yaw
+	Kit.mesh(self, _frame, Shrine.bronze())
+	Kit.mesh(self, _face, _face_mat)
 	var cs := CollisionShape3D.new()
-	var sh := BoxShape3D.new()
-	sh.size = Vector3(1.5, 1.5, 0.2)
-	cs.shape = sh
+	cs.shape = _shape
 	cs.position = Vector3(0, H, 0)
 	add_child(cs)
-
-func _mesh(mesh: Mesh, m: Material) -> void:
-	var mi := MeshInstance3D.new()
-	mi.mesh = mesh
-	mi.material_override = m
-	add_child(mi)
 
 func is_lockable() -> bool:
 	return true
@@ -60,7 +68,8 @@ func mirror_normal() -> Vector3:
 func hit(_dmg: int, _kind: String) -> void:
 	step = (step + 1) % 8
 	_yaw += PI / 4.0
-	Util.flash(get_parent(), aim_pos(), Color(1.0, 0.85, 0.5), 0.5, 0.12)
+	Kit.flash(self, aim_pos(), Color(1.0, 0.85, 0.5), 0.5, 0.12)
 
 func _physics_process(delta: float) -> void:
-	rotation.y = move_toward(rotation.y, _yaw, delta * 3.2)
+	if rotation.y != _yaw:
+		rotation.y = move_toward(rotation.y, _yaw, delta * 3.2)
