@@ -150,11 +150,13 @@ func _on_room(id: String, _first: bool) -> void:
 			if esc: _radio("bay_escape")
 
 # ---------------------------------------------------------------- scenes: the frame
-func _begin(n: String, bars := true, can_skip := true) -> void:
+func _begin(n: String, bars := true, can_skip := true, keep_lines := false) -> void:
 	scene = n
 	skip = false
 	_hold = 0.0
 	_can_skip = can_skip
+	if not keep_lines:
+		ui.clear_lines()                 # a scene's own lines must not wait behind the radio
 	game.player.cutscene = true
 	game.player.clear_targets()
 	_set_tip("")
@@ -335,6 +337,8 @@ func _physics_process(delta: float) -> void:
 				_radio("flue_enter")
 		"ba_sanctum":
 			_ritual(delta, p)
+	if scene != "":
+		return                           # a trigger above just began a scene
 	if id == wake_room() and game.flag("prologue_done") and not _ended and (_room_t > 45.0 or State.logbook.has("seabed_lamp")):
 		_ended = true
 		ui.note(S.NOTES.end, 7.0)
@@ -437,12 +441,13 @@ func _scene_intro() -> void:
 	await _wait(0.8)
 	if not skip:
 		ui.card(S.LEDGER_OPEN)
-	await _wait(5.2)
-	ui.black(0.0, 2.6 * haste)
-	_dolly(o + Vector3(4.6, 3.4, 15.0), o + Vector3(0, 2.2, 27.0), 9.0)
-	await _wait(5.5)
+	await _wait(8.0)
 	ui.card_hide()
-	await _wait(1.2)
+	await _wait(0.5)
+	# The hangar: the gunship on its pad, the bay mouth, the planet.
+	ui.black(0.0, 2.2 * haste)
+	_dolly(o + Vector3(4.6, 3.4, 15.0), o + Vector3(0, 2.2, 27.0), 8.0)
+	await _wait(6.5)
 	if not skip:
 		ui.black(1.0, 0.5 * haste)
 		await _wait(0.6)
@@ -570,7 +575,7 @@ func _scene_chapel() -> void:
 
 # ================================================================ the Thurible
 func _scene_boss() -> void:
-	_begin("boss")
+	_begin("boss", true, true, true)
 	_boss_seen = true
 	var c: Vector3 = P.SHIP + P.PT.reactor_centre
 	var pl: Node = game.player
@@ -701,6 +706,7 @@ func _scene_orbit() -> void:
 		await _wait(3.4)
 		# Shot 3: the gunship, the planet coming up; Oss and the gate.
 		_track = null
+		ship.visible = false                                   # nothing left to mark
 		gs.position = o + Vector3(240, 20, 300)
 		gs.rotation = Vector3(-0.3, 0.2, 0.0)
 		_shot(gs.position + Vector3(4.5, 3.6, 15.0), gs.position + Vector3(-6.0, -6.0, -40.0), 58.0)
@@ -710,7 +716,7 @@ func _scene_orbit() -> void:
 		await _line(S.OSS, S.RADIO.orbit_2[0])
 		await _line(S.OSS, S.RADIO.orbit_2[1])
 		if not skip:
-			ui.card(S.LEDGER_GATE)
+			ui.card(S.LEDGER_GATE, true, "l")
 		await _wait(4.4)
 		ui.card_hide()
 		await _wait(0.6)
@@ -741,10 +747,17 @@ func _orbit_fires(ship: Node3D) -> void:
 			tw.tween_property(f, "scale", base * 1.35, a).set_trans(Tween.TRANS_SINE)
 			tw.tween_property(f, "scale", base * 0.8, a * 1.3).set_trans(Tween.TRANS_SINE)
 
+## An explosion seen from far off: an additive glow that swells and dies.
 func _boom(ship: Node3D, at: Vector3, size: float) -> void:
 	if skip:
 		return
-	Util.flash(ship, ship.global_position + at, Color(1.0, 0.82, 0.5), size, 1.1)
+	for k in 2:
+		var b: MeshInstance3D = BeamFX.sprite(ship, Color(1.0, 0.95, 0.8, 1.0) if k == 0 else Color(1.0, 0.5, 0.15, 0.8), size * (0.25 if k == 0 else 0.4), "sprite", true)
+		b.position = at
+		var tw := b.create_tween().set_parallel(true)
+		tw.tween_property(b, "scale", Vector3.ONE * size * (1.0 if k == 0 else 1.7), (0.5 + 0.9 * k) * haste).set_ease(Tween.EASE_OUT)
+		tw.tween_property(b.material_override, "albedo_color:a", 0.0, (0.9 + 1.2 * k) * haste).set_ease(Tween.EASE_IN)
+		tw.chain().tween_callback(b.queue_free)
 
 # ================================================================ the furnace sanctum
 ## The Circle's report, as timed steps. t = seconds after the step before.

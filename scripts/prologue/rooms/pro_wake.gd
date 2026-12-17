@@ -15,7 +15,7 @@ const Kit := preload("res://scripts/prologue/kit.gd")
 const Th := preload("res://scripts/prologue/things.gd")
 const P := preload("res://scripts/prologue/pro_rooms.gd")
 
-const LAMP := Vector3(1.6, 0.0, -3.4)       # the flat stone the lamp stands on (P.PT.wake_lamp is its flame)
+const LAMP := Vector3(-1.7, 0.0, -3.6)      # the flat stone the lamp stands on (P.PT.wake_lamp is its flame)
 const SURFACE := 34.0
 
 static func build(rb: RefCounted) -> void:
@@ -60,14 +60,14 @@ static func build(rb: RefCounted) -> void:
 	k.sec("lamp")
 	k.obox(LAMP + Vector3(0, 0.2, 0), Basis(Vector3.UP, 0.4), Vector3(1.3, 0.4, 1.0), "scraped", true)
 	k.lathe("brick", LAMP + Vector3(0, 0.4, 0), [Vector2(0.0, 0.0), Vector2(0.09, 0.0), Vector2(0.13, 0.05), Vector2(0.11, 0.11), Vector2(0.05, 0.13), Vector2(0.0, 0.13)], 10)
-	var flame: Node3D = Th.glint(k, P.PT.wake_lamp, Color(1.0, 0.8, 0.45, 1.0), 0.22)
+	var flame: Node3D = Th.glint(k, P.PT.wake_lamp, Color(1.0, 0.8, 0.45, 1.0), 0.3)
 	flame.name = "Lamp"
-	Util.light(flame, Vector3(0, 0.3, 0), Color(1.0, 0.72, 0.4), 2.2, 9.0)
+	Util.light(flame, Vector3(0, 0.3, 0), Color(1.0, 0.72, 0.4), 3.0, 10.0)
 	Th.spot(k, P.PT.wake_lamp + Vector3(0, 0.02, 0.1), "seabed_lamp")
 	k.anchor("prop", LAMP + Vector3(0, 0.4, 0), Vector3.UP, "clay lamp, the twin of the one in the gunship: on a flat stone on the sea bed, burning steadily under water")
 	# ---- light from above, and the water itself ----
 	k.lamp(Vector3(0, 12, -2), Color(0.35, 0.8, 0.8), 1.4, 26.0)
 	k.lamp(Vector3(-6, 7, -14), Color(0.25, 0.6, 0.7), 0.9, 18.0)
-	Th.ent(k, "water", {"pos": k.o + Vector3(0, SURFACE / 2.0 - 2.0, -8), "size": Vector3(44, SURFACE + 4.0, 46), "fog_color": Color(0.02, 0.13, 0.16), "fog_density": 0.06})
+	Th.ent(k, "water", {"pos": k.o + Vector3(0, SURFACE / 2.0 - 2.0, -8), "size": Vector3(44, SURFACE + 4.0, 46), "fog_color": Color(0.02, 0.13, 0.16), "fog_density": 0.045})
 	Th.checkpoint(k, Vector3(0, 1.5, 0), Vector3(6, 3, 6), P.PT.wake_start)
 	k.finish()

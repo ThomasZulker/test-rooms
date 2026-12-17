@@ -8,7 +8,7 @@ extends Control
 ##   say(who, text, secs := 0.0)   queue a spoken line (secs 0 = by its length)
 ##   line_time(text) -> float      how long say() shows a line
 ##   clear_lines()
-##   card(lines, typed := true)    the ledger card; card_hide()
+##   card(lines, typed, side)      the ledger card ("c" centred, "l" lower left); card_hide()
 ##   bars(on)                      letterbox
 ##   black(alpha, secs)            blackout (0 = clear), eased
 ##   flash(color, secs)            a flash that fades
@@ -30,6 +30,7 @@ var _card_n := 0.0
 var _card_typed := true
 var _card_a := 0.0             # eased alpha
 var _card_on := false
+var _card_side := "c"          # "c" centred (over black), "l" lower left (over a shot)
 var _bars := 0.0
 var _bars_to := 0.0
 var _black := 0.0
@@ -45,6 +46,7 @@ var _big_t := 0.0
 var _big_len := 1.0
 var _note := ""
 var _note_t := 0.0
+const LOSS_LIFE := 7.0
 var _losses: Array = []        # [{text, t}]
 var _hint := ""
 var _time := 0.0
@@ -71,7 +73,8 @@ func clear_lines() -> void:
 func talking() -> bool:
 	return not _lines.is_empty()
 
-func card(lines: Array, typed := true) -> void:
+func card(lines: Array, typed := true, side := "c") -> void:
+	_card_side = side
 	_card = lines.duplicate()
 	_card_n = 0.0 if typed else 100000.0
 	_card_typed = typed
@@ -158,7 +161,7 @@ func _process(delta: float) -> void:
 	_note_t = maxf(_note_t - delta, 0.0)
 	for l in _losses:
 		l.t += delta
-	while not _losses.is_empty() and float(_losses[0].t) > 9.0:
+	while not _losses.is_empty() and float(_losses[0].t) > LOSS_LIFE:
 		_losses.pop_front()
 	queue_redraw()
 
@@ -196,6 +199,9 @@ func _draw() -> void:
 		var w := minf(sz.x * 0.62, 760.0)
 		var h := 74.0 + _card.size() * 30.0
 		var r := Rect2(c.x - w / 2.0, c.y - h / 2.0, w, h)
+		if _card_side == "l":
+			w = minf(w, sz.x * 0.5)
+			r = Rect2(sz.x * 0.04, sz.y * 0.86 - h, w, h)
 		draw_rect(r, Color(0.01, 0.05, 0.04, 0.86 * _card_a))
 		draw_rect(r, Color(LEDGER, 0.7 * _card_a), false, 1.5)
 		draw_rect(Rect2(r.position, Vector2(w, 34)), Color(LEDGER, 0.16 * _card_a))
@@ -227,11 +233,13 @@ func _draw() -> void:
 		_txt(Vector2(0, sz.y * 0.24 + 2), _note, 26, Color(0, 0, 0, 0.6 * a), HORIZONTAL_ALIGNMENT_CENTER, sz.x)
 		_txt(Vector2(0, sz.y * 0.24), _note, 26, Color(0.96, 0.9, 0.78, a), HORIZONTAL_ALIGNMENT_CENTER, sz.x)
 	# ---- what the fire took ----
-	var ly := c.y - 40.0
+	# High on the screen: the ledger card takes the centre a moment later.
+	var ly := sz.y * 0.11
 	for l in _losses:
-		var a := clampf(float(l.t) / 0.25, 0.0, 1.0) * clampf(9.0 - float(l.t), 0.0, 1.0)
-		_txt(Vector2(0, ly), str(l.text), 22, Color(1.0, 0.32, 0.2, a), HORIZONTAL_ALIGNMENT_CENTER, sz.x)
-		ly += 30.0
+		var a := clampf(float(l.t) / 0.25, 0.0, 1.0) * clampf(LOSS_LIFE - float(l.t), 0.0, 1.0)
+		_txt(Vector2(0, ly + 1.5), str(l.text), 21, Color(0, 0, 0, 0.6 * a), HORIZONTAL_ALIGNMENT_CENTER, sz.x)
+		_txt(Vector2(0, ly), str(l.text), 21, Color(1.0, 0.32, 0.2, a), HORIZONTAL_ALIGNMENT_CENTER, sz.x)
+		ly += 27.0
 	# ---- the spoken line ----
 	if not _lines.is_empty():
 		var l: Dictionary = _lines[0]

@@ -117,7 +117,13 @@ static func build(rb: RefCounted) -> void:
 	_box(st, Vector3(0, 9, 0), Vector3(140, 4, 12))
 	for i in 5:
 		_box(st, Vector3(-60.0 + i * 30.0, 0, 0), Vector3(3, 19, 25))
-	_mesh(hold, st, Kit.mat("plate"))
+	var pale := StandardMaterial3D.new()                      # it is the bright piece: sunlit white, and soon glowing
+	pale.albedo_color = Color(0.8, 0.8, 0.78)
+	pale.emission_enabled = true
+	pale.emission = Color(1.0, 0.86, 0.7)
+	pale.emission_energy_multiplier = 0.55
+	pale.roughness = 0.6
+	_mesh(hold, st, pale)
 	var beacon: MeshInstance3D = BeamFX.sprite(hold, Color(1.0, 0.95, 0.8, 0.0), 60.0, "sprite", true)
 	beacon.name = "Glow"
 	var trail: MeshInstance3D = BeamFX.sprite(hold, Color(1.0, 0.8, 0.5, 0.0), 40.0, "sprite", true)

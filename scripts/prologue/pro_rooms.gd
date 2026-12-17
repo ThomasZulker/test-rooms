@@ -106,7 +106,7 @@ const PT := {
 	"orbit_park": Vector3(0, -900.9, 0),
 	# pro_wake (SEABED frame; sand y 0)
 	"wake_start": Vector3(0, 0.1, 0),            # where the hunter comes to, facing north (-z)
-	"wake_lamp": Vector3(1.6, 0.62, -3.4),       # the clay lamp's flame
+	"wake_lamp": Vector3(-1.7, 0.62, -3.6),       # the clay lamp's flame
 }
 
 static func has(id: String) -> bool:
