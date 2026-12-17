@@ -80,6 +80,14 @@ func _ready() -> void:
 	State.flag_changed.connect(_on_state_changed)
 	State.count_changed.connect(_on_state_changed)
 
+## The game is closed or replaced while a neighbour is still being built: the
+## nodes its builder holds are in no tree yet and would leak.
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_PREDELETE:
+		for id in rooms:
+			if not rooms[id].ready:
+				rooms[id].builder.abandon()
+
 # ---------------------------------------------------------------- public
 ## Throw everything away and begin in this room (new game, load, elevators).
 ## The room is built at once; its neighbours follow in the background.

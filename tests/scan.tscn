@@ -1,6 +1,0 @@
-[gd_scene format=3]
-
-[ext_resource type="Script" path="res://tests/scan.gd" id="1"]
-
-[node name="ScanTest" type="Node"]
-script = ExtResource("1")

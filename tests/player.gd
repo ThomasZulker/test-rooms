@@ -39,6 +39,25 @@ func run() -> void:
 	check(tap_h > 0.6 and tap_h < 1.0, "tap jump is a short hop (%.2f m)" % tap_h)
 	check(full_h > 3.1 and full_h < 3.7, "held jump is the full height (%.2f m)" % full_h)
 
+	# ---- RT in mid-air keeps the jump's momentum; on the ground it stops you (as in Prime)
+	put(Vector3(-8, 0.05, 8), 0.0)
+	await seconds(0.2)
+	press("move_forward")
+	await seconds(0.5)
+	press("jump")
+	await frames(8)
+	release("move_forward")
+	press("free_aim")
+	await frames(10)
+	var air_v := Vector2(p.velocity.x, p.velocity.z).length()
+	check(not p.is_on_floor() and air_v > T.walk_speed - 1.0, "RT in mid-air keeps the jump's momentum (%.1f m/s)" % air_v)
+	release("jump")
+	await until(func(): return p.is_on_floor(), 120)
+	await seconds(0.4)
+	check(Vector2(p.velocity.x, p.velocity.z).length() < 0.5, "on the ground RT stops you")
+	release("free_aim")
+	await seconds(0.5)
+
 	# ---- turning: eases up to T.turn_speed
 	put(Vector3(0, 0.05, 0), 0.0)
 	await seconds(0.2)
@@ -145,6 +164,11 @@ func run() -> void:
 	await tap("missile")
 	await seconds(0.7)
 	check(p.missiles == m0 - 1 and mt.hits.size() >= 1 and mt.hits[0][1] == "missile", "a missile is spent and hits as a missile")
+	# D-pad picks the beam
+	await tap("beam_right")
+	check(p.beam == 1, "D-pad right: the second beam (%s)" % p.BEAMS[1].name)
+	await tap("beam_up")
+	check(p.beam == 0, "D-pad up: back to the first")
 	mt.queue_free()
 
 	# ---- scan visor with retention [P1]
@@ -188,6 +212,34 @@ func run() -> void:
 	release("move_back")
 	check(p.global_position.z > bz + 2.0, "pulling back rolls it toward the camera")
 	check(absf(wrapf(p.ball_yaw, -PI, PI)) < 0.3, "and the camera did not flip round (ball_yaw %.2f)" % p.ball_yaw)
+	await seconds(0.5)
+	# A held side direction keeps the ball turning, on a wide floor put above the room for it.
+	var plate := StaticBody3D.new()
+	var plate_cs := CollisionShape3D.new()
+	var plate_box := BoxShape3D.new()
+	plate_box.size = Vector3(300, 1, 300)
+	plate_cs.shape = plate_box
+	plate.add_child(plate_cs)
+	plate.position = Vector3(0, 39.5, 0)
+	game.world.fx.add_child(plate)
+	put(Vector3(8, 40.05, 6))
+	await seconds(0.3)
+	press("move_forward")
+	await seconds(1.0)
+	release("move_forward")
+	press("move_left")
+	var turned := [0.0, 0.0]
+	var last := atan2(-p.velocity.x, -p.velocity.z)
+	for i in 180:
+		await get_tree().physics_frame
+		var h := atan2(-p.velocity.x, -p.velocity.z)
+		turned[0 if i < 60 else 1] += angle_difference(last, h)
+		last = h
+	release("move_left")
+	check(turned[0] > 0.5 and turned[1] > 1.0, "stick held left: the ball turns left and keeps turning (%.0f deg in the first second, %.0f in the next two)" % [rad_to_deg(turned[0]), rad_to_deg(turned[1])])
+	await seconds(0.5)
+	put(Vector3(8, 0.05, 6))
+	plate.queue_free()
 	await seconds(0.5)
 	# bomb jump
 	var y0: float = p.global_position.y

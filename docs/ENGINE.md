@@ -13,6 +13,7 @@ engine/            the runtime
   state.gd         autoload State: flags, counters, taken things, scans, map
   tweaks.gd        autoload T: every feel number, with its source
   save.gd          SaveGame (one slot, version 2)
+  cutscene.gd      Cutscene: scripted camera, subtitles, skip
   world/           RoomDef, RoomDB, RoomBuilder, WorldLoader
   player/          Player, Targeting, shot, bomb
   entities/        Ent (registry), Hit, door, and every placeable thing
@@ -20,7 +21,7 @@ engine/            the runtime
   ui/              hud, pause, map, menu
 world/<area>/<room>.gd   content: one file per room
 scripts/           shared helpers (Util, Looks, Props, BeamFX, MeshGen, Arm3D,
-                   BallModel, Shrine, LoreDB, Cutscene, Controls, Perf) and
+                   BallModel, Shrine, LoreDB, Controls, Perf) and
                    other threads' code (scripts/art, scripts/prologue)
 tests/             headless tests, one scene per system (tests/lib/test_base.gd)
 ```
@@ -117,6 +118,7 @@ global. A door hole is 6 x 6 m, 4 m deep; `b.wall` cuts them out by itself.
 | `b.box(center, size, mat, on_map := true, rot_deg := Vector3.ZERO, solid := true)` | static block |
 | `b.wall(center, size, mat, extra_holes := [], on_map := true)` | block with door holes cut |
 | `b.trim(center, size, mat, rot_deg)` | visual only |
+| `b.section(name)` | the boxes after this belong to that part of the room (until the next call; `"main"` before the first) |
 | `b.shell(inside_aabb, floor_mat, wall_mat, ceil_mat := null, t := 1.0)` | floor, walls, ceiling |
 | `b.light(pos, color, energy, range)` | OmniLight3D (returned) |
 | `b.spawn(type, {props})` | any entity (see Entities), returned at once |
@@ -129,7 +131,11 @@ global. A door hole is 6 x 6 m, 4 m deep; `b.wall` cuts them out by itself.
 | `b.pickup, breakable, crate, mover, panel, lore, savepoint, gate, elevator, hazard, water, grapple, trigger, drone, crawler, swooper, turret` | short forms of `spawn` |
 
 All `box`/`wall`/`trim` pieces of one material become ONE mesh, and all solid
-ones ONE static body, so a whole room is a handful of draw calls.
+ones ONE static body, so a whole room is a handful of draw calls. With
+`b.section` it is one mesh per section and material: the renderer lights a
+mesh with at most 8 lights, so a big room is cut into sections of 12 to 15 m
+(see `world/gym/tomb.gd`). The section name is also the tag the art export
+gives each box.
 
 Rules for room files:
 
@@ -142,8 +148,8 @@ Rules for room files:
 - Things that stay used up (pickups, broken blocks, opened seals) take a
   `key`; the builder turns it into `persist_key = "<room>:<key>"`.
 - `RoomBuilder.export_spec(room_id)` returns the layout as plain data
-  (`boxes`, `lights`, `spawns`, `holes`, `meta`) without creating the room:
-  for art export and tools.
+  (`boxes` with `c, s, rot, mat, solid, section`; `doors`, `lights`, `spawns`,
+  `holes`, `meta`) without creating the room: for art export and tools.
 
 ### How rooms stream (WorldLoader, `Game.inst.world`)
 
@@ -264,6 +270,36 @@ while it keeps being called each frame, e.g. "HEAT DAMAGE"),
 `show_scan(title, body)`, `hide_scan()`.
 Lock and scan markers are drawn at `player.tpos(target)` (= `aim_pos()`).
 
+## Cutscenes
+
+`Cutscene` (`engine/cutscene.gd`) plays a list of steps with its own camera,
+letterbox bars and subtitles. The step format is the one the old
+`scripts/cutscene3d.gd` had, so old scene scripts run unchanged.
+
+```gdscript
+var cs := Cutscene.new()
+add_child(cs)                          # anywhere under the game, e.g. the director
+await cs.play([
+	{"cam": [Vector3(4, 3, 4), Vector3(0, 1, 0)]},                  # cut: [position, look at]
+	{"say": "Hold the line.", "who": "WARDEN", "t": 2.5},           # subtitle, waits t (default 3)
+	{"move": [Vector3(-4, 2, 4), Vector3(0, 1, 0)], "t": 2.0},      # glide there over t (default 2)
+	{"call": func(): Game.inst.set_flag("door_blown")},             # run code
+	{"wait": 0.5},
+])
+```
+
+or `await Cutscene.run(steps)`, which makes the node and frees it afterwards.
+A step may carry several keys: `move` together with `say` glides while the
+line shows. While a scene runs, `Game.inst.player.cutscene` is true (no input,
+no damage, no pause menu), the HUD is hidden and the scene's `cam` is current;
+all three are put back at the end, also if the node is freed in mid-scene.
+Holding B for 0.8 s skips: camera moves and lines are dropped, but every
+`call` that is left still runs, in order, so the world ends up as the scene
+would have left it. Put world changes in `call` steps, not after the `await`,
+if they must not be lost to a skip. Readable while it plays: `running`,
+`skipped`, `line`, `who`, `cam`; signal `finished`. The scene stops with the
+game when it is paused (scan results). Tested by `tests/cutscene.gd`.
+
 ## Tuning
 
 All feel values are variables on `T` with a source tag in the comment:
@@ -278,10 +314,32 @@ pause menu's Tuning page (saved to `user://tweaks.cfg`; tests ignore it).
 `seconds(s)`, `until(fn, max_frames)`, `press/release/tap(action)`,
 `put(pos, yaw)`, `check(ok, what)`, `near(a, b, tol, what)`, `note(text)`.
 Each test starts a real `Game`; tests that are about the engine use the tiny
-world in `tests/rooms/` so content edits cannot break them. The exit code is
+world in `tests/rooms/` so content edits cannot break them. A test that plays
+with the real controls extends `tests/lib/walk_test.gd` instead: `walk_to(p)`,
+`jump_to(ledge)`, `turn_to(p)`, `roll_to(p)` and `roll_step(p)` (ball form),
+`aim(p)`, `shoot_door(id)`, `ents(room, type)`, and `watch_errors()` with
+`errs.errors` / `errs.script_errors` for every engine and script error since
+(`tests/world.gd` plays the whole test loop this way). `tests/compile.gd`
+loads every script of `engine/`, `world/`, `scripts/`, `tests/lib` and
+`tools/` (not `scripts/art`, `scripts/prologue`, `tools/art2`) and runs
+`RoomDB.validate()`: a new script that does not compile fails there first. The exit code is
 non-zero if any check failed. Run one with
 `godot --headless res://tests/<name>.tscn`, all with `tools/run_tests.sh`.
 Tests never touch the real save or tuning file.
+
+## Tools
+
+| | |
+|---|---|
+| `tools/run_tests.sh [names]` | every headless test, or the ones named |
+| `godot --headless res://tools/export_room.tscn -- <out_dir> <room_id>[,id...] [flag=true ...]` | a room's greybox as `<out_dir>/<room_id>.json` for the art tools: `boxes` (`pos` centre, `size`, `rot` Euler degrees, `material` name, `section`, `solid`), `doors` (`id`, `pos`, `axis`, `kind`, `from`, `to`, `lock`), `holes`, `lights`, `spawns`, `bounds`, `spawn`. `all` exports every room; flags and `counter=3` pick a variant |
+| `godot res://tests/bench.tscn [-- --quick] [--rooms=a,b]` | benchmark: stands in each room, turns 360 degrees, prints `BENCH variant room \| avg_fps p95_ms worst_ms \| cpu_ms gpu_ms \| draws prims \| objects` for five settings variants (`--quick`: only the current settings) and writes `user://bench.log`. Vsync off. A room may name its spot with `"bench": Vector3` in `meta()` |
+| `godot res://tools/shots.tscn -- --room=<id>[:flag] --views="c,dx,dz,yaw,pitch;x,y,z,yaw,pitch" --out=<dir>` | PNGs of a room from the given views (degrees; `c` = middle of the room, dropped to the floor) |
+| `godot res://tools/enemy_gallery.tscn -- [rest\|tell\|hurt] [out_dir]` | pictures of every enemy kind (see `docs/ENEMIES.md`) |
+
+The bench, the shots and the gallery need the real renderer. On a machine with no screen:
+`Xvfb :99 -screen 0 1280x720x24 &` and then
+`DISPLAY=:99 godot --rendering-driver opengl3 res://tests/bench.tscn -- --quick`.
 
 ## Coming from the old code
 
