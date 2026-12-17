@@ -7,7 +7,7 @@ const Kit := preload("res://engine/entities/kit.gd")
 
 var scannable := true
 var scan_name := "GRAPPLE POINT"
-var scan_text := "Magnetic anchor. Lock on in mid-air to latch the grapple beam and swing."
+var scan_text := "Magnetic anchor. Lock on in mid-air to latch the grapple line and swing."
 var log_cat := "Scans"
 var _ring: MeshInstance3D
 
