@@ -244,7 +244,7 @@ func fade(to_alpha: float, seconds: float) -> void:
 
 ## Elevators and story jumps: fade out, drop every room, build the
 ## destination, place the player, fade in.
-func travel(room_id: String, pos: Vector3, yaw: float, label := "") -> void:
+func travel(room_id: String, pos: Vector3, yaw: float, label := "", keep_cutscene := false) -> void:
 	if _busy:
 		return
 	_busy = true
@@ -253,8 +253,12 @@ func travel(room_id: String, pos: Vector3, yaw: float, label := "") -> void:
 	await fade(1.0, 0.6)
 	_place(room_id, pos, yaw)
 	await get_tree().create_timer(0.4).timeout
-	player.cutscene = false
-	hud.message(RoomDB.area_name(RoomDB.area(room_id)).to_upper() if label == "" else label)
+	# A scene that travels in its middle keeps the controls (keep_cutscene) and
+	# gets no area name unless it gives one.
+	if not keep_cutscene:
+		player.cutscene = false
+	if label != "" or not keep_cutscene:
+		hud.message(RoomDB.area_name(RoomDB.area(room_id)).to_upper() if label == "" else label)
 	_busy = false
 	await fade(0.0, 0.8)
 
