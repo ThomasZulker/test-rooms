@@ -3,7 +3,7 @@ extends TestBase
 ## input actions (stick, A, B, X, Y) instead of placing the player.
 ##   walk_to(point)        turn and walk there, the way the stick does it
 ##   jump_to(point)        running jump from where you stand to a ledge
-##   roll_to(point)        the same in the Morph Ball (camera-relative stick)
+##   roll_to(point)        the same in ball form (camera-relative stick)
 ##   aim(point)            face a point (sets yaw and pitch: the one shortcut)
 ##   shoot_door(id)        fire real shots (or a missile) until the hatch opens
 ##   ents(room, type)      the entities of one type in a loaded room
@@ -148,18 +148,24 @@ func jump_to(target: Vector3, tol := 1.0, max_frames := 300) -> bool:
 	await frames(2)
 	return p.is_on_floor() and flat(p.global_position, target) <= tol and absf(p.global_position.y - target.y) < 0.4
 
-## Roll the ball to a point. The stick is read against the towed camera.
+## One tick of pushing the ball toward a point. The stick is read against the
+## towed camera.
+func roll_step(target: Vector3, k := 1.0) -> void:
+	var p := game.player
+	var to := target - p.global_position
+	to.y = 0.0
+	var local := Basis(Vector3.UP, p.ball_yaw).inverse() * to.normalized()
+	stick(local.x * k, -local.z * k)
+
+## Roll the ball to a point.
 func roll_to(target: Vector3, tol := 0.4, max_frames := 600) -> bool:
 	var p := game.player
 	for i in max_frames:
-		var to := target - p.global_position
-		to.y = 0.0
-		if to.length() <= tol:
+		var d := flat(p.global_position, target)
+		if d <= tol:
 			break
-		var local := Basis(Vector3.UP, p.ball_yaw).inverse() * to.normalized()
 		# Ease off near the point so the ball does not roll through it.
-		var k := clampf(to.length() / 1.5, 0.45, 1.0)
-		stick(local.x * k, -local.z * k)
+		roll_step(target, clampf(d / 1.5, 0.45, 1.0))
 		await get_tree().physics_frame
 	stick(0, 0)
 	return flat(p.global_position, target) <= tol
