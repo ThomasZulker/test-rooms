@@ -24,9 +24,13 @@ extends RefCounted
 
 const SHIP := Vector3(-400, 0, 0)
 const BASTION := Vector3(300, 0, -300)
+const ORBIT := Vector3(-400, 0, 3000)        # the scene outside the ship (pro_orbit): nothing else is near
+const SEABED := Vector3(300, -160, -420)     # the wake-up stand-in (pro_wake), under Whitewall's spillway
 const AREA_SHIP := "Troopship Palmer"
 const AREA_BASTION := "Whitewall"
-const AREA_KEYS := {AREA_SHIP: "palmer", AREA_BASTION: "bastion"}   # engine area keys (map, save)
+const AREA_ORBIT := "Orbit"
+const AREA_SEA := "Drowned Crown"
+const AREA_KEYS := {AREA_SHIP: "palmer", AREA_BASTION: "bastion", AREA_ORBIT: "palmer", AREA_SEA: "cistern"}   # engine area keys (map, save)
 
 ## Doors (world coordinates; meta() hands them to the engine's RoomDB). "lock" = story
 ## flag that must be set before the door opens. RULES: the thing that sets a
@@ -61,7 +65,11 @@ const DOORS := [
 ## One-off things inside a room (seals, grates, shutters, consoles used) are
 ## kept in game.taken["<room id>:<key>"] so they stay done when the room is rebuilt.
 
-const IDS := ["lv_bay", "lv_nave", "lv_hold", "lv_crawl", "lv_breach", "lv_chapel", "lv_reactor", "lv_spine", "ba_flue", "ba_sanctum"]
+const IDS := ["lv_bay", "lv_nave", "lv_hold", "lv_crawl", "lv_breach", "lv_chapel", "lv_reactor", "lv_spine", "ba_flue", "ba_sanctum", "pro_orbit", "pro_wake"]
+## pro_orbit is a set for one scene (the Palmer breaking up, seen from outside):
+## the player is parked in it and never walks there. pro_wake is a STAND-IN for
+## the world design's Spillway Foot (room dc_wake, Drowned Crown): the director
+## uses dc_wake instead as soon as a room of that name exists.
 
 ## Fixed points other rooms and the director rely on, in each room's LOCAL
 ## frame (ship rooms: + SHIP, Whitewall rooms: + BASTION). Floor heights are
@@ -94,12 +102,21 @@ const PT := {
 	"sanctum_balcony": Vector3(0, -30, -26),
 	"sanctum_fire": Vector3(0, -40, -46),        # centre of the pit and of the circle
 	"sanctum_bell": Vector3(0, -24, -46),        # the bell's mouth (its lip), it hangs up from here
+	# pro_orbit (ORBIT frame): where the player is parked, out of every shot
+	"orbit_park": Vector3(0, -900.9, 0),
+	# pro_wake (SEABED frame; sand y 0)
+	"wake_start": Vector3(0, 0.1, 0),            # where the hunter comes to, facing north (-z)
+	"wake_lamp": Vector3(1.6, 0.62, -3.4),       # the clay lamp's flame
 }
 
 static func has(id: String) -> bool:
 	return id in IDS
 
 static func origin(id: String) -> Vector3:
+	if id == "pro_orbit":
+		return ORBIT
+	if id == "pro_wake":
+		return SEABED
 	return BASTION if id.begins_with("ba_") else SHIP
 
 ## A PT point in world coordinates for a room.
@@ -121,6 +138,8 @@ static func info(id: String) -> Dictionary:
 		"lv_spine": return {"name": "Starboard Spine", "area": AREA_SHIP, "kill_y": -9.0, "space": [_box(Vector3(15, -3, -108), Vector3(26, 13, -84)), _box(Vector3(9, -12, -84), Vector3(22.5, 16, -28))]}
 		"ba_flue": return {"name": "The Flue", "area": AREA_BASTION, "kill_y": -80.0, "space": [_box(Vector3(-10, -32, -22), Vector3(10, 14, 0), BASTION)]}
 		"ba_sanctum": return {"name": "Furnace Sanctum", "area": AREA_BASTION, "kill_y": -80.0, "space": [_box(Vector3(-22, -47, -64), Vector3(22, 8, -22), BASTION)]}
+		"pro_orbit": return {"name": "Low Orbit", "area": AREA_ORBIT, "kill_y": -5000.0, "space": [_box(Vector3(-1500, -1500, -1500), Vector3(1500, 1500, 1500), ORBIT)]}
+		"pro_wake": return {"name": "Spillway Foot", "area": AREA_SEA, "kill_y": SEABED.y - 30.0, "space": [_box(Vector3(-22, -4, -30), Vector3(22, 40, 14), SEABED)]}
 	return {}
 
 ## Story flags that change how a room is built: the engine rebuilds the room
@@ -128,13 +147,14 @@ static func info(id: String) -> Dictionary:
 const VARIANTS := {
 	"lv_bay": ["lv_escape", "lv_taken"], "lv_nave": ["lv_escape"], "lv_hold": ["lv_escape"], "lv_crawl": ["lv_escape"],
 	"lv_breach": ["lv_escape"], "lv_chapel": ["lv_escape", "lv_taken"], "lv_reactor": ["lv_escape"], "lv_spine": ["lv_escape"],
-	"ba_flue": [], "ba_sanctum": [],
+	"ba_flue": [], "ba_sanctum": [], "pro_orbit": [], "pro_wake": [],
 }
 ## Where "start here" puts the player (tests, menus): [PT key, yaw].
 const SPAWNS := {
 	"lv_bay": ["bay_start", PI], "lv_nave": [Vector3(0, 0.1, -3), 0.0], "lv_hold": [Vector3(-11.5, 0.1, -30), PI / 2],
 	"lv_crawl": [Vector3(-21, -5.9, -50.4), 0.0], "lv_breach": [Vector3(-24, 0.1, -64.5), 0.0], "lv_chapel": [Vector3(-6, 0.1, -74), -PI / 2],
 	"lv_reactor": ["reactor_entry", 0.0], "lv_spine": ["spine_entry", -PI / 2], "ba_flue": ["flue_start", 0.0], "ba_sanctum": [Vector3(0, -29.9, -24), 0.0],
+	"pro_orbit": ["orbit_park", 0.0], "pro_wake": ["wake_start", 0.0],
 }
 ## The air of each place (engine env presets or overrides; art's ArtEnv wins where it has a preset).
 const ENV_SHIP := {"ambient_color": Color(0.3, 0.4, 0.52), "ambient_energy": 0.5, "fog_color": Color(0.05, 0.09, 0.13), "fog_density": 0.018, "sun_energy": 0.3}
@@ -145,6 +165,12 @@ const ENV_FLUE := {"bg_color": Color(0.006, 0.008, 0.014), "ambient_color": Colo
 	"fog_color": Color(0.07, 0.035, 0.02), "fog_density": 0.013, "sun_energy": 0.0}
 const ENV_SANCTUM := {"bg_color": Color(0.006, 0.008, 0.014), "ambient_color": Color(0.16, 0.19, 0.3), "ambient_energy": 0.3,
 	"fog_color": Color(0.1, 0.045, 0.02), "fog_density": 0.011, "sun_energy": 0.0}
+## Orbit: hard sunlight, no air. The sea bed: what the water volume does not tint (it tints everything).
+const ENV_ORBIT := {"bg_color": Color(0, 0, 0), "ambient_color": Color(0.25, 0.3, 0.42), "ambient_energy": 0.35, "fog_density": 0.0,
+	"sun_color": Color(1.0, 0.96, 0.88), "sun_energy": 1.5, "sun_dir": Vector3(0.5, -0.45, -0.75)}
+const ENV_SEABED := {"bg_color": Color(0.01, 0.05, 0.07), "ambient_color": Color(0.2, 0.5, 0.55), "ambient_energy": 0.55,
+	"fog_color": Color(0.02, 0.12, 0.15), "fog_density": 0.05, "sun_energy": 0.0}
+const ENVS := {"ba_flue": ENV_FLUE, "ba_sanctum": ENV_SANCTUM, "pro_orbit": ENV_ORBIT, "pro_wake": ENV_SEABED}
 
 ## The room's entry for the engine's RoomDB (see engine/world/room_def.gd).
 static func meta(id: String) -> Dictionary:
@@ -159,7 +185,7 @@ static func meta(id: String) -> Dictionary:
 	var at: Vector3 = (PT[sp[0]] if sp[0] is String else sp[0]) + origin(id)
 	return {
 		"name": i.name, "area": AREA_KEYS[i.area], "bounds": i.space, "kill_y": i.kill_y, "doors": doors,
-		"spawn": {"pos": at, "yaw": sp[1]}, "env": ENV_FLUE if id == "ba_flue" else (ENV_SANCTUM if id == "ba_sanctum" else ENV_SHIP),
+		"spawn": {"pos": at, "yaw": sp[1]}, "env": ENVS.get(id, ENV_SHIP),
 		"alarm_flag": "lv_escape" if id.begins_with("lv_") else "", "variants_on": VARIANTS[id],
 	}
 

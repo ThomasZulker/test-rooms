@@ -86,4 +86,7 @@ const ENTRIES := {
 		"text": "Head of the Order of the Plain Word on this world. An old man with a clear voice who has preached for forty years that no made thing can hold anything holy. He is speaking to the fire, by name, and waiting for its answer. He does not look afraid. He looks like a man who has been proved right."},
 	"sanctum_fire": {"cat": "Research", "title": "The Fire in the Pit",
 		"text": "No fuel reading. No oxygen draw. Temperature: the visor returns a number, then withdraws it. There is a shape in the smoke that holds still when the smoke moves. It is not finished. It is being built, out of what is burned here, by something that has no body yet and badly wants one."},
+	# ---- the sea bed (stand-in for the world design's Spillway Foot) ----
+	"seabed_lamp": {"cat": "Research", "title": "Clay Lamp, Under Water",
+		"text": "Lamp, fired clay, standing on a flat stone on the sea bed. Reservoir: empty. Flame: present. The visor checks the depth twice and the flame once more. It is the same make as the one on the shelf inside the gunship's hatch. The stone under it has been swept clear of sand, and not long ago."},
 }

@@ -21,6 +21,7 @@ var fails := 0
 var checks := 0
 var max_frames := 20000
 var wall_limit := 420.0     # seconds: a test that breaks before finish() still ends
+var boot_extra := {}        # merged into Game.boot by start()
 
 ## Start the game in a room. flags: story flags already set. No director runs:
 ## the player has every power (set pl.powers yourself to test without one).
@@ -41,6 +42,7 @@ func start(room_id: String, flags := {}) -> void:
 	RoomDB.rescan()
 	var box: AABB = P.info(room_id).space[0] if P.has(room_id) else AABB()
 	Game.boot = {"room": room_id, "pos": box.get_center()}
+	Game.boot.merge(boot_extra, true)            # e.g. {"director": ..., "powers": ...}: the test plays with the story running
 	g = load("res://game.tscn").instantiate()
 	add_child(g)
 	pl = g.player
