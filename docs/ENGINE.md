@@ -159,7 +159,8 @@ freed; that is also when their enemies come back.
 `world.is_active(id)`, `world.room_root(id)`, `world.room_at(pos)`,
 `world.reload(id)`, `world.start(id)`, `world.enemies_in(id)`, signal
 `room_entered(id, first_time)`, `world.fx` (parent for loose things: shots,
-orbs, effects), `world.env`, `world.sun`.
+orbs, effects), `world.env`, `world.sun`, `world.set_env_override(dict)`
+(temporary look on top of the room's, `{}` clears it: under water).
 
 Rooms whose `variants_on` names a flag or counter that changes are rebuilt:
 at once if out of view, otherwise when they next leave view (or call
@@ -258,7 +259,9 @@ grapple, varia, deep` (Deep Suit: normal movement under water), `double_jump`.
 
 `message(text)` (3 s line), `tip` (String, stays until cleared),
 `radio(speaker, text, seconds)`, `timer` (seconds, < 0 hidden) and
-`timer_label`, `hurt()`, `drain()`, `show_scan(title, body)`, `hide_scan()`.
+`timer_label`, `hurt()`, `drain()`, `warn(text)` (a warning line that shows
+while it keeps being called each frame, e.g. "HEAT DAMAGE"),
+`show_scan(title, body)`, `hide_scan()`.
 Lock and scan markers are drawn at `player.tpos(target)` (= `aim_pos()`).
 
 ## Tuning

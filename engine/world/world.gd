@@ -34,6 +34,7 @@ var _env_from := {}
 var _env_to := {}
 var _env_t := 1.0
 var _warm_seen := {}
+var _env_over := {}               # temporary overrides on top of the room's look (under water, ...)
 var _t0 := {}
 
 const ENV_DEFAULT := {
@@ -108,6 +109,12 @@ func clear() -> void:
 	for c in fx.get_children():
 		c.queue_free()
 	current = ""
+
+## Lay values over the room's look until cleared with {} (same keys as
+## ENV_DEFAULT): a water volume tints the fog while the camera is under.
+func set_env_override(e: Dictionary) -> void:
+	_env_over = e
+	_set_env(_env_now())
 
 func is_ready(id: String) -> bool:
 	return rooms.has(id) and rooms[id].ready
@@ -371,6 +378,9 @@ func _env_now() -> Dictionary:
 	return e
 
 func _set_env(e: Dictionary) -> void:
+	if not _env_over.is_empty():
+		e = e.duplicate()
+		e.merge(_env_over, true)
 	if e.has("sky_top"):
 		if env.sky == null:
 			env.sky = Sky.new()
