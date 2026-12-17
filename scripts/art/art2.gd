@@ -6,6 +6,7 @@ class_name Art2
 ##   <theme>_<texture>   textured surface (albedo/normal/mask from the theme folder)
 ##   glow_<hex>[_energy] emissive lamp glass / window / thruster
 ##   decal               the Crusader decal atlas (assets/art2/crusader/cr_decal.png)
+##   lamps_<theme>_<texture>   lamp glass over a textured strip, colour owned by a script
 const DIR := "res://assets/art2/"
 const THEMES := {"cr": "crusader", "hn": "hunter", "od": "order"}
 const BAKED_LAYER := 2
@@ -14,6 +15,13 @@ const PROP_NODES := {"Gunship": "gunship", "OrderShuttle": "order_courier"}
 
 static var _mats := {}
 static var made: Array = []      # every material created, for shader prewarm
+
+## The door model that stands between two rooms ("" = none yet: the engine's
+## generated door stays). Ship rooms (lv_*) take the Crusader portal.
+static func door_prop(a: String, b: String) -> String:
+	if (a.begins_with("lv_") or b.begins_with("lv_")) and has_prop("door_cr"):
+		return "door_cr"
+	return ""
 
 static func has_room(name: String) -> bool:
 	return ResourceLoader.exists(DIR + "rooms/%s.glb" % name)
@@ -86,6 +94,11 @@ static func material(mname: String, lm: Texture2D) -> Material:
 		var parts := mname.split("_")
 		m.set_shader_parameter("color", Color.from_string(parts[1] if parts.size() > 1 else "ffd9a0", Color.WHITE))
 		m.set_shader_parameter("energy", float(parts[2]) if parts.size() > 2 else 3.0)
+	elif mname.begins_with("lamps_"):
+		# lamp glass a script recolours: lamps_<theme>_<texture> uses that texture's emission mask
+		var tex := mname.trim_prefix("lamps_")
+		m.shader = preload("res://assets/art2/shaders/lamps.gdshader")
+		m.set_shader_parameter("mask_tex", load(theme_dir(tex) + tex + "_mask.png"))
 	elif mname.begins_with("decal"):
 		m.shader = preload("res://assets/art2/shaders/decal.gdshader")
 		m.set_shader_parameter("albedo_tex", load(DIR + "crusader/cr_decal.png"))

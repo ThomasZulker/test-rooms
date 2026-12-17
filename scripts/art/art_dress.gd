@@ -41,6 +41,39 @@ static func lightmap_for(room_id: String, alarm: bool) -> String:
 		return p
 	return "res://assets/rooms/%s_lm.png" % room_id
 
+## The art for one of the engine's doors (engine/entities/door.gd calls this at
+## the end of its _ready and keeps the result). When a door model exists for
+## the rooms on either side (Art2.door_prop), the door's generated look is
+## hidden, its collision and all of its logic stay, the model is hung on it
+## (turned to the wall) and returned; null means no art: the generated door
+## stays as it is. The model's porch stands in front of the engine's own slab,
+## so its sidecar lists a few collision boxes ("solids") that are added to the
+## door body: the stepped jambs and the arch crown.
+static func door(d: Node3D) -> Node3D:
+	if not enabled:
+		return null
+	var prop := Art2.door_prop(str(d.get("a")), str(d.get("b")))
+	if prop == "":
+		return null
+	for c in d.get_children():
+		if c is Node3D and not c is CollisionShape3D:
+			c.visible = false
+	var art := Art2.load_prop(prop)
+	var turn := PI / 2.0 if str(d.get("axis")) == "x" else 0.0
+	art.rotation.y = turn
+	art.set("kind", str(d.get("kind")))
+	d.add_child(art)
+	if d is CollisionObject3D:
+		var rot := Basis(Vector3.UP, turn)
+		for b: Array in Art2.sidecar(prop, "props").get("solids", []):
+			var cs := CollisionShape3D.new()
+			var sh := BoxShape3D.new()
+			sh.size = Vector3(b[3], b[4], b[5])
+			cs.shape = sh
+			cs.transform = Transform3D(rot, rot * Vector3(b[0], b[1], b[2]))
+			d.add_child(cs)
+	return art
+
 ## v2 art (tools/art2, scripts/art/art2.gd): assets/art2/rooms/<room>[_alarm].glb.
 ## The alarm state is its own model (rooms change shape when the ship goes down).
 static func dress2(room_id: String, room_root: Node3D, alarm: bool) -> bool:
