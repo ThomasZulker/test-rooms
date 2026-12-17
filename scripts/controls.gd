@@ -12,19 +12,25 @@ var touch_active := false   # set when the screen is touched
 var invert_y := true        # free look (RT + stick): pull down to look up, like Prime
 
 const SETTINGS := "user://settings.cfg"
+var settings_file := SETTINGS   # the player's options (also UiKit's); tests point this elsewhere (TestBase)
 
 func set_invert_y(on: bool) -> void:
 	invert_y = on
 	var cfg := ConfigFile.new()
-	cfg.load(SETTINGS)
+	cfg.load(settings_file)
 	cfg.set_value("controls", "invert_y", on)
-	cfg.save(SETTINGS)
+	cfg.save(settings_file)
+
+## Read the options from settings_file (the defaults when it is not there).
+func load_settings() -> void:
+	invert_y = true
+	var cfg := ConfigFile.new()
+	if cfg.load(settings_file) == OK:
+		invert_y = cfg.get_value("controls", "invert_y", true)
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
-	var cfg := ConfigFile.new()
-	if cfg.load(SETTINGS) == OK:
-		invert_y = cfg.get_value("controls", "invert_y", true)
+	load_settings()
 	# --- 3D (Prime-style) ---
 	_add("move_forward", [], [[JOY_AXIS_LEFT_Y, -1.0]], [], [KEY_W, KEY_UP])
 	_add("move_back", [], [[JOY_AXIS_LEFT_Y, 1.0]], [], [KEY_S, KEY_DOWN])

@@ -11,6 +11,7 @@ extends Node
 
 const U := 2.0 / 3.0          # metres per Prime unit, by body height [PICK]
 const FILE := "user://tweaks.cfg"
+var file := FILE               # where tuned values are kept; tests point this elsewhere (TestBase)
 
 # ---- body
 var height := 1.8
@@ -159,7 +160,7 @@ func _ready() -> void:
 		if a.begins_with("res://tests/"):
 			return
 	var cfg := ConfigFile.new()
-	if cfg.load(FILE) == OK:
+	if cfg.load(file) == OK:
 		for row in TUNABLE:
 			if cfg.has_section_key("tweaks", row[0]):
 				set(row[0], float(cfg.get_value("tweaks", row[0])))
@@ -181,4 +182,4 @@ func _save() -> void:
 	for row in TUNABLE:
 		if not is_equal_approx(get(row[0]), _defaults[row[0]]):
 			cfg.set_value("tweaks", row[0], get(row[0]))
-	cfg.save(FILE)
+	cfg.save(file)

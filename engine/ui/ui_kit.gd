@@ -22,7 +22,6 @@ const ART_FILES := [
 	"res://assets/art2/shaders/visor_element.gdshader",
 ]
 const ART_META := "res://assets/art2/hud/hud_atlas.json"
-const SETTINGS := "user://settings.cfg"
 const HINT_PX := 20
 
 static var _art: GDScript
@@ -76,33 +75,29 @@ static func palette() -> Dictionary:
 	return _palette
 
 # ---------------------------------------------------------------- the HUD look setting
-static func _testing() -> bool:
-	for a in OS.get_cmdline_args():
-		if a.begins_with("res://tests/"):
-			return true
-	return false
-
-## True when the player chose the plain HUD ("Visor: Plain"). Kept in
-## user://settings.cfg, section "video", key "hud_plain". Automated tests
-## neither read nor write that file.
+## True when the player chose the plain HUD ("Visor: Plain"). Kept in the
+## settings file (Controls.settings_file, user://settings.cfg), section
+## "video", key "hud_plain". Read once, on first use.
 static func hud_plain() -> bool:
 	if not _plain_loaded:
 		_plain_loaded = true
-		if not _testing():
-			var cfg := ConfigFile.new()
-			if cfg.load(SETTINGS) == OK:
-				_plain = bool(cfg.get_value("video", "hud_plain", false))
+		_plain = false
+		var cfg := ConfigFile.new()
+		if cfg.load(Controls.settings_file) == OK:
+			_plain = bool(cfg.get_value("video", "hud_plain", false))
 	return _plain
 
 static func set_hud_plain(on: bool) -> void:
 	_plain_loaded = true
 	_plain = on
-	if _testing():
-		return
 	var cfg := ConfigFile.new()
-	cfg.load(SETTINGS)
+	cfg.load(Controls.settings_file)
 	cfg.set_value("video", "hud_plain", on)
-	cfg.save(SETTINGS)
+	cfg.save(Controls.settings_file)
+
+## Forget what was read: the next hud_plain() reads the settings file again.
+static func reload_settings() -> void:
+	_plain_loaded = false
 
 ## Choose the look and switch the running HUD (if a game is on) to it.
 static func choose_hud_plain(on: bool) -> void:
