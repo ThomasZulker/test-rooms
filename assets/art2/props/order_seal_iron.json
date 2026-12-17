@@ -1,0 +1,67 @@
+{
+ "name": "order_seal_iron",
+ "fx": [],
+ "stats": {
+  "Collar": {
+   "main_tris": 240,
+   "decal_tris": 0,
+   "mats": {
+    "od_trim": 240
+   }
+  },
+  "Glass": {
+   "main_tris": 30,
+   "decal_tris": 0,
+   "mats": {
+    "od_trim": 30
+   }
+  },
+  "Bar": {
+   "main_tris": 34,
+   "decal_tris": 0,
+   "mats": {
+    "od_trim": 34
+   }
+  },
+  "Bands": {
+   "main_tris": 56,
+   "decal_tris": 0,
+   "mats": {
+    "od_trim": 56
+   }
+  },
+  "Teeth": {
+   "main_tris": 9,
+   "decal_tris": 0,
+   "mats": {
+    "od_trim": 9
+   }
+  },
+  "Shard": {
+   "main_tris": 4,
+   "decal_tris": 0,
+   "mats": {
+    "od_trim": 4
+   }
+  }
+ },
+ "nodes": [
+  "Collar",
+  "Glass",
+  "Bar",
+  "Bands",
+  "Teeth",
+  "Shard"
+ ],
+ "proposal": "Claude proposal",
+ "radius_m": 0.565,
+ "depth_m": 0.28,
+ "faces": "+Z",
+ "iron": true,
+ "aim": [
+  0.0,
+  0.0,
+  0.15
+ ],
+ "triangles": 373
+}

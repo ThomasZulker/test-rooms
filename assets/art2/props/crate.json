@@ -1,0 +1,131 @@
+{
+ "name": "crate",
+ "fx": [],
+ "stats": {
+  "Body": {
+   "main_tris": 348,
+   "decal_tris": 0,
+   "mats": {
+    "cr_props": 348
+   }
+  },
+  "Shard1": {
+   "main_tris": 8,
+   "decal_tris": 0,
+   "mats": {
+    "cr_props": 8
+   }
+  },
+  "Shard2": {
+   "main_tris": 8,
+   "decal_tris": 0,
+   "mats": {
+    "cr_props": 8
+   }
+  },
+  "Shard3": {
+   "main_tris": 8,
+   "decal_tris": 0,
+   "mats": {
+    "cr_props": 8
+   }
+  },
+  "Shard4": {
+   "main_tris": 8,
+   "decal_tris": 0,
+   "mats": {
+    "cr_props": 8
+   }
+  },
+  "Shard5": {
+   "main_tris": 8,
+   "decal_tris": 0,
+   "mats": {
+    "cr_props": 8
+   }
+  },
+  "Shard6": {
+   "main_tris": 8,
+   "decal_tris": 0,
+   "mats": {
+    "cr_props": 8
+   }
+  },
+  "Shard7": {
+   "main_tris": 12,
+   "decal_tris": 0,
+   "mats": {
+    "cr_props": 12
+   }
+  }
+ },
+ "nodes": [
+  "Body",
+  "Shard1",
+  "Shard2",
+  "Shard3",
+  "Shard4",
+  "Shard5",
+  "Shard6",
+  "Shard7"
+ ],
+ "size": 1.1,
+ "shards": [
+  [
+   0.0,
+   0.45,
+   0.507,
+   0.0,
+   0.0,
+   1.0
+  ],
+  [
+   0.507,
+   0.45,
+   0.0,
+   1.0,
+   0.0,
+   0.0
+  ],
+  [
+   0.0,
+   0.45,
+   -0.507,
+   0.0,
+   0.0,
+   -1.0
+  ],
+  [
+   -0.507,
+   0.45,
+   0.0,
+   -1.0,
+   0.0,
+   0.0
+  ],
+  [
+   0.0,
+   1.1,
+   -0.2575,
+   0.0,
+   1.0,
+   0.0
+  ],
+  [
+   0.0,
+   1.1,
+   0.2575,
+   0.0,
+   1.0,
+   0.0
+  ],
+  [
+   0.0,
+   0.8075,
+   0.535,
+   0.0,
+   0.0,
+   1.0
+  ]
+ ]
+}

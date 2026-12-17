@@ -1,0 +1,10 @@
+{
+ "hn_trim": {
+  "metal": 0.62,
+  "sheen": 0.9
+ },
+ "hn_belly": {
+  "metal": 0.2,
+  "sheen": 0.3
+ }
+}

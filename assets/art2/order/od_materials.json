@@ -1,0 +1,18 @@
+{
+ "od_trim": {
+  "metal": 0.55,
+  "sheen": 1.25
+ },
+ "od_iron": {
+  "metal": 0.7,
+  "sheen": 1.9
+ },
+ "od_ceramic": {
+  "metal": 0.0,
+  "sheen": 0.7
+ },
+ "od_whitewash": {
+  "metal": 0.0,
+  "sheen": 0.3
+ }
+}
