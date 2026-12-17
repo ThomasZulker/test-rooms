@@ -63,7 +63,7 @@ static func dress2(room_id: String, room_root: Node3D, alarm: bool) -> bool:
 	room_root.add_child(art)
 	for nn: String in Art2.PROP_NODES:
 		var holder := room_root.get_node_or_null(nn)
-		if holder and Art2.has_prop(Art2.PROP_NODES[nn]):
+		if holder and Art2.has_prop(Art2.PROP_NODES[nn]) and holder.get_node_or_null(Art2.PROP_NODES[nn]) == null:
 			holder.add_child(Art2.load_prop(Art2.PROP_NODES[nn]))
 	Fx2.spawn(room_root, Art2.sidecar(name), alarm)
 	_prewarm_room2.call_deferred(room_root)
@@ -85,7 +85,8 @@ static func _prewarm_room2(room_root: Node3D) -> void:
 ## Call after a room is built. Returns true if an art version was applied.
 static func dress(room_id: String, room_root: Node3D, alarm := false) -> bool:
 	if enabled and Art2.has_room(room_id):
-		var game := room_root.get_tree().get_first_node_in_group("game") if room_root.is_inside_tree() else null
+		var tree := Engine.get_main_loop() as SceneTree
+		var game: Node = tree.get_first_node_in_group("game") if tree else null
 		var esc: bool = alarm or (game != null and game.has_method("flag") and game.flag("lv_escape"))
 		return dress2(room_id, room_root, esc)
 	var p := "res://assets/rooms/%s.glb" % room_id
@@ -126,6 +127,8 @@ static func _prewarm_room(room_root: Node3D) -> void:
 ## The hunter's gunship model (tools/gunship_blender.py), hull in the arm
 ## cannon's enamel. Lit in real time (it is not part of the room bake).
 static func gunship() -> Node3D:
+	if Art2.has_prop("gunship"):       # v2 model (tools/art2/props/gunship.py)
+		return Art2.load_prop("gunship")
 	var g: Node3D = load("res://assets/props/gunship.glb").instantiate()
 	var hull := StandardMaterial3D.new()
 	hull.albedo_texture = load("res://textures/armor_albedo.png")
