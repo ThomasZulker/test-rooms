@@ -273,16 +273,7 @@ func _view_at(world: Vector3, secs: float) -> void:
 
 ## Put the player in another room at once (the screen is black when this is called).
 func _goto(room_id: String, pos: Vector3, yaw: float) -> void:
-	var pl: Node = game.player
-	pl.clear_targets()
-	pl.global_position = pos
-	pl.velocity = Vector3.ZERO
-	pl.yaw = yaw
-	pl.pitch = 0.0
-	pl.reset_camera()
-	game.world.start(room_id)
-	game.check = {"room": room_id, "pos": pos, "yaw": yaw}
-	pl.spawn = pos
+	game.place(room_id, pos, yaw)        # instant: the scene is under its own black
 	_room = room_id
 	_room_t = 0.0
 

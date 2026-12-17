@@ -144,8 +144,8 @@ Screenshot views are world coordinates (ship rooms: x - 400), yaw 0 faces -z, 18
 
 - A room's `kill_y` is in **world** coordinates. A room far below y 0 with a small `kill_y` sends
   the player back to the checkpoint every frame.
-- `Game.travel()` brings its own fades. Scenes cut under their own black screen, so they use the
-  director's instant `_goto`.
+- `Game.travel()` brings its own fades. Scenes cut under their own black screen, so they use
+  `Game.place()` (instant) through the director's `_goto`.
 - A grapple swing starts from a raised catwalk stub (`k.launch_stub`): the line latches at the
   length it has when you leave the floor and reels in slowly, so a swing from a level start dips
   under the far edge.
