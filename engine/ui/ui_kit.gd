@@ -1,7 +1,175 @@
-## Shared drawing for the menu screens (pause, map, title): button hints and
-## the screen backdrop. Colours and fonts come from HudPlain.
+## Shared by every screen (HUD, pause, map, title): which HUD look is chosen,
+## the art team's skin when its files are there, the palette the screens draw
+## with, and the pieces they have in common (panels, rules, button hints).
+##
+## The art skin (class HudSkin, scripts/art/hud_skin.gd) is reached through
+## art(), never by name, so every screen still loads and draws in the plain
+## look when that file or its assets are missing.
 
+const ART_SCRIPT := "res://scripts/art/hud_skin.gd"
+const ART_FILES := [
+	"res://assets/art2/hud/hud_atlas.png",
+	"res://assets/art2/hud/visor_glass.png",
+	"res://assets/art2/hud/panel_info.png",
+	"res://assets/art2/hud/panel_tip.png",
+	"res://assets/art2/hud/visor_frame_top.png",
+	"res://assets/art2/hud/visor_frame_bottom.png",
+	"res://assets/art2/hud/visor_frame_side_top.png",
+	"res://assets/art2/hud/visor_frame_side_bottom.png",
+	"res://assets/art2/hud/fonts/Rajdhani-SemiBold.ttf",
+	"res://assets/art2/hud/fonts/ShareTechMono-Regular.ttf",
+	"res://assets/art2/shaders/visor_glass.gdshader",
+	"res://assets/art2/shaders/visor_element.gdshader",
+]
+const ART_META := "res://assets/art2/hud/hud_atlas.json"
+const SETTINGS := "user://settings.cfg"
+const HINT_PX := 20
+
+static var _art: GDScript
+static var _art_checked := false
+static var _art_off := false
+static var _palette := {}
+static var _plain := false
+static var _plain_loaded := false
 static var _pills := {}
+static var _flat := {}
+
+# ---------------------------------------------------------------- the art skin
+## The art team's HudSkin script, or null when it or one of its files is
+## missing (then everything draws in the plain look).
+static func art() -> GDScript:
+	if _art_off:
+		return null
+	if not _art_checked:
+		_art_checked = true
+		var ok := ResourceLoader.exists(ART_SCRIPT) and FileAccess.file_exists(ART_META)
+		for f: String in ART_FILES:
+			ok = ok and ResourceLoader.exists(f)
+		if ok:
+			_art = load(ART_SCRIPT) as GDScript
+	return _art
+
+## Tests: behave as if the art files were missing (true) or look again (false).
+static func set_art_off(off: bool) -> void:
+	_art_off = off
+	_palette = {}
+
+## Colours and fonts for every screen: HudPlain's defaults, with the art
+## skin's fonts and colours on top while it is there.
+static func palette() -> Dictionary:
+	if _palette.is_empty():
+		var a := art()
+		if a == null:
+			_palette = HudPlain.use({})
+		else:
+			_palette = HudPlain.use({
+				"font": a.font("ui"), "font_num": a.font("ui"), "font_title": a.font("ui"), "font_body": a.font("mono"),
+				"font_scale": 1.2,
+				"main": a.NORMAL, "text": a.TEXT, "dim": Color(0.5, 0.78, 0.88), "accent": a.GOLD,
+				"warn": a.WARN, "danger": a.DANGER, "lock": a.WARN, "scan": a.SCAN,
+				"scan_tint": Color(a.SCAN, 0.1), "scan_marker": a.WARN, "scan_critical": a.DANGER,
+				"ball": a.WARN, "message": a.TEXT,
+				"panel_bg": Color(0.012, 0.05, 0.07, 0.72), "panel_border": Color(a.NORMAL, 0.35),
+				"frame": Color(a.GOLD, 0.4), "hurt": a.DANGER, "drain": a.WARN,
+				"shade": Color(0.004, 0.02, 0.032, 0.92),
+			})
+	return _palette
+
+# ---------------------------------------------------------------- the HUD look setting
+static func _testing() -> bool:
+	for a in OS.get_cmdline_args():
+		if a.begins_with("res://tests/"):
+			return true
+	return false
+
+## True when the player chose the plain HUD ("Visor: Plain"). Kept in
+## user://settings.cfg, section "video", key "hud_plain". Automated tests
+## neither read nor write that file.
+static func hud_plain() -> bool:
+	if not _plain_loaded:
+		_plain_loaded = true
+		if not _testing():
+			var cfg := ConfigFile.new()
+			if cfg.load(SETTINGS) == OK:
+				_plain = bool(cfg.get_value("video", "hud_plain", false))
+	return _plain
+
+static func set_hud_plain(on: bool) -> void:
+	_plain_loaded = true
+	_plain = on
+	if _testing():
+		return
+	var cfg := ConfigFile.new()
+	cfg.load(SETTINGS)
+	cfg.set_value("video", "hud_plain", on)
+	cfg.save(SETTINGS)
+
+## Choose the look and switch the running HUD (if a game is on) to it.
+static func choose_hud_plain(on: bool) -> void:
+	set_hud_plain(on)
+	if Game.inst and Game.inst.hud and Game.inst.hud.has_method("set_look"):
+		Game.inst.hud.set_look("plain" if on else "visor")
+
+## What the Options row and the title button say.
+static func hud_look_name() -> String:
+	return "PLAIN" if (hud_plain() or art() == null) else "FULL"
+
+# ---------------------------------------------------------------- pieces
+static func _flat_box(bg: Color, border: Color, cut: int) -> StyleBoxFlat:
+	var key := [bg, border, cut]
+	if not _flat.has(key):
+		_flat[key] = HudPlain.box(bg, border, 1, cut)
+	return _flat[key]
+
+## A panel behind a block of text. lit: the panel the pad is working in.
+static func pane(ci: CanvasItem, r: Rect2, lit := false) -> void:
+	var a := art()
+	var p := palette()
+	if a == null:
+		ci.draw_style_box(_flat_box(p.panel_bg, p.main if lit else p.panel_border, 16), r)
+		return
+	a.draw_panel(ci, "info", r, Color(1, 1, 1, 1.0 if lit else 0.8))
+	var gold: Color = p.accent
+	a.sprite(ci, "corner", r.position + Vector2(3, 3), Color(gold, 1.0 if lit else 0.7))
+	a.sprite(ci, "corner", r.end - Vector2(3, 3), Color(gold, 1.0 if lit else 0.7), PI)
+
+## A strip along the bottom of a screen (legend, hints).
+static func strip(ci: CanvasItem, r: Rect2) -> void:
+	var a := art()
+	var p := palette()
+	if a == null:
+		ci.draw_style_box(_flat_box(p.panel_bg, p.panel_border, 10), r)
+	else:
+		a.draw_panel(ci, "tip", r)
+
+## The highlight of the chosen row of a list.
+static func select(ci: CanvasItem, r: Rect2, col: Color) -> void:
+	var a := art()
+	if a == null:
+		ci.draw_style_box(_flat_box(Color(col, 0.13), Color(col, 0.0), 8), r)
+		ci.draw_rect(Rect2(r.position.x, r.position.y + 8.0, 4.0, r.size.y - 8.0), col)
+		return
+	a.draw_chip(ci, "solid", r, Color(col, 0.14))
+	a.draw_chip(ci, "line", r, Color(col, 0.85))
+	a.sprite(ci, "chevron", Vector2(r.position.x + 16.0, r.get_center().y), col)
+
+## The rule under a screen title: an engraved ruler, then a thin line.
+static func rule(ci: CanvasItem, from: Vector2, to_x: float, col: Color, main: Color) -> void:
+	var a := art()
+	if a == null:
+		ci.draw_line(from, Vector2(to_x, from.y), Color(main, 0.25), 1.0)
+		ci.draw_line(from, from + Vector2(120, 0), main, 3.0)
+		return
+	a.ruler(ci, from, from + Vector2(140.0, 0.0), col, 7.0, 5, 1.0)
+	a.line(ci, from + Vector2(140.0, 0.0), Vector2(to_x, from.y), Color(col, 0.55))
+
+## A thin dividing line inside a panel.
+static func divider(ci: CanvasItem, a_: Vector2, b_: Vector2, col: Color) -> void:
+	var a := art()
+	if a == null:
+		ci.draw_line(a_, b_, Color(col, 0.25), 1.0)
+	else:
+		a.line(ci, a_, b_, Color(col, 0.4))
 
 static func _pill(col: Color) -> StyleBoxFlat:
 	if not _pills.has(col):
@@ -38,43 +206,64 @@ static func key(kind: String) -> String:
 		"pause": return "ESC"
 	return kind
 
-## One button shape with its name in it. "<>" draws two arrows. Returns its width.
-static func glyph(ci: CanvasItem, font: Font, pos: Vector2, name: String, col: Color, px := 15) -> float:
+static func _glyph_w(font: Font, name: String, px: int) -> float:
 	var h := px + 10.0
-	var arrows := name == "<>"
-	var tw := 22.0 if arrows else font.get_string_size(name, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x
-	var w := maxf(h, tw + 16.0)
+	var tw := 22.0 if name == "<>" else font.get_string_size(name, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x
+	return maxf(h, tw + 18.0)
+
+## One button shape with its name in it. "<>" draws two arrows. pos is the
+## left end of its middle line. Returns its width.
+static func glyph(ci: CanvasItem, font: Font, pos: Vector2, name: String, col: Color, px := HINT_PX) -> float:
+	var h := px + 10.0
+	var w := _glyph_w(font, name, px)
 	var r := Rect2(pos.x, pos.y - h * 0.5, w, h)
-	ci.draw_style_box(_pill(col), r)
-	if arrows:
+	var a := art()
+	if a == null:
+		ci.draw_style_box(_pill(col), r)
+	else:
+		a.draw_chip(ci, "solid", r, Color(col, 0.14))
+		a.draw_chip(ci, "line", r, col)
+	if name == "<>":
 		var c := r.get_center()
 		for s: float in [-1.0, 1.0]:
 			var tip := c + Vector2(s * 10.0, 0)
 			ci.draw_line(tip, tip + Vector2(-s * 6.0, -5.0), col, 2.0, true)
 			ci.draw_line(tip, tip + Vector2(-s * 6.0, 5.0), col, 2.0, true)
 	else:
-		ci.draw_string(font, Vector2(r.position.x, pos.y + px * 0.36), name, HORIZONTAL_ALIGNMENT_CENTER, w, px, col)
+		ci.draw_string(font, Vector2(r.position.x, pos.y + px * 0.34), name, HORIZONTAL_ALIGNMENT_CENTER, w, px, col)
 	return w
 
 ## A row of hints, "(A) Select  (B) Back", ending at right.x, centred on right.y.
 ## items: [[key name, label], ...]
-static func hints(ci: CanvasItem, font: Font, right: Vector2, items: Array, col: Color, text_col: Color, px := 15) -> void:
-	var h := px + 10.0
+static func hints(ci: CanvasItem, font: Font, right: Vector2, items: Array, col: Color, text_col: Color, px := HINT_PX) -> void:
 	var total := 0.0
 	for it: Array in items:
-		var arrows: bool = it[0] == "<>"
-		var gw := maxf(h, (22.0 if arrows else font.get_string_size(it[0], HORIZONTAL_ALIGNMENT_LEFT, -1, px).x) + 16.0)
-		total += gw + 8.0 + font.get_string_size(it[1], HORIZONTAL_ALIGNMENT_LEFT, -1, px).x + 26.0
+		total += _glyph_w(font, it[0], px) + 8.0 + font.get_string_size(it[1], HORIZONTAL_ALIGNMENT_LEFT, -1, px).x + 26.0
 	var x := right.x - total + 26.0
 	for it: Array in items:
 		x += glyph(ci, font, Vector2(x, right.y), it[0], col, px) + 8.0
-		ci.draw_string(font, Vector2(x, right.y + px * 0.36), it[1], HORIZONTAL_ALIGNMENT_LEFT, -1, px, text_col)
+		ci.draw_string(font, Vector2(x, right.y + px * 0.34), it[1], HORIZONTAL_ALIGNMENT_LEFT, -1, px, text_col)
 		x += font.get_string_size(it[1], HORIZONTAL_ALIGNMENT_LEFT, -1, px).x + 26.0
+
+## How wide a row of hints is.
+static func hints_width(font: Font, items: Array, px := HINT_PX) -> float:
+	var total := 0.0
+	for it: Array in items:
+		total += _glyph_w(font, it[0], px) + 8.0 + font.get_string_size(it[1], HORIZONTAL_ALIGNMENT_LEFT, -1, px).x + 26.0
+	return total - 26.0
 
 ## The dark backdrop of a full screen page with its corner marks.
 static func backdrop(ci: CanvasItem, size: Vector2, shade: Color, line: Color) -> void:
 	ci.draw_rect(Rect2(Vector2.ZERO, size), shade)
+	var a := art()
 	var f := 20.0
+	if a != null:
+		var gold: Color = palette().accent
+		a.sprite(ci, "corner", Vector2(f + 16.0, f + 16.0), Color(gold, 0.8))
+		a.sprite(ci, "corner", Vector2(size.x - f - 16.0, f + 16.0), Color(gold, 0.8), PI * 0.5)
+		a.sprite(ci, "corner", Vector2(size.x - f - 16.0, size.y - f - 16.0), Color(gold, 0.8), PI)
+		a.sprite(ci, "corner", Vector2(f + 16.0, size.y - f - 16.0), Color(gold, 0.8), -PI * 0.5)
+		return
 	var l := 46.0
 	var col := Color(line, 0.45)
 	for k: Vector2 in [Vector2(1, 1), Vector2(-1, 1), Vector2(1, -1), Vector2(-1, -1)]:

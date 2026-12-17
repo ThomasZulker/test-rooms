@@ -1,5 +1,6 @@
+class_name Hud
 extends Control
-## The visor HUD, drawn in code. Game creates it with `player` set.
+## The HUD. Game creates it with `player` set.
 ##
 ## What other code may call is the "HUD API" of docs/ENGINE.md:
 ##   message(text)                 a line for 3 seconds (room names, pickups)
@@ -9,13 +10,21 @@ extends Control
 ##   hurt(), drain()               hit flash, heat/acid pulse at the screen edge
 ##   warn(text)                    warning line while called every frame
 ##   show_scan(title, body), hide_scan(), scan_title
+##   alarm = true                  the rim sweeps amber (also while the timer runs)
 ##
-## Every colour, font and texture of the plain look comes from HudPlain (engine/ui/hud_plain.gd).
-## Two layers: marks that sit on the world (reticle, lock ring, scan points)
-## are drawn where they are; everything else is the helmet and lags a little
-## behind turning and landing (T.hud_lag, 0 = off).
+## This file is the game side: which state, which values, timing, queues. It
+## has two looks (docs/ENGINE.md, "HUD looks"):
+##   "visor"  the art team's helmet (HudSkin), drawn by engine/ui/hud_visor.gd
+##   "plain"  drawn here in code from UiKit.palette(); the fallback when the
+##            art files are missing, and the player's choice "Visor: Plain"
+## set_look() switches; the choice is kept by UiKit (user://settings.cfg).
+## Two layers in both: marks that sit on the world (reticle, lock ring, scan
+## points) are drawn where they are; everything else is the helmet and lags a
+## little behind turning and landing (T.hud_lag, 0 = off).
 
 const HS := preload("res://engine/ui/hud_plain.gd")
+const Kit := preload("res://engine/ui/ui_kit.gd")
+const VISOR := "res://engine/ui/hud_visor.gd"
 
 const DIG := ["0", "1", "2", "3", "4", "5", "6", "7", "8", "9"]
 const DIRS := [Vector2(0, -1), Vector2(1, 0), Vector2(0, 1), Vector2(-1, 0)]      # up, right, down, left
@@ -36,6 +45,9 @@ var timer := -1.0             # countdown in seconds (< 0: hidden)
 var timer_label := "REACTOR CRITICAL"
 var scan_title := ""          # "" = no scan result showing
 var scan_body := ""
+var scan_cat := ""            # logbook category of the scan result ("" = none)
+var scan_new := false         # the scan result is a new logbook entry
+var alarm := false            # an alarm is on: the visor's rim sweeps amber
 
 # ---- state other code and tests may read
 var msg := ""
@@ -52,6 +64,9 @@ var scan_markers := 0         # scan points drawn last frame
 var out_of_range := false     # the locked scan target is too far to read
 var frames_drawn := 0         # counts completed _draw calls
 var spin := 0.0               # the HUD's clock
+var look := "plain"           # the look that is drawing: "visor" or "plain"
+var visor: Control            # the visor look's layer (hud_visor.gd), made when first wanted
+var timer_total := 0.0        # where the running countdown started
 
 # ---- skin, copied into fields so drawing does no dictionary lookups
 var skin := {}
@@ -125,6 +140,7 @@ var _e_trail := 1.0           # where the energy bar was before the last hits
 var _e_tanks := -1
 var _last_pitch := 0.0
 var _off := Vector2.ZERO      # the helmet offset this frame, whole pixels
+var _book_n := 0              # logbook entries at the last frame (a larger count on show_scan = a new entry)
 
 ## A soft glow round the edge of the screen (helmet shadow, hurt flash, drain
 ## pulse). Built once as one mesh; only its colour changes afterwards.
@@ -180,10 +196,32 @@ func _ready() -> void:
 		_beam_label.append(str(b.name))
 		_beam_col.append(b.color)
 	apply_skin()
+	set_look("plain" if Kit.hud_plain() else "visor")
 
-## Take the look from a skin dictionary (default: HudPlain.current()).
+## Choose how the HUD is drawn: "visor" (the art team's helmet) or "plain".
+## "visor" becomes "plain" when the art files are not there.
+func set_look(want: String) -> void:
+	var v := want == "visor" and Kit.art() != null
+	if v and visor == null:
+		visor = Control.new()
+		visor.set_script(load(VISOR))
+		visor.hud = self
+		add_child(visor)
+		visor.build()
+	look = "visor" if v else "plain"
+	if visor:
+		visor.show_look(v)
+	_vig.visible = not v and float(skin.vignette) > 0.0
+	_hurt_fx.visible = false
+	queue_redraw()
+
+## Energy is low: under T.low_energy with no full tank left.
+func energy_low() -> bool:
+	return player.energy < T.low_energy and player.energy < maxi(T.tank_energy, 1)
+
+## Take the plain look from a skin dictionary (default: UiKit.palette()).
 func apply_skin(s := {}) -> void:
-	skin = HS.current() if s.is_empty() else s
+	skin = Kit.palette() if s.is_empty() else s
 	c_main = skin.main
 	c_text = skin.text
 	c_dim = skin.dim
@@ -230,7 +268,7 @@ func apply_skin(s := {}) -> void:
 	_box_radio = HS.box(Color(c_panel, 0.84), Color(c_accent, 0.55), 1, 10)
 	_box_scan = HS.box(Color(c_panel.r, c_panel.g, c_panel.b + 0.03, 0.94), c_scan, 2, 18)
 	_vig.modulate = Color(0, 0, 0, float(skin.vignette))
-	_vig.visible = float(skin.vignette) > 0.0
+	_vig.visible = float(skin.vignette) > 0.0 and look == "plain"
 	_tip_dirty = true
 	_radio_dirty = true
 	_scan_dirty = true
@@ -277,9 +315,21 @@ func warn(text: String) -> void:
 func warn_alpha() -> float:
 	return clampf(_warn_t / WARN_FADE, 0.0, 1.0)
 
-func show_scan(title: String, body: String) -> void:
+## The scan result. category: its logbook heading; left out, it is looked up
+## in the logbook by title, and is_new is true when the logbook has just grown.
+func show_scan(title: String, body: String, category := "", is_new := false) -> void:
 	scan_title = title
 	scan_body = body
+	scan_cat = category
+	scan_new = is_new
+	if category == "":
+		for id in State.logbook:
+			var e: Dictionary = State.logbook[id]
+			if e.get("title", "") == title:
+				scan_cat = str(e.get("cat", ""))
+				scan_new = State.logbook.size() > _book_n
+				break
+	_book_n = State.logbook.size()
 	_scan_k = 0.0
 	_scan_dirty = true
 
@@ -298,12 +348,19 @@ func _process(delta: float) -> void:
 	if not frozen:
 		_tick(delta)
 	queue_redraw()
+	if look == "visor":
+		visor.queue_redraw()
 
 func _tick(delta: float) -> void:
 	msg_t = maxf(msg_t - delta, 0.0)
 	hurt_flash = maxf(hurt_flash - delta, 0.0)
 	_drain_t = maxf(_drain_t - delta, 0.0)
 	_warn_t = maxf(_warn_t - delta, 0.0)
+	_book_n = State.logbook.size()
+	if timer < 0.0:
+		timer_total = 0.0
+	elif timer > timer_total:
+		timer_total = timer
 	# Comms: one line at a time, each for its own seconds.
 	if radio_t > 0.0:
 		radio_t -= delta
@@ -356,13 +413,15 @@ func _tick(delta: float) -> void:
 	elif _scan_refresh != 0.0:
 		_scan_refresh = 0.0
 		_scan_nodes.clear()
-	# Edge glows.
-	_hurt_fx.visible = hurt_flash > 0.0
+	# Edge glows (the visor look shows a hit on its glass instead).
+	_hurt_fx.visible = hurt_flash > 0.0 and look == "plain"
 	if hurt_flash > 0.0:
 		_hurt_fx.modulate = Color(c_hurt, hurt_flash / HURT_TIME * 0.85)
 	_drain_fx.visible = _drain_t > 0.0
 	if _drain_t > 0.0:
 		_drain_fx.modulate = Color(c_drain, _drain_t / 0.5 * (0.5 + 0.3 * sin(spin * 10.0)))
+	if look == "visor":
+		visor.tick(delta)
 
 # ---------------------------------------------------------------- drawing helpers
 func _txt(font: Font, pos: Vector2, s: String, px: int, col: Color, align := HORIZONTAL_ALIGNMENT_LEFT, width := -1.0) -> void:
@@ -427,6 +486,10 @@ func _screen(cam: Camera3D, p: Vector3) -> Vector3:
 # ---------------------------------------------------------------- draw
 func _draw() -> void:
 	if player == null or not is_instance_valid(player) or player.cam == null:
+		return
+	if look == "visor":
+		visor.draw_world(self)       # the helmet layer draws itself, on top
+		frames_drawn += 1
 		return
 	var sz := size
 	var c := sz * 0.5

@@ -15,6 +15,7 @@ const DEFAULTS := {
 	"font": null,                 # labels, messages, body text
 	"font_num": null,             # numbers: energy, missiles, timer
 	"font_title": null,           # headings: scan title, menu titles
+	"font_body": null,            # long text on the menu screens: logbook, descriptions
 	"font_scale": 1.0,            # multiplies every text size
 	# ---- colours
 	"main": Color(0.45, 0.95, 0.9),             # the visor's own colour: frame, energy, reticle, selection

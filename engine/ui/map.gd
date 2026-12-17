@@ -17,7 +17,7 @@ var frames_drawn := 0
 
 var _boxes: Array = []        # this area's [center, size, room id], lowest top first
 var _doors: Array = []        # RoomDB door entries with a visited side in this area
-var _labels: Array = []       # [room id, NAME, Rect2 in world x, z]
+var _labels: Array = []       # [room id, NAME, Rect2 in world x, z, width of the name at 20 px]
 var _lo := Vector2.ZERO
 var _hi := Vector2.ZERO
 var _y_lo := 0.0
@@ -33,27 +33,46 @@ var c_danger: Color
 var f_text: Font
 var f_title: Font
 var f_label: FontVariation
-var _plate: StyleBoxFlat
+var c_accent: Color
+var _hud_was := true
+var _hid_hud := false
 
 func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	process_mode = Node.PROCESS_MODE_ALWAYS
-	skin = HS.current()
+	skin = Kit.palette()
 	c_main = skin.main
 	c_text = skin.text
 	c_dim = skin.dim
 	c_danger = skin.danger
+	c_accent = skin.accent
 	f_text = HS.font_of(skin, "font")
-	f_title = HS.font_of(skin, "font_title")
+	var ft := FontVariation.new()
+	ft.base_font = HS.font_of(skin, "font_title")
+	ft.spacing_glyph = 4
+	f_title = ft
 	f_label = FontVariation.new()
 	f_label.base_font = f_text
 	f_label.spacing_glyph = 2
-	_plate = HS.box(skin.panel_bg, skin.panel_border, 1, 10)
 
 func _notification(what: int) -> void:
-	if what == NOTIFICATION_VISIBILITY_CHANGED and is_visible_in_tree():
+	if what != NOTIFICATION_VISIBILITY_CHANGED:
+		return
+	if is_visible_in_tree():
 		refresh()
+	if embedded:
+		return                # the pause screen has hidden the HUD already
+	# The map covers the view: the HUD (and its glass pass) need not be drawn under it.
+	var g := Game.inst
+	if g and g.hud:
+		if visible and not _hid_hud:
+			_hid_hud = true
+			_hud_was = g.hud.visible
+			g.hud.visible = false
+		elif not visible and _hid_hud:
+			_hid_hud = false
+			g.hud.visible = _hud_was
 
 ## Collect this area's rooms and doors and fit the view to them.
 func refresh() -> void:
@@ -90,7 +109,8 @@ func refresh() -> void:
 			r = r.merge(br) if any else br
 			any = true
 		if any:
-			_labels.append([id, str(m.get("name", id)).to_upper(), r])
+			var nm := str(m.get("name", id)).to_upper()
+			_labels.append([id, nm, r, f_label.get_string_size(nm, HORIZONTAL_ALIGNMENT_LEFT, -1, 20).x])
 			if _boxes.is_empty():
 				_lo = _lo.min(r.position)
 				_hi = _hi.max(r.end)
@@ -112,7 +132,7 @@ func _here(id: String) -> bool:
 ## Show the whole area.
 func fit() -> void:
 	var span := (_hi - _lo).max(Vector2(8, 8))
-	var room := (size - Vector2(160, 250)).max(Vector2(100, 100))
+	var room := (size - Vector2(160, 262)).max(Vector2(100, 100))
 	fit_zoom = minf(room.x / span.x, room.y / span.y)
 	zoom = fit_zoom
 	pan = (_lo + _hi) * 0.5
@@ -139,7 +159,7 @@ func _draw() -> void:
 	if g == null or g.world == null:
 		return
 	var sz := size
-	_mid = Vector2(sz.x * 0.5, sz.y * 0.5 + 24.0)
+	_mid = Vector2(sz.x * 0.5, sz.y * 0.5 + 20.0)
 	Kit.backdrop(self, sz, Color(skin.shade, 1.0), c_main)
 	var view := Rect2(Vector2.ZERO, sz)
 
@@ -183,10 +203,12 @@ func _draw() -> void:
 		var here: bool = e[0] == cur
 		if here:
 			draw_rect(r.grow(3.0), Color(c_main, 0.5 + 0.5 * pulse), false, 2.0)
+		# The room's name, where the room is wide enough to hold it.
 		var nm: String = e[1]
-		if f_label.get_string_size(nm, HORIZONTAL_ALIGNMENT_LEFT, -1, 14).x < r.size.x - 12.0:
-			draw_string_outline(f_label, Vector2(r.position.x, r.position.y + 26.0), nm, HORIZONTAL_ALIGNMENT_CENTER, r.size.x, 14, 4, Color(0, 0.02, 0.04, 0.8))
-			draw_string(f_label, Vector2(r.position.x, r.position.y + 26.0), nm, HORIZONTAL_ALIGNMENT_CENTER, r.size.x, 14, c_text if here else Color(c_dim, 0.9))
+		var px := 20 if e[3] < r.size.x - 12.0 else 16
+		if px == 20 or e[3] * 0.8 < r.size.x - 12.0:
+			draw_string_outline(f_label, Vector2(r.position.x, r.position.y + 12.0 + px), nm, HORIZONTAL_ALIGNMENT_CENTER, r.size.x, px, 5, Color(0, 0.02, 0.04, 0.85))
+			draw_string(f_label, Vector2(r.position.x, r.position.y + 12.0 + px), nm, HORIZONTAL_ALIGNMENT_CENTER, r.size.x, px, c_text if here else Color(c_dim, 0.9))
 
 	# Doors.
 	for d: Dictionary in _doors:
@@ -216,31 +238,31 @@ func _draw() -> void:
 	draw_line(_tri[2], _tri[0], Color(0, 0.05, 0.08), 1.5, true)
 
 	# Names.
-	draw_string(f_label, Vector2(72, 58), "MAP", HORIZONTAL_ALIGNMENT_LEFT, -1, 14, c_dim)
-	draw_string(f_title, Vector2(72, 96), RoomDB.area_name(area).to_upper(), HORIZONTAL_ALIGNMENT_LEFT, -1, 36, c_main)
-	draw_string(f_text, Vector2(72, 124), g.world.room_name(), HORIZONTAL_ALIGNMENT_LEFT, -1, 20, c_text)
-	draw_line(Vector2(72, 138), Vector2(sz.x - 72, 138), Color(c_main, 0.25), 1.0)
-	draw_line(Vector2(72, 138), Vector2(192, 138), c_main, 3.0)
+	draw_string(f_label, Vector2(72, 54), "MAP", HORIZONTAL_ALIGNMENT_LEFT, -1, 20, c_accent)
+	draw_string(f_title, Vector2(72, 96), RoomDB.area_name(area).to_upper(), HORIZONTAL_ALIGNMENT_LEFT, -1, 40, c_main)
+	draw_string(f_label, Vector2(72, 96), g.world.room_name().to_upper(), HORIZONTAL_ALIGNMENT_RIGHT, sz.x - 144, 22, c_text)
+	Kit.rule(self, Vector2(72, 112), sz.x - 72, c_accent, c_main)
 
 	# Legend and what the buttons do.
-	var y := sz.y - 46.0
-	draw_style_box(_plate, Rect2(56, y - 24, sz.x - 112, 48))
-	var lx := 76.0
+	var y := sz.y - 50.0
+	Kit.strip(self, Rect2(56, y - 24, sz.x - 112, 48))
+	var lx := 84.0
 	draw_rect(Rect2(lx, y - 4, 22, 8), skin.door_beam)
 	lx = _legend(lx + 30, y, "Door")
 	draw_rect(Rect2(lx, y - 4, 22, 8), skin.door_missile)
 	lx = _legend(lx + 30, y, "Missile door")
 	_lock_mark(Vector2(lx + 9, y))
 	lx = _legend(lx + 26, y, "Locked")
-	draw_string(f_text, Vector2(lx, y + 6), "Brighter is higher", HORIZONTAL_ALIGNMENT_LEFT, -1, 16, c_dim)
-	Kit.hints(self, f_text, Vector2(sz.x - 76, y), [
-		[Kit.key("move"), "Pan"], [Kit.key("zoom_out"), "Out"], [Kit.key("zoom_in"), "In"],
-		[Kit.key("back"), "Back" if embedded else "Close"]], c_main, c_text)
+	var keys := [[Kit.key("move"), "Pan"], [Kit.key("zoom_out"), "Out"], [Kit.key("zoom_in"), "In"],
+		[Kit.key("back"), "Back" if embedded else "Close"]]
+	if lx + 190.0 < sz.x - 84.0 - Kit.hints_width(f_text, keys):
+		draw_string(f_text, Vector2(lx, y + 7), "Brighter is higher", HORIZONTAL_ALIGNMENT_LEFT, -1, 20, c_dim)
+	Kit.hints(self, f_text, Vector2(sz.x - 84, y), keys, c_main, c_text)
 	frames_drawn += 1
 
 func _legend(x: float, y: float, s: String) -> float:
-	draw_string(f_text, Vector2(x, y + 6), s, HORIZONTAL_ALIGNMENT_LEFT, -1, 16, c_text)
-	return x + f_text.get_string_size(s, HORIZONTAL_ALIGNMENT_LEFT, -1, 16).x + 28.0
+	draw_string(f_text, Vector2(x, y + 7), s, HORIZONTAL_ALIGNMENT_LEFT, -1, 20, c_text)
+	return x + f_text.get_string_size(s, HORIZONTAL_ALIGNMENT_LEFT, -1, 20).x + 26.0
 
 ## A small padlock: this door will not open yet.
 func _lock_mark(p: Vector2) -> void:
