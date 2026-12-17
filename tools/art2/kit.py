@@ -16,6 +16,7 @@ import numpy as np
 
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..")
 UP = np.array([0.0, 1.0, 0.0])
+THEMES = {"cr": "crusader", "hn": "hunter", "od": "order"}     # material prefix -> texture folder
 
 
 def v3(*a):
@@ -122,20 +123,24 @@ class Kit:
             return name
         if name.startswith("decal"):
             return name
-        if name.startswith(("glow", "glass", "fx", self.prefix + "_")):
-            return name + self.suffix
+        if name.startswith(("glow", "glass", "fx") + tuple(p + "_" for p in THEMES)):
+            return name + self.suffix            # already a full name (another theme's material: {"mat": "od_whitewash"})
         return self.prefix + "_" + name + self.suffix
 
-    def sheet(self, name):
-        """Add a room's own trim sheet next to the theme's: assets/art2/<theme>/
-        <prefix>_<name>.json + _albedo/_normal/_mask.png (a painter.TrimSheet, 1024 px
-        wide, made by the room's own tools/art2/tex_<name>.py). Its bands are then
-        used like any band, under the name "<name>:<band>" ({"band": "nave:shroud"});
-        its geometry is one more material (<prefix>_<name>), so one more draw call."""
-        meta = json.load(open(os.path.join(ROOT, "assets", "art2", self.theme, "%s_%s.json" % (self.prefix, name))))
-        assert abs(meta["u_metres"] - self.u_m) < 1e-6, "room sheets must be as wide as the theme's trim sheet"
+    def sheet(self, name, prefix=None, alias=None):
+        """Add another trim sheet next to the theme's own.
+        A room's own sheet: k.sheet("nave") loads assets/art2/<theme>/<prefix>_nave.json
+        + _albedo/_normal/_mask.png (a painter.TrimSheet, 1024 px wide, made by the
+        room's tools/art2/tex_nave.py with roomtex.save_sheet). Its bands are then used
+        like any band under the name "nave:<band>" ({"band": "nave:shroud"}).
+        Another faction's sheet: k.sheet("trim", prefix="od", alias="od") gives the
+        Order's bands as "od:ceramic", "od:text"... (their crates in a Crusader hold).
+        Each sheet in use is one more material, so one more draw call."""
+        prefix = prefix or self.prefix
+        meta = json.load(open(os.path.join(ROOT, "assets", "art2", THEMES[prefix], "%s_%s.json" % (prefix, name))))
+        assert abs(meta["u_metres"] - self.u_m) < 1e-6, "sheets must be as wide as the theme's trim sheet"
         for b, d in meta["bands"].items():
-            self.bands["%s:%s" % (name, b)] = dict(d, sheet=name)
+            self.bands["%s:%s" % (alias or name, b)] = dict(d, sheet="%s_%s" % (prefix, name))
 
     def _band_mat(self, band):
         return self.bands[band].get("sheet", "trim")

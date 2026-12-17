@@ -15,6 +15,7 @@ from PIL import Image
 from scipy import ndimage as ndi
 
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..")
+THEMES = {"cr": "crusader", "hn": "hunter", "od": "order"}     # material prefix -> texture folder
 LIGHT_SCALE = 8.0
 
 
@@ -87,6 +88,9 @@ def _material(name, theme_dir, emit_strength):
     bsdf = nt.nodes["Principled BSDF"]
     bsdf.inputs["Roughness"].default_value = 0.7
     base = name.split("@")[0]            # "cr_trim@bus": same textures, lamps on the switched circuit
+    pre = base.split("_")[0]
+    if pre in THEMES:                    # a material of another theme in this room (the Order's crates)
+        theme_dir = os.path.join(ROOT, "assets", "art2", THEMES[pre])
     alb = os.path.join(theme_dir, base + "_albedo.png")
     if name.startswith("glow"):
         parts = base.split("_")
