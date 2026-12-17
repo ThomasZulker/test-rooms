@@ -39,7 +39,7 @@ func _look() -> void:
 	add_box(Vector3(1.4, 1.6, 1.4), Vector3(0, 0.8, 0))
 	part(EnemyLook.mesh("bulwark_base", _base), EnemyLook.mat("bulwark_base", Color(0.3, 0.32, 0.36), 0.3, 0.7), Vector3.ZERO, null, false)
 	_head = joint("Head", Vector3(0, 1.1, 0))
-	_shell = part(EnemyLook.mesh("bulwark_shell", _shell_mesh), EnemyLook.mat("bulwark_shell", Color(0.55, 0.5, 0.42), 0.7, 0.3), Vector3.ZERO, _head)
+	_shell = part(EnemyLook.mesh("bulwark_shell", _shell_mesh), EnemyLook.mat("bulwark_shell", Color(0.55, 0.5, 0.42), 0.3, 0.45), Vector3.ZERO, _head)
 	_eye = joint("Eye", Vector3(0, 0, -0.55), _head)
 	part(EnemyLook.mesh("bulwark_eye", _eye_mesh), own_glow(Color(0.7, 0.15, 0.1), Color(1.0, 0.75, 0.5)), Vector3.ZERO, _eye, false)
 
@@ -88,4 +88,4 @@ func _glow(k: float) -> void:
 ## Half its hit points gone: the shell shows it.
 func _hurt(_dmg: int, _kind: String) -> void:
 	if hp * 2 <= max_hp and _shell:
-		set_part_mat(_shell, EnemyLook.mat("bulwark_cracked", Color(0.75, 0.4, 0.3), 0.5, 0.5))
+		set_part_mat(_shell, EnemyLook.mat("bulwark_cracked", Color(0.75, 0.4, 0.3), 0.3, 0.5))

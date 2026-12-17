@@ -39,7 +39,7 @@ func _look() -> void:
 		center = position
 	t = phase
 	add_sphere(0.7)
-	part(EnemyLook.mesh("drone_shell", _shell), EnemyLook.mat("drone_shell", Color(0.35, 0.33, 0.38), 0.6, 0.35))
+	part(EnemyLook.mesh("drone_shell", _shell), EnemyLook.mat("drone_shell", Color(0.35, 0.33, 0.38), 0.3, 0.45))
 	part(EnemyLook.mesh("drone_eye", _eye), EnemyLook.glow("drone_eye", Color(1.0, 0.25, 0.15), 3.0), Vector3.ZERO, null, false)
 	# The ring is not under the model: it tumbles on its own while the body watches the hunter.
 	_ring = Node3D.new()
