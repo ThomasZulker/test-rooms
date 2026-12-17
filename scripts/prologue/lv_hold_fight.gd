@@ -3,7 +3,7 @@ extends Node3D
 ## "HoldFight". Stepping up to the opened crate sets lv_hold_trap; the Readers
 ## lock the hold down from the bridge and three waves follow, each starting
 ## when at most one foe of the wave before is left:
-##   1  four ash mites out of the small red crates (lock on, fire)
+##   1  four ash mites out of the small white crates (lock on, fire)
 ##   2  three thurifers down from the crane onto circuits round the opened
 ##      crate: two low (they ram), one high and wide (strafe, charged shots)
 ##   3  one deck sentry wakes on its plinth: missiles only
@@ -156,7 +156,7 @@ func _run(delta: float, p: Vector3) -> void:
 		_msg("LOCKDOWN LIFTED")
 		cleared.emit()
 
-## Wave 1 tell: the lid blows off a small red crate; the mite is out a moment later.
+## Wave 1 tell: the lid blows off a small white crate; the mite is out a moment later.
 func _burst(h: Dictionary) -> void:
 	Util.flash(room, o + h.crate, Color(1.0, 0.45, 0.2), 1.6, 0.35)
 	var lid: Variant = h.get("lid")

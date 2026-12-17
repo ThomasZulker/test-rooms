@@ -17,7 +17,7 @@ extends Node3D
 ##
 ## The shape: about 12.5 m from the floor to the crown of its head (horn tips
 ## 15 m, just under the bell's mouth at 16 m), standing in the pit, facing
-## north (the First Reader) until it is told to turn. Dark unshaded mass that
+## north (the Head Reader) until it is told to turn. Dark unshaded mass that
 ## is eaten away by rising smoke-noise with ember-lit edges; it fills in from
 ## the bottom up: trunk, shoulders, head, arms, horns last. Two eyes.
 

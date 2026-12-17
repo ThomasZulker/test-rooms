@@ -1,11 +1,11 @@
 extends Node3D
 ## A robed figure for the prologue's scenes (CLAUDE PROPOSAL look, greybox):
-## the Order's Readers and Hearers, the First Reader, Brother Cade. Not an
+## the Order's Readers and Hearers, the Head Reader, Brother Cade. Not an
 ## enemy: no collision, cannot be shot, can be scanned. Scenes move it with
 ## walk_to() / face() / kneel(). Faces local -Z.
 ##   look: "reader"  red robe, bronze gorget, censer-staff
 ##         "hearer"  grey robe, hood, no staff
-##         "sere"    the First Reader: white robe, tall, gold collar, staff
+##         "sere"    the Head Reader: white robe, tall, gold collar, staff
 ##         "cade"    undyed robe, hood down, right hand bound in cloth
 
 var look := "reader"

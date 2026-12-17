@@ -15,7 +15,7 @@ and keeps only the beam and the scan visor.
 
 Claude proposals on top (names from the story bible v2): the Iconoclasts call themselves the
 **Order of the Plain Word**; their chaplains are **Readers**, rank and file **Hearers**, the head
-priest is **First Reader Sere**, the handler on the radio is **Warden Oss** (sincere, knows
+priest is **Head Reader Sere**, the handler on the radio is **Warden Oss** (sincere, knows
 nothing). The rogue is **Brother Cade**, a Finder, who pulled a burned tablet out of a furnace and
 fled to the Crusader troopship **Palmer** (2,000 soldiers in cold sleep) to warn them. He locked
 himself in the ship's sanctuary. The Readers aboard cannot get to him; the hunter's contract can.

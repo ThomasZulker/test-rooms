@@ -80,7 +80,7 @@ static func mat(tag: String) -> Material:
 			"hull": m = _tex("metal", Color(0.24, 0.26, 0.3), 0.22, 0.5, 0.6)
 			"trim": m = Props.dark_mat()
 			"grate": m = _tex("frame", Color(0.34, 0.37, 0.42), 1.2, 0.6, 0.5)
-			"cargo_red": m = _tex("frame", Color(0.5, 0.11, 0.09), 0.5, 0.3, 0.6)
+			"cargo_white": m = _tex("frame", Color(0.82, 0.8, 0.76), 0.5, 0.2, 0.7)      # the Order's crates: limewashed, stencilled WEIGHT LOGGED
 			"cargo_grey": m = _tex("frame", Color(0.5, 0.54, 0.6), 0.5, 0.4, 0.55)
 			"cargo_navy": m = _tex("frame", Color(0.2, 0.28, 0.46), 0.5, 0.4, 0.55)
 			"brass": m = Shrine.bronze()
@@ -103,7 +103,7 @@ static func mat(tag: String) -> Material:
 	return m
 
 static func all_mats() -> Array:
-	for t in ["floor", "plate", "wall", "vault", "rib", "hull", "trim", "grate", "cargo_red", "cargo_grey", "cargo_navy", "brass",
+	for t in ["floor", "plate", "wall", "vault", "rib", "hull", "trim", "grate", "cargo_white", "cargo_grey", "cargo_navy", "brass",
 			"scraped", "banner", "soot", "iron", "brick", "ice", "glass", "field"] + GLOWS.keys():
 		mat(t)
 	return _mats.values()

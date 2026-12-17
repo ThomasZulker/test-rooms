@@ -2,7 +2,7 @@ extends RefCounted
 ## RELIQUARY HOLD (CLAUDE PROPOSAL). The third room and the first fight: the
 ## troopship's cargo hold, given over to the Order. You come in high on the
 ## starboard gantry (y 0) and look down into container canyons (pit floor
-## y -6): red sealed crates of the Order stacked among grey Crusader stores,
+## y -6): white sealed crates of the Order stacked among grey Crusader stores,
 ## under an underhung crane whose load still hangs over the one crate that
 ## has been broken open by hand. One hard work lamp hangs over that crate.
 ##
@@ -11,7 +11,7 @@ extends RefCounted
 ##   north      z -38..-36  the step row: 2-stack (top -0.8), 1-stack (-3.4),
 ##                          the way down by hops and back up by held jumps
 ##   middle                 the arena: the opened crate (an island), the lamp
-##   port       x -32..-29  the tall red wall, one alcove with a sentry
+##   port       x -32..-29  the tall white wall, one alcove with a sentry
 ##   south      z -24..-22  cross row; behind it the lane to the stairs
 ##   aft wall               stairs from the pit back to the gantry (the quiet way)
 ##   forward    z -47..-41  forecourt of DL3 (exit to the undercroft)
@@ -31,7 +31,7 @@ const CRATE := Vector3(-23.3, PIT, -30.0)             # the opened crate (floor 
 const BAYS := [[-47.0, -41.0, 3.8], [-41.0, -35.0, 3.8], [-35.0, -25.0, 5.2], [-25.0, -20.0, 3.4], [-20.0, -15.0, 3.4]]
 const FRAMES := [-41.0, -35.0, -25.0, -20.0]
 const PIERS := [-40.0, -36.0, -32.0, -28.0, -24.0, -18.2]
-## Small red crates the ash mites come out of: [crate floor centre, where the
+## Small white crates the ash mites come out of: [crate floor centre, where the
 ## mite appears, its first heading, the middle of its beat].
 const HATCHES := [
 	[Vector3(-10.75, PIT, -36.1), Vector3(-12.0, PIT + 0.45, -35.3), Vector3(-0.8, 0, 0.6), Vector3(-18.5, PIT + 0.45, -30.4)],
@@ -131,14 +131,14 @@ static func _stacks(k, esc: bool) -> void:
 	k.sec("fwd")
 	k.container(Vector3(-17, PIT, -36.9), PI / 2, "grey", 2)                 # step 1: top -0.8, against the gantry
 	k.container(Vector3(-22.5, PIT, -36.9), PI / 2, "navy", 1, 5.0)          # step 2: top -3.4
-	k.container(Vector3(-17, PIT, -39.5), PI / 2, "red", 3)                  # behind them: the Order's
-	k.container(Vector3(-23, PIT, -39.5), PI / 2, "red", 2)
-	k.container(Vector3(-30.7, PIT, -40.8), 0.0, "red", 3)                   # port wall
-	k.container(Vector3(-30.7, PIT, -35.4), 0.0, "red", 2, 4.8)
+	k.container(Vector3(-17, PIT, -39.5), PI / 2, "white", 3)                  # behind them: the Order's
+	k.container(Vector3(-23, PIT, -39.5), PI / 2, "white", 2)
+	k.container(Vector3(-30.7, PIT, -40.8), 0.0, "white", 3)                   # port wall
+	k.container(Vector3(-30.7, PIT, -35.4), 0.0, "white", 2, 4.8)
 	k.container(Vector3(-11.3, PIT, -44.6), 0.0, "grey", 1, 4.0)             # forecourt, starboard corner
 	k.strip(Vector3(-19.6, -0.8, -37.9), Vector3(-19.6, -0.8, -35.9), Vector3.UP, 0.18, "glow_amber")
 	k.sec("aft")
-	k.container(Vector3(-30.7, PIT, -24.0), 0.0, "red", 3)
+	k.container(Vector3(-30.7, PIT, -24.0), 0.0, "white", 3)
 	k.container(Vector3(-30.7, PIT, -18.0), 0.0, "navy", 2)
 	k.container(Vector3(-17, PIT, -23.1), PI / 2, "grey", 2)                 # the south cross row
 	k.container(Vector3(-23, PIT, -23.1), PI / 2, "grey", 3)
@@ -155,12 +155,12 @@ static func _stacks(k, esc: bool) -> void:
 	# The mites' crates: small, red, sealed like the big ones.
 	for h in HATCHES:
 		var c: Vector3 = h[0]
-		k.box(c + Vector3(0, 0.55, 0), Vector3(1.3, 1.1, 1.3), "cargo_red")
+		k.box(c + Vector3(0, 0.55, 0), Vector3(1.3, 1.1, 1.3), "cargo_white")
 		k.box(c + Vector3(0, 0.3, 0), Vector3(1.34, 0.1, 1.34), "brass", false)
 	if esc:
 		# The crane's load has come down across the arena floor: go round it.
-		k.container(Vector3(-18.4, PIT, -31.6), 0.5, "red", 1)
-		k.obox(Vector3(-20.6, PIT + 0.5, -28.6), Basis.from_euler(Vector3(0.2, 0.9, 0.5)), Vector3(2.4, 0.12, 2.0), "cargo_red")
+		k.container(Vector3(-18.4, PIT, -31.6), 0.5, "white", 1)
+		k.obox(Vector3(-20.6, PIT + 0.5, -28.6), Basis.from_euler(Vector3(0.2, 0.9, 0.5)), Vector3(2.4, 0.12, 2.0), "cargo_white")
 
 # ---------------- the crane and its slung load ----------------
 static func _crane(k, esc: bool) -> void:
@@ -177,7 +177,7 @@ static func _crane(k, esc: bool) -> void:
 		for sx: float in [-1.0, 1.0]:
 			for sz: float in [-1.0, 1.0]:
 				k.pipe(Vector3(-23.3 + sx * 0.3, 2.15, -30.0 + sz * 0.3), Vector3(-23.3 + sx * 1.05, 1.62, -30.0 + sz * 2.5), 0.035)
-		k.container(Vector3(-23.3, -1.0, -30.0), 0.05, "red", 1)                          # the slung load
+		k.container(Vector3(-23.3, -1.0, -30.0), 0.05, "white", 1)                          # the slung load
 		k.anchor("prop", Vector3(-23.3, 1.7, -30), Vector3.DOWN, "spreader and four slings; the load sways a hand's width")
 	else:
 		k.pipe(Vector3(-23.6, 2.15, -30.3), Vector3(-23.9, -0.6, -30.6), 0.035)
@@ -188,16 +188,16 @@ static func _crane(k, esc: bool) -> void:
 	k.box(Vector3(-20.9, -2.72, -30.6), Vector3(0.5, 0.05, 0.5), "glow_white" if not esc else "glow_red", false)
 
 # ---------------- the opened crate ----------------
-## A red crate of the Order with one long side torn off by hand. Nothing of
+## A white crate of the Order with one long side torn off by hand. Nothing of
 ## what the crates hold is modelled: packing only, and one empty space.
 static func _open_crate(k) -> void:
 	k.sec("mid")
 	var c := CRATE
-	k.box(c + Vector3(0, 0.08, 0), Vector3(2.6, 0.16, 6.0), "cargo_red", false)
-	k.box(c + Vector3(0, 2.52, 0), Vector3(2.6, 0.16, 6.0), "cargo_red", false)
-	k.box(c + Vector3(-1.22, 1.3, 0), Vector3(0.16, 2.6, 6.0), "cargo_red", false)
+	k.box(c + Vector3(0, 0.08, 0), Vector3(2.6, 0.16, 6.0), "cargo_white", false)
+	k.box(c + Vector3(0, 2.52, 0), Vector3(2.6, 0.16, 6.0), "cargo_white", false)
+	k.box(c + Vector3(-1.22, 1.3, 0), Vector3(0.16, 2.6, 6.0), "cargo_white", false)
 	for sz: float in [-1.0, 1.0]:
-		k.box(c + Vector3(0, 1.3, sz * 2.92), Vector3(2.6, 2.6, 0.16), "cargo_red", false)
+		k.box(c + Vector3(0, 1.3, sz * 2.92), Vector3(2.6, 2.6, 0.16), "cargo_white", false)
 		k.box(c + Vector3(1.25, 1.3, sz * 2.93), Vector3(0.14, 2.62, 0.16), "trim", false)
 	k.box(c + Vector3(1.25, 2.5, 0), Vector3(0.14, 0.22, 6.0), "trim", false)
 	k.box(c + Vector3(1.25, 0.1, 0), Vector3(0.14, 0.2, 6.0), "trim", false)
@@ -213,8 +213,8 @@ static func _open_crate(k) -> void:
 	k.box(c + Vector3(0.1, 0.97, -0.05), Vector3(0.8, 0.05, 0.56), "trim", false)
 	k.box(c + Vector3(0.1, 0.975, -0.05), Vector3(0.92, 0.03, 0.68), "brass", false)
 	# The torn side: one sheet flat on the deck, one hanging by its top edge.
-	k.obox(c + Vector3(2.75, 0.04, 1.3), Basis(Vector3.UP, 0.22), Vector3(2.2, 0.06, 2.7), "cargo_red")
-	k.obox(c + Vector3(1.62, 1.42, -2.0), Basis(Vector3.BACK, 0.3), Vector3(0.08, 2.3, 1.8), "cargo_red")
+	k.obox(c + Vector3(2.75, 0.04, 1.3), Basis(Vector3.UP, 0.22), Vector3(2.2, 0.06, 2.7), "cargo_white")
+	k.obox(c + Vector3(1.62, 1.42, -2.0), Basis(Vector3.BACK, 0.3), Vector3(0.08, 2.3, 1.8), "cargo_white")
 	k.box(c + Vector3(2.0, 0.035, -0.6), Vector3(0.34, 0.05, 0.3), "brass", false)
 	k.box(c + Vector3(2.5, 0.035, -1.0), Vector3(0.22, 0.05, 0.3), "brass", false)
 	k.anchor("prop", c + Vector3(0, 1.0, 0), Vector3(1, 0, 0), "inside the opened crate: packing of cut-up vestments in bales, one empty fitted space the size of a roof tile, ash and gilt on the sill. Model no contents.")
@@ -222,7 +222,7 @@ static func _open_crate(k) -> void:
 
 # ---------------- lights ----------------
 static func _lights(k, esc: bool) -> void:
-	# Cold light turns the red crates black, so the light that falls on the
+	# Cold light turns the white crates grey, so the light that falls on the
 	# Order's stacks is warm or white; the steel above is left cold.
 	var cold := Color(0.55, 0.8, 1.0)
 	var pale := Color(1.0, 0.92, 0.82)
@@ -230,7 +230,7 @@ static func _lights(k, esc: bool) -> void:
 	k.lamp(Vector3(-12.6, 3.0, -30), Color(0.6, 0.86, 1.0), 1.3, 11.0, true)         # the hatch
 	k.lamp(Vector3(-19.5, 5.6, -30), Color(0.84, 0.88, 1.0), 2.2, 22.0, true)        # the middle vault, the crane and its load, the emblem
 	k.lamp(Vector3(-21, -1.6, -44.2), pale, 1.6, 13.0, true)                         # DL3 forecourt
-	k.lamp(Vector3(-27.4, -2.6, -30), Color(1.0, 0.3, 0.16), 2.2, 14.0)              # the red wall and its alcove
+	k.lamp(Vector3(-27.4, -2.6, -30), Color(1.0, 0.66, 0.4), 2.0, 14.0)              # the white wall and its alcove
 	k.lamp(Vector3(-11.8, -2.6, -30), Color(1.0, 0.62, 0.3), 1.0, 9.0)               # under the gantry
 	k.lamp(Vector3(-20, 0.6, -19.4), cold, 1.5, 14.0, true)                          # stairs and the aft lane
 	k.lamp(Vector3(-19, 2.2, -37.6), pale, 1.6, 12.0, true)                          # the step row
@@ -266,7 +266,7 @@ static func _things(k, g: Node, esc: bool) -> void:
 	k.box(Vector3(-13.98, 1.3, -39.5), Vector3(0.06, 0.5, 0.7), "brass", false)
 	k.box(Vector3(-13.94, 1.3, -39.5), Vector3(0.03, 0.08, 0.4), "glow_red", false)
 	Th.spot(k, Vector3(-13.8, 1.3, -39.5), "reliquary_crate")
-	k.anchor("prop", Vector3(-13.95, 1.3, -39.5), Vector3(1, 0, 0), "Order seal and weight tag on the crate end, vent slots above it")
+	k.anchor("prop", Vector3(-13.95, 1.3, -39.5), Vector3(1, 0, 0), "every crate of the Order: limewashed white, WEIGHT LOGGED stencilled in black on each side, nothing else; here an Order seal and a weight tag on the crate end, vent slots above it")
 	# Checkpoints: the gantry by the hatch; the pit, under the gantry (reached
 	# from the foot of the steps too), out of the middle of the fight.
 	Th.checkpoint(k, Vector3(-12, 1.5, -30), Vector3(4, 3, 8), P.PT.hold_gantry + Vector3(0, 0.1, 0))
@@ -302,7 +302,7 @@ static func _things(k, g: Node, esc: bool) -> void:
 		var lid: Node3D = null
 		if not opened:
 			lid = Th.dyn(k, "HatchLid%d" % i, top)
-			Util.part(lid, Vector3.ZERO, Vector3(1.36, 0.14, 1.36), Kit.mat("cargo_red"))
+			Util.part(lid, Vector3.ZERO, Vector3(1.36, 0.14, 1.36), Kit.mat("cargo_white"))
 			Util.part(lid, Vector3(0, 0.08, 0), Vector3(0.4, 0.03, 0.4), Kit.mat("brass"))
 		f.hatches.append({"crate": top, "at": h[1], "dir": h[2], "beat": h[3], "lid": lid})
 	# After the fight the plinth of the sentry that woke stays bare

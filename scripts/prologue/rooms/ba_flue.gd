@@ -285,13 +285,13 @@ static func _gallery(k) -> void:
 	k.blocker(hp + Vector3(0, 1.0, 0), Vector3(1.6, 2.0, 1.6))
 	k.anchor("prop", hp + Vector3(0, 1.9, 0), Vector3.UP, "hopper contents (heaped, half shovelled): painted boards, carved panels, lamp stands, a child's clay whistle, bone caskets. Never shown whole: see lore flue_feed")
 	k.anchor("prop", back - t * 1.7 + Vector3(0, 1.5, 0), -out, "tally slate on the wall: one column of figures, weights only")
-	# The Order's red crates, waiting their turn; a barrow.
+	# The Order's white crates, waiting their turn; a barrow.
 	var cp := mid + out * 1.2 + t * 1.55
-	k.obox(cp + Vector3(0, 0.45, 0), Basis(Vector3.UP, 0.5), Vector3(0.9, 0.9, 0.9), "cargo_red", true)
-	k.obox(cp + out * 1.0 + Vector3(0, 0.45, 0), Basis(Vector3.UP, 0.2), Vector3(0.9, 0.9, 0.9), "cargo_red", true)
-	k.obox(cp + out * 0.5 + Vector3(0, 1.3, 0), Basis(Vector3.UP, 0.9), Vector3(0.8, 0.8, 0.8), "cargo_red")
+	k.obox(cp + Vector3(0, 0.45, 0), Basis(Vector3.UP, 0.5), Vector3(0.9, 0.9, 0.9), "cargo_white", true)
+	k.obox(cp + out * 1.0 + Vector3(0, 0.45, 0), Basis(Vector3.UP, 0.2), Vector3(0.9, 0.9, 0.9), "cargo_white", true)
+	k.obox(cp + out * 0.5 + Vector3(0, 1.3, 0), Basis(Vector3.UP, 0.9), Vector3(0.8, 0.8, 0.8), "cargo_white")
 	k.obox(mid + out * 0.9 - t * 1.6 + Vector3(0, 0.4, 0), Basis(Vector3.UP, 1.1) * Basis(Vector3.RIGHT, 0.12), Vector3(0.7, 0.5, 1.3), "iron")
-	k.anchor("prop", cp + Vector3(0, 0.9, 0), -out, "red crates of the Order, seals broken, lids off; an iron barrow; two shovels")
+	k.anchor("prop", cp + Vector3(0, 0.9, 0), -out, "white crates of the Order (stencilled WEIGHT LOGGED), seals broken, lids off; an iron barrow; two shovels")
 	Th.spot(k, hp - out * 1.15 + Vector3(0, 1.55, 0), "flue_feed")
 	# Two Hearers at the hopper, backs to the shaft. They do not turn round.
 	var yaw := atan2(-out.x, -out.z)

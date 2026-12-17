@@ -2,7 +2,7 @@ extends RefCounted
 ## FURNACE SANCTUM (CLAUDE PROPOSAL): the climax of the prologue. A round
 ## furnace shaft 34 m across in the old temple under Whitewall. In the floor
 ## (y -40) the pit and the fire; round it the Circle of twelve Readers, the
-## First Reader on his rostrum to the north, Cade kneeling to the west. Round
+## Head Reader on his rostrum to the north, Cade kneeling to the west. Round
 ## the wall twelve tall niches between heavy piers: what stood in them has
 ## been chiselled flat and limewashed, and four of them have feed chutes
 ## driven through them into the fire. Above, filling the shaft, hangs the
@@ -155,7 +155,7 @@ static func _floor(k) -> void:
 		k.box(Vector3(0, FLOOR + 0.06, -30.4 - 1.1 * i), Vector3(1.5, 0.06, 0.12), "iron", false)
 	k.box(Vector3(0, FLOOR + 0.3, -40.7), Vector3(1.3, 0.5, 0.8), "soot", false)             # its notch in the kerb
 	k.anchor("prop", Vector3(0, FLOOR, -34.9), Vector3(0, 0, 1), "quench channel in the floor, dry and scorched, grated over: from the pit to the spillway under the balcony")
-	# The First Reader's rostrum, north.
+	# The Head Reader's rostrum, north.
 	k.box(Vector3(0, FLOOR + 0.15, -57.3), Vector3(6.6, 0.3, 5.2), "scraped")
 	k.box(Vector3(0, FLOOR + 0.45, -57.4), Vector3(4.6, 0.3, 3.6), "scraped")
 	k.obox(Vector3(0, FLOOR + 1.15, -55.95), Basis(), Vector3(1.0, 1.1, 0.5), "scraped")

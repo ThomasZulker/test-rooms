@@ -29,7 +29,7 @@ func _ready() -> void:
 	k.lamp(Vector3(0, 5, 0), Color(1, 1, 1), 1.0, 10.0, true)
 	k.anchor("prop", Vector3(1, 0, 1), Vector3(0, 0, 1), "test")
 	k.portal(Vector3(0, 0, -9.5), Vector3(0, 0, 1))
-	k.container(Vector3(-6, 0, 0), 0.3, "red", 2)
+	k.container(Vector3(-6, 0, 0), 0.3, "white", 2)
 	k.lathe("plate", Vector3(6, 0, -6), [Vector2(0.0, 0.0), Vector2(1.0, 0.0), Vector2(1.0, 1.0), Vector2(0.0, 1.0)], 8)
 	k.blocker(Vector3(0, 2, 9.5), Vector3(20, 4, 0.5))
 	Th.seal(k, Vector3(0, 2, -9.7), Vector3(0, 0, 1), func(): pass)
