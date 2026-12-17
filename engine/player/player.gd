@@ -15,9 +15,10 @@ const BEAMS := [
 	{"name": "FROST", "color": Color(0.55, 0.9, 1.0), "dmg": 1, "speed": 55.0, "r": 0.14, "turn": 0.0},
 	{"name": "EMBER", "color": Color(1.0, 0.4, 0.15), "dmg": 2, "speed": 65.0, "r": 0.16, "turn": 0.0},
 ]
+## Names shown on screen (Claude proposals; none of them is a Metroid name).
 const POWER_NAMES := {"pulse": "PULSE BEAM", "arc": "ARC BEAM", "frost": "FROST BEAM", "ember": "EMBER BEAM",
-	"charge": "CHARGE BEAM", "missile": "MISSILE LAUNCHER", "morph": "MORPH BALL", "bomb": "MORPH BALL BOMBS",
-	"boost": "BOOST BALL", "scan": "SCAN VISOR", "grapple": "GRAPPLE BEAM", "varia": "VARIA SUIT",
+	"charge": "CHARGE BEAM", "missile": "MISSILE LAUNCHER", "morph": "BALL FORM", "bomb": "BALL BOMBS",
+	"boost": "BALL BOOST", "scan": "SCAN VISOR", "grapple": "GRAPPLE LINE", "varia": "THERMAL PLATING",
 	"deep": "DEEP SUIT", "double_jump": "VAULT BOOTS"}
 const ShotScript := preload("res://engine/player/shot.gd")
 const BombScript := preload("res://engine/player/bomb.gd")

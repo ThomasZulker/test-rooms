@@ -44,7 +44,7 @@ func _describe() -> void:
 			text = "Dense alloy plating. Beam fire is absorbed, but the concussive force of a missile will shatter it."
 		"bomb":
 			title = "FRACTURED STONE"
-			text = "Weakened rock riddled with stress fractures. A Morph Ball bomb blast at its base will break it apart."
+			text = "Weakened rock riddled with stress fractures. A ball bomb blast at its base will break it apart."
 		"any":
 			title = "CRACKED WALL"
 			text = "Brittle masonry, already split through. Any weapon will bring it down."
