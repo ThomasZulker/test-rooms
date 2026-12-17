@@ -226,7 +226,7 @@ func run() -> void:
 	await ptap("move_forward")
 	await ptap("move_forward")
 	await ptap("fire")
-	await shot("26_pause_map", pv)
+	await shot("26_pause_map", pv.map)      # the map inside the pause screen is what draws on this page
 	await ptap("jump")
 	await ptap("menu")
 	await until(func(): return not get_tree().paused, 240)
