@@ -7,6 +7,8 @@ extends Control
 
 const HS := preload("res://engine/ui/hud_plain.gd")
 const Kit := preload("res://engine/ui/ui_kit.gd")
+const TOP := 124.0            # height of the band the title sits on
+const BOTTOM := 84.0          # height of the band the legend sits on
 
 var embedded := false         # inside the pause screen, which handles B
 var zoom := 4.0               # pixels per metre
@@ -129,6 +131,22 @@ func refresh() -> void:
 func _here(id: String) -> bool:
 	return State.visited.has(id) and RoomDB.area(id) == area
 
+## The rooms on the map: the ones of this area that have been visited.
+func room_ids() -> Array:
+	return _labels.map(func(e: Array) -> String: return e[0])
+
+## The doors on the map (RoomDB's entries): those with a visited side.
+func door_ids() -> Array:
+	return _doors.map(func(d: Dictionary) -> String: return d.id)
+
+## A door's colour: by what opens it.
+func door_color(d: Dictionary) -> Color:
+	return skin.door_missile if d.kind == "missile" else skin.door_beam
+
+## True while a door's story flag keeps it shut (it gets the lock mark).
+func door_locked(d: Dictionary) -> bool:
+	return d.lock != "" and not State.flag(d.lock)
+
 ## Show the whole area.
 func fit() -> void:
 	var span := (_hi - _lo).max(Vector2(8, 8))
@@ -160,8 +178,9 @@ func _draw() -> void:
 		return
 	var sz := size
 	_mid = Vector2(sz.x * 0.5, sz.y * 0.5 + 20.0)
-	Kit.backdrop(self, sz, Color(skin.shade, 1.0), c_main)
-	var view := Rect2(Vector2.ZERO, sz)
+	var shade := Color(skin.shade, 1.0)
+	draw_rect(Rect2(Vector2.ZERO, sz), shade)
+	var view := Rect2(0.0, TOP, sz.x, sz.y - TOP - BOTTOM)      # the part the map shows in
 
 	# Ground grid, 10 m (50 m when zoomed far out).
 	var cell := 10.0 if zoom * 10.0 >= 28.0 else 50.0
@@ -203,12 +222,14 @@ func _draw() -> void:
 		var here: bool = e[0] == cur
 		if here:
 			draw_rect(r.grow(3.0), Color(c_main, 0.5 + 0.5 * pulse), false, 2.0)
-		# The room's name, where the room is wide enough to hold it.
+		# The room's name, where the room is wide enough to hold it. It stays
+		# in view while the top of the room is above the view.
 		var nm: String = e[1]
 		var px := 20 if e[3] < r.size.x - 12.0 else 16
-		if px == 20 or e[3] * 0.8 < r.size.x - 12.0:
-			draw_string_outline(f_label, Vector2(r.position.x, r.position.y + 12.0 + px), nm, HORIZONTAL_ALIGNMENT_CENTER, r.size.x, px, 5, Color(0, 0.02, 0.04, 0.85))
-			draw_string(f_label, Vector2(r.position.x, r.position.y + 12.0 + px), nm, HORIZONTAL_ALIGNMENT_CENTER, r.size.x, px, c_text if here else Color(c_dim, 0.9))
+		var ny := maxf(r.position.y + 12.0, TOP + 8.0) + px
+		if (px == 20 or e[3] * 0.8 < r.size.x - 12.0) and ny < r.end.y - 6.0:
+			draw_string_outline(f_label, Vector2(r.position.x, ny), nm, HORIZONTAL_ALIGNMENT_CENTER, r.size.x, px, 5, Color(0, 0.02, 0.04, 0.85))
+			draw_string(f_label, Vector2(r.position.x, ny), nm, HORIZONTAL_ALIGNMENT_CENTER, r.size.x, px, c_text if here else Color(c_dim, 0.9))
 
 	# Doors.
 	for d: Dictionary in _doors:
@@ -216,11 +237,10 @@ func _draw() -> void:
 		var p := _at(dp.x, dp.z)
 		var ext := (Vector2(1.6, 6.0) if d.axis == "x" else Vector2(6.0, 1.6)) * zoom
 		ext = ext.max(Vector2(5, 5))
-		var dc: Color = skin.door_missile if d.kind == "missile" else skin.door_beam
 		var dr := Rect2(p - ext * 0.5, ext)
-		draw_rect(dr, dc)
+		draw_rect(dr, door_color(d))
 		draw_rect(dr.grow(1.0), Color(1, 1, 1, 0.5), false, 1.0)
-		if d.lock != "" and not State.flag(d.lock):
+		if door_locked(d):
 			_lock_mark(p)
 
 	# You.
@@ -236,6 +256,12 @@ func _draw() -> void:
 	draw_colored_polygon(_tri, Color(1, 1, 1))
 	draw_polyline(_tri, Color(0, 0.05, 0.08), 1.5, true)
 	draw_line(_tri[2], _tri[0], Color(0, 0.05, 0.08), 1.5, true)
+
+	# The title and the legend sit on bands of their own: a map that is zoomed
+	# in or panned never runs under their text.
+	draw_rect(Rect2(0.0, 0.0, sz.x, TOP), shade)
+	draw_rect(Rect2(0.0, sz.y - BOTTOM, sz.x, BOTTOM), shade)
+	Kit.corners(self, sz, c_main)
 
 	# Names.
 	draw_string(f_label, Vector2(72, 54), "MAP", HORIZONTAL_ALIGNMENT_LEFT, -1, 20, c_accent)

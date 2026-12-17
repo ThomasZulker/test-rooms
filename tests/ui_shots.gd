@@ -12,14 +12,16 @@ extends TestBase
 ##   noart   as if the art files were missing, every screen (only when asked
 ##           for)                                       -> /tmp/ui_shots/noart/
 ## Arguments after "--" pick passes and parts, e.g. `-- visor panels scan`:
-##   passes: visor plain noart     parts: combat status panels scan ball pause map title
-## With a real display the visor pass ends with a `HUD COST` line: what the
-## HUD costs a frame and how many draw calls it adds (see cost()).
+##   passes: visor plain noart
+##   parts:  combat status panels scan ball cost pause map title
+## With a real display the visor pass prints `HUD COST` lines: what the HUD
+## costs a frame and how many draw calls it adds (see cost()).
 
 const Dummy := preload("res://tests/lib/dummy_target.gd")
 const OUT := "/tmp/ui_shots"
 const PASSES := ["visor", "plain", "noart"]
-const PARTS := ["combat", "status", "panels", "scan", "ball", "pause", "map", "title"]
+const PARTS := ["combat", "status", "panels", "scan", "ball", "cost", "pause", "map", "title"]
+const COST_FRAMES := 300
 const LONG_TEXT := "A box put here to be read. It takes hits, holds a lock and says nothing useful, which is everything a test asks of it. The crew stencilled a number on one side and a warning on the other; neither has anything to do with what is inside."
 
 ## A scan point that does something when read (the HUD marks those red).
@@ -31,6 +33,13 @@ var saving := false
 var dir := OUT
 var tag := ""                 # added to check names: which pass
 var parts: Array = []
+var made: Array = []          # targets put into the room, freed by clear_targets()
+
+func clear_targets() -> void:
+	for t in made:
+		if is_instance_valid(t):
+			t.queue_free()
+	made.clear()
 
 func target(p: Vector3, enemy := true, name_ := "TEST TARGET", critical := false) -> Node3D:
 	var t: StaticBody3D = Critical.new() if critical else StaticBody3D.new()
@@ -47,6 +56,7 @@ func target(p: Vector3, enemy := true, name_ := "TEST TARGET", critical := false
 	mi.material_override = Util.mat(Color(0.8, 0.35, 0.3) if enemy else Color(0.5, 0.6, 0.7))
 	t.add_child(mi)
 	game.world.room_root(game.world.current).add_child(t)
+	made.append(t)
 	return t
 
 func pframes(n: int) -> void:
@@ -71,6 +81,8 @@ func shot(name: String, view: Control = null, each := Callable()) -> void:
 		if each.is_valid():
 			each.call()
 		await get_tree().process_frame
+	if each.is_valid():
+		each.call()                     # once more for the frame that is saved
 	if saving:
 		await RenderingServer.frame_post_draw
 		get_viewport().get_texture().get_image().save_png("%s/%s.png" % [dir, name])
@@ -100,7 +112,7 @@ func run() -> void:
 		check(game.hud.look == ("visor" if pass_name == "visor" else "plain"), "the HUD starts in the %s look" % game.hud.look)
 		await seconds(0.5)
 		await hud_states()
-		if pass_name == "visor" and saving and parts.is_empty():
+		if pass_name == "visor" and saving and want("cost"):
 			await cost()
 		if pass_name != "plain":
 			await menus()
@@ -153,7 +165,10 @@ func hud_states() -> void:
 		p.energy = 262
 		await shot("08_tanks")
 		p.hurt(25, p.global_position + Vector3(0, 0, -1), 0.0)
-		await shot("09_hurt", null, func(): hud.hurt_flash = hud.HURT_TIME * 0.8)
+		# (However slowly the pictures are drawn, the flash and the lost energy are caught early.)
+		await shot("09_hurt", null, func():
+			hud.hurt_flash = hud.HURT_TIME * 0.8 + get_process_delta_time()
+			hud._e_trail = 0.62)
 		await seconds(1.0)
 		p.energy = 17
 		p.missiles = 0
@@ -181,6 +196,7 @@ func hud_states() -> void:
 		hud.timer_label = "REACTOR CRITICAL"
 		var heat := func():
 			hud.warn("HEAT DAMAGE")
+			hud._warn_t += get_process_delta_time()
 			hud.drain()
 		for i in 30:
 			heat.call()
@@ -241,6 +257,7 @@ func hud_states() -> void:
 		await until(func(): return not get_tree().paused, 240)
 		await frames(4)
 		await tap("visor_combat")
+		clear_targets()                 # (the ball must not end up under one of them)
 		await frames(4)
 
 	if want("ball"):
@@ -257,6 +274,7 @@ func hud_states() -> void:
 		await seconds(0.4)
 		await tap("morph")
 		await seconds(0.6)
+		check(not p.morphed, "back on foot" + tag)
 
 # ---------------------------------------------------------------- pause, map, title
 func menus() -> void:
@@ -339,6 +357,7 @@ func menus() -> void:
 		get_tree().paused = false
 		var menu: Control = load("res://menu.tscn").instantiate()
 		add_child(menu)
+		menu.build_tag = "build 0412  2026-12-17  a1b2c3d"      # as build.txt would give it
 		await frames(4)
 		if saving:
 			await RenderingServer.frame_post_draw
@@ -348,5 +367,93 @@ func menus() -> void:
 		await frames(2)
 
 # ---------------------------------------------------------------- what the HUD costs
+## Three states of the visor look, COST_FRAMES frames each: the time the HUD's
+## scripts take a frame (_process and _draw of hud.gd and hud_visor.gd,
+## Time.get_ticks_usec), and the draw calls of a frame with the HUD and
+## without it. The canvas figure is the 2D draw calls of the window.
 func cost() -> void:
-	pass
+	var p := game.player
+	var hud: Hud = game.hud
+	clear_targets()
+	put(Vector3(0, 0.05, 6), 0.0)
+	p.energy = p.max_energy
+	await seconds(0.3)
+	check(not p.morphed and p.visor == "combat", "cost: starts on foot in the combat visor")
+	# In combat: a target locked, the beam charged.
+	var foe := target(Vector3(2.5, 1.5, -1))
+	await frames(4)
+	press("lock")
+	press("fire")
+	await seconds(1.2)
+	await measure("combat, locked and charged")
+	release("fire")
+	release("lock")
+	await seconds(0.3)
+	foe.queue_free()
+	# The scan visor with its points.
+	await tap("visor_scan")
+	await seconds(0.4)
+	await measure("scan visor")
+	await tap("visor_combat")
+	await seconds(0.3)
+	# Every panel at once: countdown, warning, message, lesson, comms, a lock.
+	foe = target(Vector3(0, 1.6, 0))
+	await frames(4)
+	press("lock")
+	hud.tip = "Hold LT to lock on to the target, then press A to fire."
+	hud.radio("TRANSPORT CONTROL", "Hunter, the reactor is past saving. You have five minutes to reach the docking bay.", 600.0)
+	hud.timer = 272.4
+	await seconds(0.5)
+	await measure("every panel", func():
+		hud.warn("HEAT DAMAGE")
+		hud.drain()
+		if hud.msg_t < 1.0:
+			hud.message("MISSILE EXPANSION  (capacity +5)"))
+	release("lock")
+	foe.queue_free()
+	hud.timer = -1.0
+	hud.tip = ""
+	hud.clear_radio()
+	await seconds(3.2)
+
+func _draw_calls() -> Vector2i:
+	await RenderingServer.frame_post_draw
+	return Vector2i(RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME),
+		RenderingServer.viewport_get_render_info(get_viewport().get_viewport_rid(), RenderingServer.VIEWPORT_RENDER_INFO_TYPE_CANVAS, RenderingServer.VIEWPORT_RENDER_INFO_DRAW_CALLS_IN_FRAME))
+
+func measure(what: String, each := Callable()) -> void:
+	var hud: Hud = game.hud
+	var n0: int = hud.frames_drawn
+	hud.cost_usec = 0
+	hud.cost_frame_usec = 0
+	hud.cost_world_usec = 0
+	var parts_of: Array = [hud.visor.energy, hud.visor.weapons, hud.visor.fixtures, hud.visor.panels]
+	var drawn0: Array = parts_of.map(func(q): return q.drawn)
+	for q in parts_of:
+		q.usec = 0
+	hud.cost_on = true
+	var t0 := Time.get_ticks_usec()
+	for i in COST_FRAMES:
+		if each.is_valid():
+			each.call()
+		await get_tree().process_frame
+	var frame_ms := (Time.get_ticks_usec() - t0) / 1000.0 / COST_FRAMES
+	hud.cost_on = false
+	var drawn: int = maxi(hud.frames_drawn - n0, 1)
+	var with: Vector2i = await _draw_calls()
+	hud.visible = false
+	await pframes(2)
+	var without: Vector2i = await _draw_calls()
+	var t1 := Time.get_ticks_usec()
+	await pframes(30)
+	var bare_ms := (Time.get_ticks_usec() - t1) / 1000.0 / 30.0
+	hud.visible = true
+	await pframes(2)
+	note("state while measuring: reticle %s, form %s, charge %.2f" % [hud.reticle, "ball" if game.player.morphed else "foot", game.player.charge])
+	print("HUD COST  %s: scripts %.0f usec a frame (%d frames);  draw calls %d with the HUD, %d without (canvas %d, %d);  frame %.1f ms with, %.1f ms without (this renderer)" % [
+		what, float(hud.cost_usec) / drawn, drawn, with.x, without.x, with.y, without.y, frame_ms, bare_ms])
+	var split := "process %.0f, world marks %.0f" % [float(hud.cost_frame_usec) / drawn, float(hud.cost_world_usec) / drawn]
+	for i in parts_of.size():
+		split += ", %s %.0f (painted %d times)" % [str(parts_of[i].name).to_lower(), float(parts_of[i].usec) / drawn, parts_of[i].drawn - drawn0[i]]
+	print("HUD COST    of which, usec a frame: ", split)
+	check(drawn >= COST_FRAMES - 2, "cost: " + what)

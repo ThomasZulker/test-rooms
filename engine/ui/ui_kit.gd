@@ -250,6 +250,10 @@ static func hints_width(font: Font, items: Array, px := HINT_PX) -> float:
 ## The dark backdrop of a full screen page with its corner marks.
 static func backdrop(ci: CanvasItem, size: Vector2, shade: Color, line: Color) -> void:
 	ci.draw_rect(Rect2(Vector2.ZERO, size), shade)
+	corners(ci, size, line)
+
+## The four corner marks of a full screen page.
+static func corners(ci: CanvasItem, size: Vector2, line: Color) -> void:
 	var a := art()
 	var f := 20.0
 	if a != null:

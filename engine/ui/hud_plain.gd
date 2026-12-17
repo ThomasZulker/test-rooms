@@ -29,7 +29,7 @@ const DEFAULTS := {
 	"scan_tint": Color(0.15, 0.35, 0.8, 0.12),  # wash over the view in the scan visor
 	"scan_marker": Color(1.0, 0.6, 0.15),       # ordinary scan point
 	"scan_critical": Color(1.0, 0.25, 0.2),     # scan point that does something
-	"ball": Color(1.0, 0.62, 0.2),              # morph ball meters
+	"ball": Color(1.0, 0.62, 0.2),              # ball form meters
 	"message": Color(0.78, 1.0, 0.88),          # the message / room name line
 	"panel_bg": Color(0.02, 0.07, 0.1, 0.62),   # plate behind each HUD cluster
 	"panel_border": Color(0.45, 0.95, 0.9, 0.3),

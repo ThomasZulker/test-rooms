@@ -25,7 +25,7 @@ const MAIN := [
 ]
 const TITLES := {"main": "PAUSED", "map": "MAP", "book": "LOGBOOK", "entry": "LOGBOOK", "tuning": "TUNING", "options": "OPTIONS", "quit": "QUIT TO TITLE?"}
 const CONTROLS := [
-	["A", "Fire, hold to charge"], ["B", "Jump"], ["X", "Missile"], ["Y", "Morph ball"],
+	["A", "Fire, hold to charge"], ["B", "Jump"], ["X", "Missile"], ["Y", "Ball form"],
 	["LT", "Lock on, scan"], ["RT", "Free look"], ["R STICK", "Choose a beam"],
 	["D-PAD LEFT", "Scan visor"], ["D-PAD UP", "Combat visor"], ["RB", "Map"], ["START", "Pause"],
 ]
@@ -147,6 +147,10 @@ func _build() -> void:
 		"options":
 			_rows = [["FREE LOOK, UP AND DOWN", "invert", null, "INVERTED" if Controls.invert_y else "NORMAL",
 				"Inverted: pull the stick back to look up." if Controls.invert_y else "Normal: push the stick forward to look up."]]
+			if Kit.art() != null:
+				# Without the art files there is only the plain look, so nothing to choose.
+				_rows.append(["VISOR", "visor", null, Kit.hud_look_name(),
+					"Plain: flat read-outs and nothing over the view." if Kit.hud_plain() else "Full: the helmet, its glass and its gauges."])
 		"quit":
 			_rows = [["STAY", "cancel", null], ["QUIT TO TITLE", "quit_yes", null]]
 	sel = clampi(sel, 0, maxi(_rows.size() - 1, 0))
@@ -286,7 +290,7 @@ func _choose() -> void:
 		"reset":
 			T.reset_all()
 			_build()
-		"invert": _adjust(1)
+		"invert", "visor": _adjust(1)
 
 func _back() -> void:
 	match page:
@@ -313,6 +317,9 @@ func _adjust(d: int) -> void:
 		_build()
 	elif page == "options" and r[1] == "invert":
 		Controls.set_invert_y(not Controls.invert_y)
+		_build()
+	elif page == "options" and r[1] == "visor":
+		Kit.choose_hud_plain(not Kit.hud_plain())
 		_build()
 
 # ---------------------------------------------------------------- drawing

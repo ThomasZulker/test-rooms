@@ -3,14 +3,20 @@ extends Control
 ## The HUD. Game creates it with `player` set.
 ##
 ## What other code may call is the "HUD API" of docs/ENGINE.md:
-##   message(text)                 a line for 3 seconds (room names, pickups)
+##   message(text)                 a line for 3 seconds (room names, pickups);
+##                                 a different line posted meanwhile waits its turn
 ##   tip = "..."                   lesson box, stays until set to ""
-##   radio(speaker, text, seconds) comms box; calls queue up
-##   timer, timer_label            countdown in seconds (< 0 hides it)
+##   radio(speaker, text, seconds) comms box; calls queue up. clear_radio()
+##   start_timer(seconds, label, on_zero), stop_timer()
+##                                 a countdown the HUD runs down; on_zero is
+##                                 called once when it gets to zero
+##   timer, timer_label            the countdown in seconds (< 0 hides it); a
+##                                 script with its own clock may write it
 ##   hurt(), drain()               hit flash, heat/acid pulse at the screen edge
 ##   warn(text)                    warning line while called every frame
 ##   show_scan(title, body), hide_scan(), scan_title
 ##   alarm = true                  the rim sweeps amber (also while the timer runs)
+##   set_look("visor" | "plain")   which of the two looks draws (see below)
 ##
 ## This file is the game side: which state, which values, timing, queues. It
 ## has two looks (docs/ENGINE.md, "HUD looks"):
@@ -31,7 +37,10 @@ const DIRS := [Vector2(0, -1), Vector2(1, 0), Vector2(0, 1), Vector2(-1, 0)]    
 const CORNERS := [Vector2(-1, -1), Vector2(1, -1), Vector2(1, 1), Vector2(-1, 1)]
 const M := 28.0               # margin of the clusters from the screen edge
 const MSG_TIME := 3.0
-const WARN_FADE := 0.3
+const MSG_MIN := 1.0          # a line is up at least this long before a waiting one takes over
+const MSG_WAITING := 3        # lines that may wait; older ones are dropped
+const WARN_HOLD := 0.12       # a warning stays full this long after the last warn() call
+const WARN_FADE := 0.3        # then fades out
 const HURT_TIME := 0.35
 
 # ---------------------------------------------------------------- API
@@ -50,12 +59,17 @@ var scan_new := false         # the scan result is a new logbook entry
 var alarm := false            # an alarm is on: the visor's rim sweeps amber
 
 # ---- state other code and tests may read
-var msg := ""
-var msg_t := 0.0
+var msg := ""                 # the last line given to message()
+var msg_shown := ""           # the line on screen ("" = none)
+var msg_t := 0.0              # seconds left of the line on screen
+var msg_queue: Array[String] = []   # lines waiting their turn
 var radio_queue: Array = []   # waiting lines: [speaker, text, seconds]
 var radio_speaker := ""
 var radio_text := ""
 var radio_t := 0.0            # seconds left of the line that is showing
+var radio_rev := 0            # goes up when another comms line starts (the looks lay text out again)
+var radio_pages: PackedStringArray = []   # the comms line cut to the box of the look that draws it
+var radio_page_i := 0         # the page showing now
 var warn_text := ""
 var hurt_flash := 0.0
 var sway := Vector2.ZERO      # helmet offset in pixels
@@ -65,8 +79,16 @@ var out_of_range := false     # the locked scan target is too far to read
 var frames_drawn := 0         # counts completed _draw calls
 var spin := 0.0               # the HUD's clock
 var look := "plain"           # the look that is drawing: "visor" or "plain"
-var visor: Control            # the visor look's layer (hud_visor.gd), made when first wanted
+var visor: Control            # the visor look's layer (hud_visor.gd), made when first wanted (never freed: switching back is free)
 var timer_total := 0.0        # where the running countdown started
+var timer_running := false    # start_timer() is running it down
+var e_total := 0              # energy as the gauges show it: reserve tanks,
+var e_full := 0               # how many of them are full,
+var e_cur := 0                # and what is in the tank in use
+var cost_on := false          # tests: add up the time spent in _process and _draw (both looks)
+var cost_usec := 0            # all of it
+var cost_frame_usec := 0      # of that, _process (values, timers, what to repaint)
+var cost_world_usec := 0      # of that, the HUD's own _draw (plain: everything; visor: the marks on the world)
 
 # ---- skin, copied into fields so drawing does no dictionary lookups
 var skin := {}
@@ -97,7 +119,7 @@ var f_body: FontVariation     # body text with a little more line spacing
 var tex_frame: Texture2D
 var tex_reticle: Texture2D
 var tex_lock: Texture2D
-var z_label := 14
+var z_label := 16
 var z_small := 16
 var z_text := 20
 var z_title := 28
@@ -118,13 +140,23 @@ var _drain_fx: EdgeGlow
 var _beam_power: Array[String] = []
 var _beam_label: Array[String] = []
 var _beam_col: Array[Color] = []
+var _msg_seen := ""           # plain look: the message last laid out
+var _msg_a := ""
+var _msg_b := ""
 var _msg_w := 0.0
 var _warn_t := 0.0
+var _warn_seen := ""
+var _warn_w := 0.0
+var _rp_rev := -1             # what radio_pages was last cut for
+var _rp_font: Font
+var _rp_px := 0
+var _rp_w := 0.0
+var _rp_fit := 0
+var _rp_lines := PackedInt32Array()   # lines on each page
+var _para := TextParagraph.new()
 var _drain_t := 0.0
 var _tip_dirty := true
 var _tip_h := 0.0
-var _radio_dirty := false
-var _radio_h := 0.0
 var _radio_len := 1.0
 var _radio_k := 0.0
 var _scan_dirty := false
@@ -138,6 +170,7 @@ var _lock_in := 0.0           # 1 at the moment of locking, falls to 0
 var _lock_rot := 0.0
 var _e_trail := 1.0           # where the energy bar was before the last hits
 var _e_tanks := -1
+var _timer_zero := Callable()
 var _last_pitch := 0.0
 var _off := Vector2.ZERO      # the helmet offset this frame, whole pixels
 var _book_n := 0              # logbook entries at the last frame (a larger count on show_scan = a new entry)
@@ -254,8 +287,8 @@ func apply_skin(s := {}) -> void:
 	tex_reticle = skin.tex_reticle
 	tex_lock = skin.tex_lock
 	var k: float = skin.font_scale
-	z_label = roundi(14 * k)
-	z_small = roundi(16 * k)
+	z_label = maxi(roundi(14 * k), 16)      # nothing under 16 px: it has to read on a handheld
+	z_small = maxi(roundi(16 * k), 16)
 	z_text = roundi(20 * k)
 	z_title = roundi(28 * k)
 	z_energy = roundi(46 * k)
@@ -269,27 +302,57 @@ func apply_skin(s := {}) -> void:
 	_box_scan = HS.box(Color(c_panel.r, c_panel.g, c_panel.b + 0.03, 0.94), c_scan, 2, 18)
 	_vig.modulate = Color(0, 0, 0, float(skin.vignette))
 	_vig.visible = float(skin.vignette) > 0.0 and look == "plain"
+	_relayout()
+
+## Sizes or fonts changed: every cached text layout is measured again.
+func _relayout() -> void:
 	_tip_dirty = true
-	_radio_dirty = true
 	_scan_dirty = true
-	_msg_w = f_label.get_string_size(msg, HORIZONTAL_ALIGNMENT_LEFT, -1, z_text).x
+	_msg_seen = ""
+	_warn_seen = ""
+	_rp_rev = -1
 
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_RESIZED:
-		_tip_dirty = true
-		_radio_dirty = true
-		_scan_dirty = true
+		_relayout()
 
 # ---------------------------------------------------------------- API calls
+## A line for MSG_TIME seconds. A different line given while one is up waits
+## until that one has had MSG_MIN seconds; the same line again just stays up.
 func message(text: String) -> void:
 	msg = text
-	msg_t = MSG_TIME
-	if f_label:
-		_msg_w = f_label.get_string_size(msg, HORIZONTAL_ALIGNMENT_LEFT, -1, z_text).x
+	if text == "":
+		return
+	if msg_t <= 0.0 or msg_shown == "":
+		msg_shown = text
+		msg_t = MSG_TIME
+	elif text == msg_shown and msg_queue.is_empty():
+		msg_t = maxf(msg_t, MSG_TIME - 0.3)      # no second fade-in
+	elif msg_queue.is_empty() or msg_queue.back() != text:
+		msg_queue.append(text)
+		if msg_queue.size() > MSG_WAITING:
+			msg_queue.pop_front()
 
 ## A line from someone on the comms. Lines wait their turn.
 func radio(speaker: String, text: String, seconds := 4.0) -> void:
 	radio_queue.append([speaker, text, maxf(seconds, 0.3)])
+
+## Start the countdown at `seconds`. The HUD runs it down by itself (not
+## while the game is paused); at zero it stays at zero and on_zero is called,
+## once. stop_timer() hides it.
+func start_timer(seconds: float, label := "", on_zero := Callable()) -> void:
+	timer = maxf(seconds, 0.0)
+	timer_total = timer
+	if label != "":
+		timer_label = label
+	timer_running = true
+	_timer_zero = on_zero
+
+## Hide the countdown and forget its callback.
+func stop_timer() -> void:
+	timer = -1.0
+	timer_running = false
+	_timer_zero = Callable()
 
 ## Drop the comms line that is showing and every line waiting.
 func clear_radio() -> void:
@@ -306,10 +369,10 @@ func drain() -> void:
 	_drain_t = 0.5
 
 ## A warning line ("HEAT DAMAGE"). Call it every frame while it applies; it
-## fades out 0.3 s after the last call.
+## fades out (WARN_FADE) shortly after the last call.
 func warn(text: String) -> void:
 	warn_text = text
-	_warn_t = WARN_FADE
+	_warn_t = WARN_HOLD + WARN_FADE
 
 ## 0..1: how visible the warning line is right now.
 func warn_alpha() -> float:
@@ -336,8 +399,88 @@ func show_scan(title: String, body: String, category := "", is_new := false) -> 
 func hide_scan() -> void:
 	scan_title = ""
 
+# ---------------------------------------------------------------- text that both looks lay out
+## Where to break a line in two: at a clause break ("   ", ". ", ": ", ", ") or
+## else a space, whichever is nearest the middle.
+static func split_point(s: String) -> int:
+	var mid := s.length() / 2
+	var best := -1
+	for sep: String in ["   ", ". ", ": ", ", ", " "]:
+		var i := s.find(sep)
+		while i >= 0:
+			var at := i + (0 if sep == "   " or sep == " " else sep.length() - 1)
+			if best < 0 or absi(at - mid) < absi(best - mid):
+				best = at
+			i = s.find(sep, i + 1)
+		if best >= 0 and absi(best - mid) < s.length() / 4:
+			break
+	return best if best > 0 else mid
+
+## s, or s cut short with "..." so that it is no wider than max_w.
+static func fit_line(s: String, font: Font, px: int, max_w: float) -> String:
+	if font.get_string_size(s, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x <= max_w:
+		return s
+	var n := s.length()
+	while n > 4 and font.get_string_size(s.substr(0, n).strip_edges() + "...", HORIZONTAL_ALIGNMENT_LEFT, -1, px).x > max_w:
+		n -= 2
+	return s.substr(0, n).strip_edges() + "..."
+
+## The page of the comms line to show now. The look that draws gives its font,
+## text size, box width and how many lines fit; the line is cut into pages
+## (radio_pages) again only when it or one of those changes. Each page gets an
+## equal share of the line's seconds.
+func radio_page(font: Font, px: int, width: float, fit: int) -> String:
+	fit = maxi(fit, 1)
+	if _rp_rev != radio_rev or _rp_font != font or _rp_px != px or _rp_w != width or _rp_fit != fit:
+		_rp_rev = radio_rev
+		_rp_font = font
+		_rp_px = px
+		_rp_w = width
+		_rp_fit = fit
+		radio_pages.clear()
+		_rp_lines.clear()
+		_para.clear()
+		_para.width = width
+		_para.add_string(radio_text, font, px)
+		var n := _para.get_line_count()
+		var i := 0
+		while i < n:
+			var last := mini(i + fit, n) - 1
+			var from := _para.get_line_range(i).x
+			var to := _para.get_line_range(last).y
+			radio_pages.append(radio_text.substr(from, to - from).strip_edges())
+			_rp_lines.append(last - i + 1)
+			i += fit
+		if radio_pages.is_empty():
+			radio_pages.append(radio_text)
+			_rp_lines.append(1)
+	var pages := radio_pages.size()
+	radio_page_i = clampi(int((1.0 - radio_left()) * pages), 0, pages - 1)
+	return radio_pages[radio_page_i]
+
+## Lines of text on the comms page that is showing.
+func radio_page_lines() -> int:
+	return _rp_lines[radio_page_i] if radio_page_i < _rp_lines.size() else 1
+
+## Pages of this comms line still to come, plus the lines waiting behind it.
+func radio_waiting() -> int:
+	return maxi(radio_pages.size() - 1 - radio_page_i, 0) + radio_queue.size()
+
+## 0..1: how much of the comms line's time is left.
+func radio_left() -> float:
+	return clampf(radio_t / maxf(_radio_len, 0.01), 0.0, 1.0)
+
 # ---------------------------------------------------------------- frame
 func _process(delta: float) -> void:
+	if cost_on:
+		var t0 := Time.get_ticks_usec()
+		_frame(delta)
+		cost_frame_usec += Time.get_ticks_usec() - t0
+		cost_usec += Time.get_ticks_usec() - t0
+	else:
+		_frame(delta)
+
+func _frame(delta: float) -> void:
 	if player == null or not is_instance_valid(player):
 		return
 	var frozen := get_tree().paused
@@ -349,14 +492,30 @@ func _process(delta: float) -> void:
 		_tick(delta)
 	queue_redraw()
 	if look == "visor":
-		visor.queue_redraw()
+		visor.refresh()
 
 func _tick(delta: float) -> void:
 	msg_t = maxf(msg_t - delta, 0.0)
+	if not msg_queue.is_empty() and msg_t <= MSG_TIME - MSG_MIN:
+		msg_shown = msg_queue.pop_front()
+		msg_t = MSG_TIME
+	elif msg_t <= 0.0:
+		msg_shown = ""
 	hurt_flash = maxf(hurt_flash - delta, 0.0)
 	_drain_t = maxf(_drain_t - delta, 0.0)
 	_warn_t = maxf(_warn_t - delta, 0.0)
 	_book_n = State.logbook.size()
+	if timer_running:
+		if timer < 0.0:
+			timer_running = false      # hidden by a script that wrote timer itself
+		else:
+			timer = maxf(timer - delta, 0.0)
+			if timer <= 0.0:
+				timer_running = false
+				var at_zero := _timer_zero
+				_timer_zero = Callable()
+				if at_zero.is_valid():
+					at_zero.call()
 	if timer < 0.0:
 		timer_total = 0.0
 	elif timer > timer_total:
@@ -374,7 +533,7 @@ func _tick(delta: float) -> void:
 		radio_t = e[2]
 		_radio_len = e[2]
 		_radio_k = 0.0
-		_radio_dirty = true
+		radio_rev += 1
 	_radio_k = move_toward(_radio_k, 1.0 if radio_text != "" else 0.0, delta / 0.15)
 	# Helmet sway: the frame trails the view a little.
 	var want := Vector2.ZERO
@@ -395,12 +554,15 @@ func _tick(delta: float) -> void:
 	_lock_in = maxf(_lock_in - delta / 0.16, 0.0)
 	_lock_k = move_toward(_lock_k, 1.0 if (lt and player.lock_rigid) else 0.0, delta / 0.14)
 	_lock_rot = fmod(_lock_rot + delta * lerpf(7.0, 0.8, _lock_k), TAU)
-	# Energy bar: the part just lost lingers for a moment.
+	# Energy as the gauges show it; the part just lost lingers for a moment.
 	var per := maxi(T.tank_energy, 1)
-	var full := player.energy / per
-	var frac := clampf(float(player.energy - full * per) / maxf(T.base_energy, 1.0), 0.0, 1.0)
-	if full != _e_tanks or frac >= _e_trail:
-		_e_tanks = full
+	var e := maxi(player.energy, 0)
+	e_total = maxi(player.tanks, (player.max_energy - T.base_energy) / per)
+	e_full = mini(e / per, e_total)
+	e_cur = e - e_full * per
+	var frac := clampf(e_cur / maxf(T.base_energy, 1.0), 0.0, 1.0)
+	if e_full != _e_tanks or frac >= _e_trail:
+		_e_tanks = e_full
 		_e_trail = frac
 	else:
 		_e_trail = maxf(frac, _e_trail - delta * 0.45)
@@ -485,6 +647,15 @@ func _screen(cam: Camera3D, p: Vector3) -> Vector3:
 
 # ---------------------------------------------------------------- draw
 func _draw() -> void:
+	if cost_on:
+		var t0 := Time.get_ticks_usec()
+		_paint()
+		cost_world_usec += Time.get_ticks_usec() - t0
+		cost_usec += Time.get_ticks_usec() - t0
+	else:
+		_paint()
+
+func _paint() -> void:
 	if player == null or not is_instance_valid(player) or player.cam == null:
 		return
 	if look == "visor":
@@ -523,10 +694,11 @@ func _draw() -> void:
 		_draw_beams(Vector2(sz.x - M - 76.0, sz.y - M - 80.0))
 	if timer >= 0.0:
 		_draw_timer(c)
-	if msg_t > 0.0:
-		_draw_message(c)
+	var two_lines := false
+	if msg_t > 0.0 and msg_shown != "":
+		two_lines = _draw_message(c)
 	if _warn_t > 0.0:
-		_draw_warn(c)
+		_draw_warn(c, M + 166.0 + (z_text + 10.0 if two_lines else 0.0))
 	var floor_y := sz.y - M - 64.0
 	if tip != "":
 		floor_y = _draw_tip(c, floor_y) - 10.0
@@ -621,8 +793,7 @@ func _draw_scan(c: Vector2, cam: Camera3D) -> void:
 	var h := size.y * 0.5
 	var hw := T.scan_zone_x * (4.0 / 3.0) * h
 	var hh := T.scan_zone_y * h
-	draw_rect(Rect2(c.x - hw, c.y - hh, hw * 2.0, hh * 2.0), Color(c_scan, 0.2), false, 1.0)
-	_brackets(c, hw, hh, 22.0, Color(c_scan, 0.9), 2.0)
+	_brackets(c, hw, hh, 22.0, Color(c_scan, 0.9), 2.0)      # the zone a scan target must be in
 	draw_line(c + Vector2(-7, 0), c + Vector2(7, 0), Color(c_scan, 0.8), 1.5)
 	draw_line(c + Vector2(0, -7), c + Vector2(0, 7), Color(c_scan, 0.8), 1.5)
 
@@ -722,13 +893,11 @@ func _corner(o: Vector2, sx: float, sy: float, lx: float, ly: float) -> void:
 
 # ---- energy: number and bar for the tank in use, one square per tank
 func _draw_energy() -> void:
-	var per := maxi(T.tank_energy, 1)
-	var e := maxi(player.energy, 0)
-	var total := maxi(player.tanks, (player.max_energy - T.base_energy) / per)
-	var full := mini(e / per, total)
-	var cur := e - full * per
+	var total := e_total
+	var full := e_full
+	var cur := e_cur
 	var frac := clampf(cur / maxf(T.base_energy, 1.0), 0.0, 1.0)
-	var low := e < T.low_energy and full == 0
+	var low := energy_low()
 	var blink := low and fmod(spin, 0.5) < 0.25
 	var col := c_danger if low else c_main
 	var r := Rect2(M, M, 326, 80)
@@ -821,8 +990,9 @@ func _slot(p: Vector2, col: Color, owned: bool, selected: bool) -> void:
 		_diamond(p, 6.5, Color(col, 0.4), true)
 		_diamond(p, 6.5, Color(col, 0.9), false, 1.0)
 
-# ---- morph ball: bombs ready, boost charge
+# ---- ball form: its name where the visor's is, bombs ready, boost charge
 func _draw_ball(sz: Vector2, c: Vector2) -> void:
+	_txt_o(f_label, Vector2(M - 4.0, sz.y - M - 8.0), "BALL FORM", z_label, c_ball, HORIZONTAL_ALIGNMENT_CENTER, 160)
 	var has_bomb := player.has_power("bomb")
 	var has_boost := player.has_power("boost")
 	if not has_bomb and not has_boost:
@@ -878,23 +1048,43 @@ func _draw_timer(c: Vector2) -> void:
 	_num(Vector2(x + gap, y), tenths % 10, 1, z_timer, col)
 
 # ---- message line (room names, pickups)
-func _draw_message(c: Vector2) -> void:
+# A line too long for the screen is broken in two. Returns true when it was.
+func _draw_message(c: Vector2) -> bool:
+	if msg_shown != _msg_seen:
+		_msg_seen = msg_shown
+		_msg_a = msg_shown
+		_msg_b = ""
+		var room := size.x - 360.0
+		_msg_w = f_label.get_string_size(_msg_a, HORIZONTAL_ALIGNMENT_LEFT, -1, z_text).x
+		if _msg_w > room:
+			var cut := split_point(msg_shown)
+			_msg_a = fit_line(msg_shown.substr(0, cut).strip_edges(), f_label, z_text, room)
+			_msg_b = fit_line(msg_shown.substr(cut).strip_edges(), f_label, z_text, room)
+			_msg_w = maxf(f_label.get_string_size(_msg_a, HORIZONTAL_ALIGNMENT_LEFT, -1, z_text).x,
+				f_label.get_string_size(_msg_b, HORIZONTAL_ALIGNMENT_LEFT, -1, z_text).x)
 	var a := clampf(msg_t / 0.5, 0.0, 1.0) * clampf((MSG_TIME - msg_t) / 0.15, 0.0, 1.0)
 	var y := M + 126.0
 	var col := Color(c_message, a)
-	_txt_o(f_label, Vector2(40, y), msg, z_text, col, HORIZONTAL_ALIGNMENT_CENTER, size.x - 80)
-	var hw := minf(_msg_w * 0.5 + 18.0, size.x * 0.5 - 40.0)
+	_txt_o(f_label, Vector2(40, y), _msg_a, z_text, col, HORIZONTAL_ALIGNMENT_CENTER, size.x - 80)
+	var step := z_text + 10.0
+	if _msg_b != "":
+		_txt_o(f_label, Vector2(40, y + step), _msg_b, z_text, col, HORIZONTAL_ALIGNMENT_CENTER, size.x - 80)
+	var hw := _msg_w * 0.5 + 18.0
+	var ly := y - 7.0 + (step * 0.5 if _msg_b != "" else 0.0)
 	var lc := Color(c_message, a * 0.6)
-	draw_line(Vector2(c.x - hw - 60.0, y - 7.0), Vector2(c.x - hw, y - 7.0), lc, 1.5)
-	draw_line(Vector2(c.x + hw, y - 7.0), Vector2(c.x + hw + 60.0, y - 7.0), lc, 1.5)
+	draw_line(Vector2(c.x - hw - 60.0, ly), Vector2(c.x - hw, ly), lc, 1.5)
+	draw_line(Vector2(c.x + hw, ly), Vector2(c.x + hw + 60.0, ly), lc, 1.5)
+	return _msg_b != ""
 
 # ---- warning line (heat, acid): shows while warn() keeps being called
-func _draw_warn(c: Vector2) -> void:
+func _draw_warn(c: Vector2, y: float) -> void:
 	var a := warn_alpha() * (0.7 + 0.3 * sin(spin * 9.0))
-	var y := M + 166.0
 	var col := Color(c_danger, a)
+	if warn_text != _warn_seen:
+		_warn_seen = warn_text
+		_warn_w = f_label.get_string_size(warn_text, HORIZONTAL_ALIGNMENT_LEFT, -1, z_small).x
 	_txt_o(f_label, Vector2(40, y), warn_text, z_small, col, HORIZONTAL_ALIGNMENT_CENTER, size.x - 80)
-	var hw := f_label.get_string_size(warn_text, HORIZONTAL_ALIGNMENT_LEFT, -1, z_small).x * 0.5 + 26.0
+	var hw := _warn_w * 0.5 + 26.0
 	for sx: float in [-1.0, 1.0]:
 		var p := Vector2(c.x + sx * hw, y - 6.0)
 		draw_line(p + Vector2(-8, 6), p + Vector2(0, -8), col, 2.0, true)
@@ -914,12 +1104,14 @@ func _draw_tip(c: Vector2, bottom: float) -> float:
 	return r.position.y
 
 # ---- comms box
+# A line too long for the box is shown a page at a time, so the box never
+# climbs over the middle of the view.
 func _draw_radio(c: Vector2, bottom: float) -> void:
 	var w := minf(size.x - 440.0, 760.0)
-	if _radio_dirty:
-		_radio_dirty = false
-		_radio_h = f_body.get_multiline_string_size(radio_text, HORIZONTAL_ALIGNMENT_LEFT, w - 56.0, z_text).y
-	var h := (_radio_h + 50.0) * _radio_k
+	var line := f_body.get_height(z_text)
+	var fit := clampi(int((bottom - (c.y + 76.0) - 50.0) / line), 1, 3)
+	var page := radio_page(f_body, z_text, w - 56.0, fit)
+	var h := (radio_page_lines() * line + 50.0) * _radio_k
 	var r := Rect2(c.x - w * 0.5, bottom - h, w, h)
 	draw_style_box(_box_radio, r)
 	if _radio_k < 1.0:
@@ -931,10 +1123,11 @@ func _draw_radio(c: Vector2, bottom: float) -> void:
 		var bh := 4.0 + 8.0 * absf(sin(spin * (5.0 + i * 1.7) + i))
 		draw_rect(Rect2(x + i * 5.0, r.position.y + 25.0 - bh, 3.0, bh), c_accent)
 	_txt(f_label, Vector2(x + 28.0, r.position.y + 25.0), radio_speaker, z_label, c_accent)
-	draw_multiline_string(f_body, Vector2(x, r.position.y + 36.0 + f_body.get_ascent(z_text)), radio_text, HORIZONTAL_ALIGNMENT_LEFT, w - 56.0, z_text, -1, c_text)
-	# Time left.
-	var k := clampf(radio_t / maxf(_radio_len, 0.01), 0.0, 1.0)
-	draw_rect(Rect2(x, r.end.y - 6.0, (w - 56.0) * k, 2.0), Color(c_accent, 0.6))
+	draw_multiline_string(f_body, Vector2(x, r.position.y + 36.0 + f_body.get_ascent(z_text)), page, HORIZONTAL_ALIGNMENT_LEFT, w - 56.0, z_text, fit, c_text)
+	# Time left, and a mark for each page or line still to come.
+	draw_rect(Rect2(x, r.end.y - 6.0, (w - 56.0) * radio_left(), 2.0), Color(c_accent, 0.6))
+	for i in mini(radio_waiting(), 6):
+		draw_rect(Rect2(r.end.x - 34.0 - i * 10.0, r.position.y + 15.0, 6.0, 10.0), Color(c_accent, 0.8))
 
 # ---- scan result: the game is paused while this is up
 func _draw_scan_panel(sz: Vector2, c: Vector2) -> void:
@@ -956,8 +1149,12 @@ func _draw_scan_panel(sz: Vector2, c: Vector2) -> void:
 	var y := r.position.y
 	draw_rect(Rect2(x, y + 20.0, 10.0, 10.0), c_scan)
 	_txt(f_label, Vector2(x + 20.0, y + 31.0), "SCAN COMPLETE", z_label, c_dim)
+	if scan_cat != "":
+		_txt(f_label, Vector2(x, y + 31.0), scan_cat.to_upper(), z_label, c_scan, HORIZONTAL_ALIGNMENT_RIGHT, tw)
 	_txt(f_title, Vector2(x, y + 68.0), scan_title, z_title, c_scan, HORIZONTAL_ALIGNMENT_LEFT, tw)
 	draw_line(Vector2(x, y + 82.0), Vector2(r.end.x - 36.0, y + 82.0), Color(c_scan, 0.45), 1.5)
 	draw_multiline_string(f_body, Vector2(x, y + 98.0 + f_body.get_ascent(z_text)), scan_body, HORIZONTAL_ALIGNMENT_LEFT, tw, z_text, int(body_h / line), c_text)
 	var hint := "Release LT to continue" if Controls.using_pad else ("Release LOCK to continue" if Controls.touch_active else "Release Shift to continue")
-	_txt(f_text, Vector2(r.position.x, r.end.y - 22.0), hint, z_small, c_dim, HORIZONTAL_ALIGNMENT_CENTER, w)
+	if scan_new:
+		_txt(f_label, Vector2(x, r.end.y - 22.0), "NEW LOGBOOK ENTRY", z_label, c_warn)
+	_txt(f_text, Vector2(x, r.end.y - 22.0), hint, z_small, c_dim, HORIZONTAL_ALIGNMENT_RIGHT if scan_new else HORIZONTAL_ALIGNMENT_CENTER, tw)
