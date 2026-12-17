@@ -618,19 +618,36 @@ func looks() -> void:
 	note(", ".join(report))
 	# The art team's model replaces the generated one when its scene exists.
 	var model := Node3D.new()
-	var head := Node3D.new()
-	head.name = "Head"
-	model.add_child(head)
-	head.owner = model
+	var joints := {}
+	for jn: String in ["Head", "Ring"]:
+		joints[jn] = Node3D.new()
+		joints[jn].name = jn
+		model.add_child(joints[jn])
+		joints[jn].owner = model
+	var skin := MeshInstance3D.new()
+	skin.name = "Skin"
+	skin.mesh = EnemyLook.mesh("test_skin", func(st: SurfaceTool): EnemyLook.box(st, Vector3.ZERO, Vector3.ONE))
+	joints["Head"].add_child(skin)
+	skin.owner = model
 	var scene := PackedScene.new()
 	scene.pack(model)
 	model.free()
 	Enemy._art["bulwark"] = scene
+	Enemy._art["drone"] = scene
 	var b := spawn("bulwark", Vector3(0, 0, -3))
+	var d := spawn("drone", Vector3(3, 2, -3))
 	await frames(1)
 	check(b.art != null and not b.look.visible and b._head == b.art.get_node("Head"),
 		"looks: an art scene for the kind replaces the generated model, and its named joints are driven")
+	check(d.art != null and d._ring == d.art.get_node("Ring") and d.find_children("*", "MeshInstance3D", true, false).all(func(m): return not m.is_visible_in_tree() or d.art.is_ancestor_of(m)),
+		"looks: with an art model nothing of the generated drone still shows, and the art's Ring is the one tumbled")
+	var art_skin: MeshInstance3D = b.art.get_node("Head/Skin")
+	zap(b, 3, "missile")
+	var flashed := art_skin.material_override == EnemyLook.flash_mat()
+	await seconds(0.2)
+	check(flashed and art_skin.material_override == null, "looks: an art model flashes white when hit, and the flash ends (here in a cutscene)")
 	Enemy._art.erase("bulwark")
+	Enemy._art.erase("drone")
 	await clear()
 
 # ---------------------------------------------------------------- cost

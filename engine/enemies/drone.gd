@@ -54,6 +54,15 @@ func _look() -> void:
 	add_child(l)
 	global_position = _orbit_pos()
 
+## The generated ring is not under `look`, so an art model has to put it away
+## itself; if the model has a Node3D called "Ring", that is tumbled instead.
+func _bind() -> void:
+	if art:
+		_ring.visible = false
+		var r := art.find_child("Ring", true, false) as Node3D
+		if r:
+			_ring = r
+
 static func _shell(st: SurfaceTool) -> void:
 	EnemyLook.ball(st, Vector3.ZERO, Vector3(0.55, 0.55, 0.55), 8, 5)
 	EnemyLook.box(st, Vector3(0, 0.5, 0.1), Vector3(0.12, 0.3, 0.5))       # fins, top and bottom
