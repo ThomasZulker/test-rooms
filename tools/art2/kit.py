@@ -106,6 +106,7 @@ class Kit:
         self.bands = meta["bands"]
         self.u_m = meta["u_metres"]
         self.trim = prefix + "_trim"
+        self.suffix = ""     # "@bus" while circuit(True): lamps that belong to the room's switched circuit
         self.main, self.decal = Mesh(), Mesh()
         self.lights = []     # dicts for bake.py: kind, pos, color, energy, size, dir, spot
         self.fx = []         # anchors passed through to Godot (json): kind, pos, dir, params
@@ -116,10 +117,23 @@ class Kit:
     def m(self, name):
         """Material name: 'enamel' -> 'cr_enamel'; names with ':' or '_' prefix pass through."""
         if name == "trim":
-            return self.trim
-        if name.startswith(("glow", "decal", "glass", "fx", self.prefix + "_")):
+            return self.trim + self.suffix
+        if "@" in name:
             return name
-        return self.prefix + "_" + name
+        if name.startswith("decal"):
+            return name
+        if name.startswith(("glow", "glass", "fx", self.prefix + "_")):
+            return name + self.suffix
+        return self.prefix + "_" + name + self.suffix
+
+    def circuit(self, on=True):
+        """Lamps on the room's switched circuit (a nave's main bus, say). Geometry
+        emitted between circuit(True) and circuit(False) gets "@bus" materials: its
+        glow and its texture's lamp texels follow the circuit's level in the game
+        (Art2.set_zone), dark when the circuit is dead. Use it for lamp glass and
+        lit fittings only: every "@bus" material is one more draw call. Lights added
+        in between are tagged layer="bus": bake them as the "bus" layer (bake.py)."""
+        self.suffix = "@bus" if on else ""
 
     def _col(self, col):
         c = self.tint if col is None else col
@@ -529,11 +543,17 @@ class Kit:
         UV = [(u0, v1), (u1, v1), (u1, v0), (u0, v0)]
         self.emit(P, UV, [(0, 1, 2, 3)], mat, N=[n] * 4, col=col, target=self.decal)
 
-    def light(self, pos, color=(1.0, 0.8, 0.55), energy=100.0, size=0.2, kind="point", direction=None, spot=60.0, blend=0.5):
+    def light(self, pos, color=(1.0, 0.8, 0.55), energy=100.0, size=0.2, kind="point", direction=None, spot=60.0, blend=0.5, layer=None):
+        """A light for the bake. layer: None = the room's own lightmap; "bus" = the
+        switched circuit's layer (the default while circuit(True) is on)."""
+        if layer is None and self.suffix:
+            layer = self.suffix[1:]
         self.lights.append(dict(kind=kind, pos=list(map(float, pos)), color=list(color), energy=float(energy), size=float(size),
-                                dir=list(map(float, direction)) if direction is not None else None, spot=float(spot), blend=float(blend)))
+                                dir=list(map(float, direction)) if direction is not None else None, spot=float(spot), blend=float(blend), layer=layer))
 
     def anchor(self, kind, pos, direction=(0, 0, -1), **params):
+        """An effect anchor for Fx2. zone=i ties it to zone i of the room's circuit
+        (halo, blink, dust, lamp, shaft: they follow that zone's level)."""
         self.fx.append(dict(kind=kind, pos=list(map(float, pos)), dir=list(map(float, direction)), **params))
 
     def stats(self):

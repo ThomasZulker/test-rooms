@@ -74,6 +74,19 @@ static func door(d: Node3D) -> Node3D:
 			d.add_child(cs)
 	return art
 
+## Level (0 dead .. 1 full) of zone i of a room's switched light circuit, e.g.
+## one bay of the nave's main bus; i = -1 sets every zone. Called by the room's
+## own script whenever a level changes (and it may be called before the art is
+## loaded: the levels are kept on the room and applied by dress2).
+static func zone(room_root: Node, i: int, level: float) -> void:
+	if room_root == null:
+		return
+	var lv: Dictionary = room_root.get_meta("zone_levels", {})
+	lv[i] = level
+	room_root.set_meta("zone_levels", lv)
+	Art2.set_zone(room_root.get_node_or_null("Art2"), i, level)
+	Fx2.set_zone(room_root.get_node_or_null("Fx2") as Node3D, i, level)
+
 ## v2 art (tools/art2, scripts/art/art2.gd): assets/art2/rooms/<room>[_alarm].glb.
 ## The alarm state is its own model (rooms change shape when the ship goes down).
 static func dress2(room_id: String, room_root: Node3D, alarm: bool) -> bool:
@@ -97,7 +110,13 @@ static func dress2(room_id: String, room_root: Node3D, alarm: bool) -> bool:
 				mi.visible = false
 		if have == null:
 			holder.add_child(Art2.load_prop(prop))
-	Fx2.spawn(room_root, Art2.sidecar(name), alarm)
+	var fx := Fx2.spawn(room_root, Art2.sidecar(name), alarm)
+	# A switched light circuit starts dead; the room's script may already have set levels.
+	Fx2.set_zone(fx, -1, 0.0)
+	var lv: Dictionary = room_root.get_meta("zone_levels", {})
+	for zi: int in lv:
+		Art2.set_zone(art, zi, lv[zi])
+		Fx2.set_zone(fx, zi, lv[zi])
 	# The old game has no per-room environment table of its own: set the room's look here.
 	# (The reworked engine asks ArtEnv.preset() itself.)
 	if not ResourceLoader.exists("res://engine/world/world.gd") and room_root.is_inside_tree():

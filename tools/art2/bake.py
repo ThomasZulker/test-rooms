@@ -86,9 +86,10 @@ def _material(name, theme_dir, emit_strength):
     nt = m.node_tree
     bsdf = nt.nodes["Principled BSDF"]
     bsdf.inputs["Roughness"].default_value = 0.7
-    alb = os.path.join(theme_dir, name + "_albedo.png")
+    base = name.split("@")[0]            # "cr_trim@bus": same textures, lamps on the switched circuit
+    alb = os.path.join(theme_dir, base + "_albedo.png")
     if name.startswith("glow"):
-        parts = name.split("_")
+        parts = base.split("_")
         hx = parts[1] if len(parts) > 1 else "ffd9a0"
         col = tuple(int(hx[i:i + 2], 16) / 255.0 for i in (0, 2, 4))
         col = tuple(c ** 2.2 for c in col)
@@ -103,7 +104,7 @@ def _material(name, theme_dir, emit_strength):
         uvn.uv_map = "UVMap"
         nt.links.new(uvn.outputs["UV"], t.inputs["Vector"])
         nt.links.new(t.outputs["Color"], bsdf.inputs["Base Color"])
-        msk = os.path.join(theme_dir, name + "_mask.png")
+        msk = os.path.join(theme_dir, base + "_mask.png")
         if os.path.exists(msk) and emit_strength > 0:
             tm = nt.nodes.new("ShaderNodeTexImage")
             tm.image = bpy.data.images.load(msk)
@@ -232,7 +233,14 @@ def _bake(objs, lm_size, samples, name, out_path, blur):
 
 
 def build(kit, name, out_dir=None, size=2048, samples=96, world=(0.012, 0.016, 0.03), world_strength=1.0,
-          emit_strength=0.0, blur=1.1, variants=None, bounces=4, export=True, extra=None, casters=None):
+          emit_strength=0.0, blur=1.1, variants=None, bounces=4, export=True, extra=None, casters=None, circuit=None):
+    """circuit: a room with one switched light circuit (kit.circuit(), lights with
+    layer="bus"). Pass {"axis": (x, y, z), "from": a, "to": b, "zones": [c0, c1, ...]}:
+    the circuit's level is set per zone in the game (Art2.set_zone(root, i, level));
+    zones are points along the axis (metres, world space: dot(position, axis)), and
+    from..to is the stretch of the room the strip of levels covers. The room's own
+    lightmap is baked without the "bus" lights; they go into <name>_bus_lm.webp alone
+    (no sky light), and the game adds that layer times the level."""
     out_dir = out_dir or os.path.join(ROOT, "assets", "art2", "rooms")
     os.makedirs(out_dir, exist_ok=True)
     theme_dir = os.path.join(ROOT, "assets", "art2", kit.theme)
@@ -287,8 +295,14 @@ def build(kit, name, out_dir=None, size=2048, samples=96, world=(0.012, 0.016, 0
     w.use_nodes = True
     w.node_tree.nodes["Background"].inputs[0].default_value = (*world, 1)
     w.node_tree.nodes["Background"].inputs[1].default_value = world_strength
-    _lights(kit.lights)
+    bg = w.node_tree.nodes["Background"].inputs[1]
+    _lights([l for l in kit.lights if not l.get("layer")] if circuit else kit.lights)
     _bake(objs, lm_size, samples, name + "_lm", os.path.join(out_dir, name + "_lm.webp"), blur)
+    if circuit:
+        bg.default_value = 0.0
+        _lights([l for l in kit.lights if l.get("layer") == "bus"])
+        _bake(objs, lm_size, samples, name + "_bus_lm", os.path.join(out_dir, name + "_bus_lm.webp"), blur)
+        bg.default_value = world_strength
     for vname, fn in (variants or {}).items():
         res = fn(kit)
         _lights(res["lights"] if isinstance(res, dict) else res)
@@ -314,6 +328,9 @@ def build(kit, name, out_dir=None, size=2048, samples=96, world=(0.012, 0.016, 0
                                   export_lights=False, export_cameras=False, export_apply=False)
     side = dict(name=name, theme=kit.prefix, fx=kit.fx, colliders=[[list(map(float, c)), list(map(float, s))] for c, s in kit.colliders],
                 stats=kit.stats(), lightmap=[lm_size[0], lm_size[1]], variants=list((variants or {}).keys()))
+    if circuit:
+        side["circuit"] = {"layer": "bus", "axis": [float(v) for v in circuit["axis"]], "from": float(circuit["from"]), "to": float(circuit["to"]),
+                           "zones": [float(v) for v in circuit["zones"]]}
     if extra:
         side.update(extra)
     json.dump(side, open(os.path.join(out_dir, name + ".json"), "w"), indent=1)

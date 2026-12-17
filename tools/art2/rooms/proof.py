@@ -2,7 +2,9 @@
 with an anchor of every effect kind (scripts/art/fx2.gd).
     python3 tools/art2/rooms/proof.py [--samples 48] [--size 1024] [--only proof|proof_alarm]
     python3 tools/art2/rooms/proof.py --fx        rewrite only the "fx" lists of the sidecars (no bake)
-Builds two rooms: "proof" and "proof_alarm" (same walls; emergency light, beacons, fire, smoke).
+Builds three rooms: "proof", "proof_alarm" (same walls; emergency light, beacons, fire, smoke)
+and "proof_bus" (the lanterns are on a switched circuit, one zone per bay: the test room of
+kit.circuit() / bake.build(circuit=) / Art2.set_zone; view it with --zones=1 or --zones=1,0.5,0,1).
 """
 import json, math, os, sys
 import numpy as np
@@ -31,7 +33,7 @@ def vault_y(x):
     return SPRING + math.sqrt((HW + c) ** 2 - (abs(x) + c) ** 2)
 
 
-def make(alarm=False):
+def make(alarm=False, bus=False):
     k = Kit()
     # ---- floor: deck plates, a recessed centre grating between tread strips
     k.plane([(-HW, 0, 0), (-0.6, 0, 0), (-0.6, 0, -LEN), (-HW, 0, -LEN)], "deck", face_to=room_c)
@@ -78,9 +80,15 @@ def make(alarm=False):
         k.pipe([(0, top, z), (0, ly + 0.55, z)], r=0.018, band="brass", n=6, caps=None)
         # lantern: brass cap, glowing glass body, brass foot. In the alarm the mains are down: the glass is a dull ember.
         k.lathe((0, ly, z), [(0.02, 0.55), (0.16, 0.42), (0.19, 0.36)], [{"band": "brass"}, {"band": "rib_brass"}], smooth=[False], n=8)
+        k.circuit(bus)
         k.lathe((0, ly, z), [(0.17, 0.36), (0.2, 0.18), (0.15, 0.0)], {"mat": "glow_ff5a30_0.5" if alarm else "glow_ffc070_1.9", "vs": 1.0}, smooth=True, n=8)
+        k.circuit(False)
         k.lathe((0, ly, z), [(0.16, 0.0), (0.1, -0.06), (0.02, -0.16)], [{"band": "rib_brass"}, {"band": "brass"}], smooth=[False], n=8)
-        if alarm:
+        if bus:
+            k.light((0, ly + 0.15, z), color=(1.0, 0.72, 0.42), energy=190.0, size=0.25, layer="bus")
+            k.anchor("lamp", (0, ly + 0.18, z), color=WARM, energy=1.6, range=7.0, zone=i)
+            k.anchor("halo", (0, ly + 0.18, z), color=WARM, size=1.5, zone=i)
+        elif alarm:
             k.light((0, ly + 0.15, z), color=(1.0, 0.35, 0.18), energy=16.0, size=0.25)
             k.anchor("lamp", (0, ly + 0.18, z), color=[1.0, 0.35, 0.18], energy=0.3, range=5.0, flicker=0.5)
             k.anchor("halo", (0, ly + 0.18, z), color=[1.0, 0.35, 0.18], size=0.8, energy=0.45)
@@ -211,13 +219,15 @@ def write_fx(k, name):
 
 
 if __name__ == "__main__":
-    for name, alarm in (("proof", False), ("proof_alarm", True)):
+    for name, alarm in (("proof", False), ("proof_alarm", True), ("proof_bus", False)):
         if ONLY and ONLY != name:
             continue
-        k = make(alarm)
+        bus = name == "proof_bus"
+        k = make(alarm, bus)
         print(name, k.stats()["main_tris"], "tris", len(k.fx), "anchors")
         if "--fx" in args:
             write_fx(k, name)
         elif "--nobake" not in args:
             from bake import build
-            build(k, name, size=SIZE, samples=SAMPLES, world=(0.004, 0.007, 0.016))
+            cir = {"axis": (0, 0, -1), "from": 0.0, "to": LEN, "zones": [(i + 0.5) * BAY for i in range(NB)]} if bus else None
+            build(k, name, size=SIZE, samples=SAMPLES, world=(0.004, 0.007, 0.016), circuit=cir)

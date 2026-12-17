@@ -8,6 +8,7 @@ extends Node3D
 ##   --out=DIR  --tag=NAME  images are DIR/NAME_<i>.png (default /tmp/view, room or prop name)
 ##   --fog=DENSITY  --ambient=r,g,b,energy  --bg=r,g,b  --time=SECONDS (run that long before the shots)
 ##   --script=res://path.gd   attach a script to a Node3D child (custom setups: fx tests, space, visor)
+##   --zones=L | --zones=l0,l1,...   level(s) of the room's switched light circuit (default 0: dead)
 func _ready() -> void:
 	var args := OS.get_cmdline_user_args()
 	var room := ""
@@ -22,6 +23,7 @@ func _ready() -> void:
 	var amb := Color(0.3, 0.42, 0.5)
 	var amb_e := 0.3
 	var bg := Color(0.004, 0.006, 0.012)
+	var zones := PackedStringArray()
 	for a in args:
 		if a.begins_with("--room="):
 			room = a.substr(7)
@@ -44,6 +46,8 @@ func _ready() -> void:
 		elif a.begins_with("--bg="):
 			var f := a.substr(5).split(",")
 			bg = Color(float(f[0]), float(f[1]), float(f[2]))
+		elif a.begins_with("--zones="):
+			zones = a.substr(8).split(",")
 		elif a == "--studio":
 			studio = true
 		else:
@@ -67,8 +71,15 @@ func _ready() -> void:
 	we.environment = env
 	add_child(we)
 	if room != "":
-		add_child(Art2.load_room(room))
-		Fx2.spawn(self, Art2.sidecar(room), room.ends_with("_alarm"))
+		var art := Art2.load_room(room)
+		add_child(art)
+		var fx := Fx2.spawn(self, Art2.sidecar(room), room.ends_with("_alarm"))
+		for i in zones.size():
+			var zi := -1 if zones.size() == 1 else i
+			Art2.set_zone(art, zi, float(zones[i]))
+			Fx2.set_zone(fx, zi, float(zones[i]))
+		if zones.is_empty():
+			Fx2.set_zone(fx, -1, 0.0)
 	if studio:
 		var floor_mi := MeshInstance3D.new()
 		var pm := PlaneMesh.new()
