@@ -518,6 +518,8 @@ func _frame(delta: float) -> void:
 		visor.refresh()
 
 func _tick(delta: float) -> void:
+	if msg_shown == "" and msg_t > 0.0 and msg != "":
+		msg_shown = msg           # a script wrote msg and msg_t itself (old code did)
 	msg_t = maxf(msg_t - delta, 0.0)
 	if not msg_queue.is_empty() and msg_t <= MSG_TIME - MSG_MIN:
 		msg_shown = msg_queue.pop_front()

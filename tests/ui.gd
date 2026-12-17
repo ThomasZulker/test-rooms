@@ -125,6 +125,11 @@ func hud_api(look: String) -> void:
 	s0 = hud.spin
 	check(await until(func(): return hud.msg_shown == "", 300), "the line expires" + tag)
 	near(hud.spin - s0, hud.MSG_TIME - 0.3, 0.15, "after its time" + tag)
+	hud.msg = "WRITTEN DIRECTLY"
+	hud.msg_t = 0.4
+	await pframes(3)
+	check(hud.msg_shown == "WRITTEN DIRECTLY", "a script that writes msg and msg_t itself still gets its line" + tag)
+	check(await until(func(): return hud.msg_shown == "", 60), "for the time it set" + tag)
 
 	# ---- nothing going on: the visor keeps its picture
 	if visor:
