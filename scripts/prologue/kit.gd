@@ -302,6 +302,13 @@ func stairs(a: Vector3, b: Vector3, w: float, tag := "plate") -> void:
 	var up := side.cross(d.normalized()).normalized()
 	var rb2 := Basis(side, up, -d.normalized())
 	_col_box((a + b) / 2.0 - up * 0.15, rb2, Vector3(w, 0.3, d.length()))
+	# ...and closed sides and back, so nobody walks in under the steps.
+	var foot := Vector3(b.x, a.y, b.z)
+	for sx: float in [-1.0, 1.0]:
+		var off := side * (sx * w / 2.0)
+		_tris.append_array([o + a + off, o + b + off, o + foot + off])
+	var hw := side * (w / 2.0)
+	_tris.append_array([o + b - hw, o + b + hw, o + foot + hw, o + b - hw, o + foot + hw, o + foot - hw])
 	_map(a + run / 2.0, Vector3(maxf(absf(run.x), w), 0.3, maxf(absf(run.z), w)))
 	_rec("stairs", {"a": _w(a), "b": _w(b), "w": w, "tag": tag})
 

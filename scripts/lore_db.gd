@@ -4,7 +4,7 @@ class_name LoreDB
 ## the story bible's lore is written in.
 ## Categories show in the logbook in this order.
 
-const CATEGORIES := ["Pre-Flood Journals", "Iconoclast Logs", "Crusader Records", "Martyrs", "Creatures", "Research"]
+const CATEGORIES := ["Bounty Ledger", "Pre-Flood Journals", "Iconoclast Logs", "Crusader Records", "Martyrs", "Creatures", "Research"]
 
 const ENTRIES := {
 	"journal_believer_1": {"cat": "Pre-Flood Journals", "title": "Journal: The Lamp-Keeper",
@@ -30,8 +30,11 @@ const ENTRIES := {
 		"text": "[PLACEHOLDER] An icon scraped from its board. Soot and tool marks. Whoever did this was thorough, and not in a hurry."},
 }
 
+## The prologue's entries live with the prologue (scripts/prologue/lore.gd).
+const ProLore := preload("res://scripts/prologue/lore.gd")
+
 static func has(id: String) -> bool:
-	return ENTRIES.has(id)
+	return ENTRIES.has(id) or ProLore.ENTRIES.has(id)
 
 static func entry(id: String) -> Dictionary:
-	return ENTRIES.get(id, {})
+	return ENTRIES.get(id, ProLore.ENTRIES.get(id, {}))

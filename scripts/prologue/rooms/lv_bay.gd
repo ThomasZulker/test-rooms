@@ -56,7 +56,7 @@ static func build(rb: RefCounted) -> void:
 	k.sec("well")
 	k.floor_rect(-12, 12, 14.5, 39, -5.0, "hull")
 	k.box(Vector3(0, -2.75, 14.25), Vector3(24, 4.5, 0.5), "hull")
-	k.box(Vector3(0, -2.6, 39.25), Vector3(24, 4.8, 0.5), "hull")                      # sill under the bay mouth
+	k.box(Vector3(0, -4.4, 39.25), Vector3(24, 1.2, 0.5), "hull")                      # low sill under the bay mouth: the planet shows over it
 	k.column(Vector3(PAD.x, -5, PAD.z), 2.4, 4.5, 8, "hull")
 	for a in 4:                                                                       # cradle arms under the pad
 		var d := Vector3(cos(a * PI / 2 + PI / 4), 0, sin(a * PI / 2 + PI / 4))
@@ -100,7 +100,7 @@ static func build(rb: RefCounted) -> void:
 	k.vault(Vector3(0, 0, 1), Vector3(0, 0, 39), 24.0, 6.0, 7.0, 6.34)
 	k.arch(Vector3(0, 0, 39.2), Vector3(0, 0, 1), 24.0, 6.0, 7.0, 1.0, 1.2, "hull")
 	k.blocker(Vector3(0, 4, 39.6), Vector3(26, 19, 0.6))                              # the air field holds you too
-	k.quad("field", Vector3(-12, -0.2, 39.3), Vector3(12, -0.2, 39.3), Vector3(12, 13, 39.3), Vector3(-12, 13, 39.3), Vector3(0, 0, -1))
+	k.quad("field", Vector3(-12, -3.8, 39.3), Vector3(12, -3.8, 39.3), Vector3(12, 13, 39.3), Vector3(-12, 13, 39.3), Vector3(0, 0, -1))
 	k.anchor("vista", Vector3(0, 3, 39), Vector3(0.25, -0.35, 1.0), "bay mouth: stars, the planet below and ahead")
 	k.anchor("window", Vector3(0, 6, 39.3), Vector3(0, 0, -1), "air field across the bay mouth, faint shimmer")
 	T.space(k, Vector3(0.25, -0.38, 1.0))
@@ -122,8 +122,9 @@ static func build(rb: RefCounted) -> void:
 	# The heirloom lamp, on its shelf inside the gunship's hatch (story bible: scannable).
 	var lamp_at := PAD + Vector3(0.9, 1.9, 4.2)
 	T.spot(k, lamp_at + Vector3(0, 0, 0.25), "hunter_lamp")
-	BeamFX.sprite(k.root, Color(1.0, 0.72, 0.35, 0.9), 0.22).position = k.o + lamp_at
-	Util.light(k.root, k.o + lamp_at, Color(1.0, 0.7, 0.4), 0.5, 3.0)
+	var lamp: Node3D = T.glint(k, lamp_at, Color(1.0, 0.72, 0.35, 0.9), 0.22)
+	lamp.name = "HeirloomLamp"
+	Util.light(lamp, Vector3.ZERO, Color(1.0, 0.7, 0.4), 0.5, 3.0)
 	# The hatch: three seals and the bay console (either order).
 	var check := func():
 		var left := 0
@@ -149,23 +150,19 @@ static func build(rb: RefCounted) -> void:
 	if not esc:
 		for p in [Vector3(2.6, 0, 12.6), Vector3(3.8, 0, 12.9), Vector3(3.1, 1.1, 12.7), Vector3(-5.2, 0, 8.6), Vector3(-6.4, 0, 8.9), Vector3(8.0, -5, 30.0), Vector3(6.8, -5, 30.6)]:
 			T.crate(k, p)
-		_shuttle(k)
 	else:
 		for p in [Vector3(-4, 0, 7), Vector3(7.5, 0, 10.5), Vector3(-9, -5, 24)]:
-			BeamFX.emitter(k.root, k.o + p, PackedVector3Array([Vector3(-0.5, 0, 0), Vector3(0.5, 0, 0.2), Vector3(0, 0, -0.5)]), "spark", 36, 0.9, Vector3(0, 2.6, 0), Vector2(0.4, 0.9),
-				PackedColorArray([Color(1.0, 0.9, 0.5, 1.0), Color(1.0, 0.45, 0.1, 0.9), Color(0.4, 0.08, 0.02, 0.0)]))
-			k.lamp(p + Vector3(0, 1.2, 0), Color(1.0, 0.45, 0.15), 1.2, 7)
+			T.fire(k, p, 1.0, true)
+	if not g.flag("lv_taken"):
+		_shuttle(k)        # the Order's courier leaves with Cade
 	k.finish()
 
 ## The Order's courier, hung by its back from the roof cradle on the port
 ## side of the well (CLAUDE PROPOSAL look: black iron, one brass dome, no
 ## markings at all). Scripted so the director can send it away.
 static func _shuttle(k) -> void:
-	var n := Node3D.new()
-	n.name = "OrderShuttle"
-	n.position = k.o + Vector3(-7.2, 7.3, 28.5)
+	var n: Node3D = T.dyn(k, "OrderShuttle", Vector3(-7.2, 7.3, 28.5))      # scripted: it flies away
 	n.rotation = Vector3(0.0, 0.12, 0.0)
-	k.root.add_child(n)
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var fwd := Transform3D(Basis(), Vector3.ZERO)       # lathe axis = local z (nose toward +z, the bay mouth)
