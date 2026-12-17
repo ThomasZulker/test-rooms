@@ -7,7 +7,7 @@ extends Control
 ## goes back, left / right changes a value (hold to keep changing).
 ## Pages: main | map | book | entry | tuning | options | quit.
 
-const HS := preload("res://engine/ui/hud_skin.gd")
+const HS := preload("res://engine/ui/hud_plain.gd")
 const Kit := preload("res://engine/ui/ui_kit.gd")
 const MapScript := preload("res://engine/ui/map.gd")
 

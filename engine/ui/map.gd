@@ -5,7 +5,7 @@ extends Control
 ## or orange (missile) with a lock mark while their story flag is not set.
 ## Stick pans, RT / LT zoom in and out. It opens fitted to the area.
 
-const HS := preload("res://engine/ui/hud_skin.gd")
+const HS := preload("res://engine/ui/hud_plain.gd")
 const Kit := preload("res://engine/ui/ui_kit.gd")
 
 var embedded := false         # inside the pause screen, which handles B

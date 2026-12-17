@@ -3,7 +3,7 @@ extends Control
 ## option, and which controller is connected. D-pad or stick to move, A to
 ## choose. Entries that have nothing behind them yet are left out.
 
-const HS := preload("res://engine/ui/hud_skin.gd")
+const HS := preload("res://engine/ui/hud_plain.gd")
 const Kit := preload("res://engine/ui/ui_kit.gd")
 const PROLOGUE := "res://scripts/prologue/boot.gd"
 const SHOWCASE := "res://showcase.tscn"

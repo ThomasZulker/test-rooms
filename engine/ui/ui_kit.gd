@@ -1,5 +1,5 @@
 ## Shared drawing for the menu screens (pause, map, title): button hints and
-## the screen backdrop. Colours and fonts come from HudSkin.
+## the screen backdrop. Colours and fonts come from HudPlain.
 
 static var _pills := {}
 

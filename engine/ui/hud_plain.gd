@@ -1,17 +1,14 @@
-class_name HudSkin
-## The look of the HUD and the menu screens in one place: every colour, font
-## and optional texture they use. Screens read HudSkin.current() when they
-## start and never hard-code a colour.
+class_name HudPlain
+## The plain look of the HUD and the base palette of the menu screens: every
+## colour, font and optional texture they use, as one dictionary. Screens read
+## HudPlain.current() when they start and never hard-code a colour.
 ##
-## Art changes the look without touching engine code: if
-## res://scripts/art/hud_skin.gd exists and has
-##     static func skin() -> Dictionary
-## its values replace the defaults below, key by key. Fonts and textures may
-## be given as resources or as res:// paths; colours as Color or "#rrggbbaa".
-## Unknown keys and wrong types are skipped with a warning. Every key is
-## described in docs/ENGINE.md, "HUD skin".
-
-const ART := "res://scripts/art/hud_skin.gd"
+## The art team's visor is its own class (HudSkin, scripts/art/hud_skin.gd);
+## engine/ui/hud_visor.gd draws the HUD with it. This file is what is left
+## when that skin is switched off ("Visor: Plain") or its files are missing.
+## While the art skin is there, UiKit.palette() lays its fonts and colours
+## over these defaults so every screen is one family.
+## Unknown keys and wrong types in an overlay are skipped with a warning.
 
 const DEFAULTS := {
 	# ---- fonts (null = the engine's fallback font)
@@ -50,36 +47,28 @@ const DEFAULTS := {
 
 static var _current := {}
 
-## The skin in use: the defaults with the art file's values on top. Built once.
+## The skin in use. Built once: the defaults, with `over` (see
+## UiKit.palette()) on top.
 static func current() -> Dictionary:
 	if _current.is_empty():
-		_current = overlay(DEFAULTS, _art())
+		_current = DEFAULTS.duplicate()
 	return _current
 
-## Forget the cached skin (after the art file changed).
+## Replace the skin in use by the defaults with `over` on top.
+static func use(over: Dictionary) -> Dictionary:
+	_current = overlay(DEFAULTS, over)
+	return _current
+
+## Forget the cached skin.
 static func reload() -> void:
 	_current = {}
-
-static func _art() -> Dictionary:
-	if not ResourceLoader.exists(ART):
-		return {}
-	var scr = load(ART)
-	if not (scr is Script):
-		return {}
-	for m: Dictionary in scr.get_script_method_list():
-		if m.name == "skin":
-			var d = scr.call("skin")
-			if d is Dictionary:
-				return d
-			push_warning("HudSkin: skin() in %s must return a Dictionary" % ART)
-	return {}
 
 ## base with the values of over on top. Paths are loaded, types are checked.
 static func overlay(base: Dictionary, over: Dictionary) -> Dictionary:
 	var out := base.duplicate()
 	for k in over:
 		if not base.has(k):
-			push_warning("HudSkin: unknown key '%s'" % k)
+			push_warning("HudPlain: unknown key '%s'" % k)
 			continue
 		var v = over[k]
 		var was = DEFAULTS.get(k)
@@ -103,7 +92,7 @@ static func overlay(base: Dictionary, over: Dictionary) -> Dictionary:
 		if ok:
 			out[k] = v
 		else:
-			push_warning("HudSkin: bad value for '%s'" % k)
+			push_warning("HudPlain: bad value for '%s'" % k)
 	return out
 
 ## A font of the skin; "font" (and then the engine's fallback) stands in for a missing one.

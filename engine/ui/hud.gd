@@ -10,12 +10,12 @@ extends Control
 ##   warn(text)                    warning line while called every frame
 ##   show_scan(title, body), hide_scan(), scan_title
 ##
-## Every colour, font and texture comes from HudSkin (engine/ui/hud_skin.gd).
+## Every colour, font and texture of the plain look comes from HudPlain (engine/ui/hud_plain.gd).
 ## Two layers: marks that sit on the world (reticle, lock ring, scan points)
 ## are drawn where they are; everything else is the helmet and lags a little
 ## behind turning and landing (T.hud_lag, 0 = off).
 
-const HS := preload("res://engine/ui/hud_skin.gd")
+const HS := preload("res://engine/ui/hud_plain.gd")
 
 const DIG := ["0", "1", "2", "3", "4", "5", "6", "7", "8", "9"]
 const DIRS := [Vector2(0, -1), Vector2(1, 0), Vector2(0, 1), Vector2(-1, 0)]      # up, right, down, left
@@ -181,7 +181,7 @@ func _ready() -> void:
 		_beam_col.append(b.color)
 	apply_skin()
 
-## Take the look from a skin dictionary (default: HudSkin.current()).
+## Take the look from a skin dictionary (default: HudPlain.current()).
 func apply_skin(s := {}) -> void:
 	skin = HS.current() if s.is_empty() else s
 	c_main = skin.main
