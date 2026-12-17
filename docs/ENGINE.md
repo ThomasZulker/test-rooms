@@ -13,6 +13,7 @@ engine/            the runtime
   state.gd         autoload State: flags, counters, taken things, scans, map
   tweaks.gd        autoload T: every feel number, with its source
   save.gd          SaveGame (one slot, version 2)
+  cutscene.gd      Cutscene: scripted camera, subtitles, skip
   world/           RoomDef, RoomDB, RoomBuilder, WorldLoader
   player/          Player, Targeting, shot, bomb
   entities/        Ent (registry), Hit, door, and every placeable thing
@@ -20,7 +21,7 @@ engine/            the runtime
   ui/              hud, pause, map, menu
 world/<area>/<room>.gd   content: one file per room
 scripts/           shared helpers (Util, Looks, Props, BeamFX, MeshGen, Arm3D,
-                   BallModel, Shrine, LoreDB, Cutscene, Controls, Perf) and
+                   BallModel, Shrine, LoreDB, Controls, Perf) and
                    other threads' code (scripts/art, scripts/prologue)
 tests/             headless tests, one scene per system (tests/lib/test_base.gd)
 ```
@@ -263,6 +264,36 @@ grapple, varia, deep` (Deep Suit: normal movement under water), `double_jump`.
 while it keeps being called each frame, e.g. "HEAT DAMAGE"),
 `show_scan(title, body)`, `hide_scan()`.
 Lock and scan markers are drawn at `player.tpos(target)` (= `aim_pos()`).
+
+## Cutscenes
+
+`Cutscene` (`engine/cutscene.gd`) plays a list of steps with its own camera,
+letterbox bars and subtitles. The step format is the one the old
+`scripts/cutscene3d.gd` had, so old scene scripts run unchanged.
+
+```gdscript
+var cs := Cutscene.new()
+add_child(cs)                          # anywhere under the game, e.g. the director
+await cs.play([
+	{"cam": [Vector3(4, 3, 4), Vector3(0, 1, 0)]},                  # cut: [position, look at]
+	{"say": "Hold the line.", "who": "WARDEN", "t": 2.5},           # subtitle, waits t (default 3)
+	{"move": [Vector3(-4, 2, 4), Vector3(0, 1, 0)], "t": 2.0},      # glide there over t (default 2)
+	{"call": func(): Game.inst.set_flag("door_blown")},             # run code
+	{"wait": 0.5},
+])
+```
+
+or `await Cutscene.run(steps)`, which makes the node and frees it afterwards.
+A step may carry several keys: `move` together with `say` glides while the
+line shows. While a scene runs, `Game.inst.player.cutscene` is true (no input,
+no damage, no pause menu), the HUD is hidden and the scene's `cam` is current;
+all three are put back at the end, also if the node is freed in mid-scene.
+Holding B for 0.8 s skips: camera moves and lines are dropped, but every
+`call` that is left still runs, in order, so the world ends up as the scene
+would have left it. Put world changes in `call` steps, not after the `await`,
+if they must not be lost to a skip. Readable while it plays: `running`,
+`skipped`, `line`, `who`, `cam`; signal `finished`. The scene stops with the
+game when it is paused (scan results). Tested by `tests/cutscene.gd`.
 
 ## Tuning
 
