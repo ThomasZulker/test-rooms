@@ -9,6 +9,8 @@ const CHARGE_SPEED := 4.5
 const SEE_RANGE := 10.0
 const LEVEL := 2.0            # only reacts to a hunter within this height of its feet
 const REAR_TIME := 0.45       # the tell
+const REAR_ANGLE := 0.45      # radians the front lifts at the end of the tell
+const HIND_FOOT := Vector2(0.4, 0.52)   # hind feet: metres below the origin, metres behind it
 const AI := {
 	"patrol": [["rear", ["timer", 0.6], ["see", SEE_RANGE], ["level", LEVEL]]],
 	"rear": [["charge", ["timer", REAR_TIME]]],
@@ -79,7 +81,7 @@ func st_rear(delta: float) -> void:
 	var k := state_t / REAR_TIME
 	tell(k)
 	walk(Vector3.ZERO, delta)
-	_pose(to_pl, 0.45 * sin(k * PI * 0.5), delta)
+	_pose(to_pl, REAR_ANGLE * sin(k * PI * 0.5), delta)
 
 func st_charge_enter() -> void:
 	contact_on = true
@@ -92,6 +94,10 @@ func st_charge(delta: float) -> void:
 func st_charge_exit() -> void:
 	contact_on = false
 
+## Rearing turns the model about its hind feet (0.52 m behind the origin,
+## 0.4 m below it), so they stay on the floor instead of sinking into it.
 func _pose(dir: Vector3, rear: float, delta: float) -> void:
 	face(dir, 10.0, delta)
-	model.rotation.x = move_toward(model.rotation.x, rear, delta * 3.0)
+	var a := move_toward(model.rotation.x, rear, delta * 3.0)
+	model.rotation.x = a
+	model.position.y = HIND_FOOT.y * sin(a) - HIND_FOOT.x * (1.0 - cos(a)) if a != 0.0 else 0.0

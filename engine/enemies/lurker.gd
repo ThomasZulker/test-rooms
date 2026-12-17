@@ -11,6 +11,7 @@ const WAKE_RANGE := 4.5       # hunter this close (along the ground): it comes o
 const KEEP_RANGE := 6.5       # it keeps striking while the hunter is within this
 const RISE := 1.3             # metres the head stands out of the surface
 const SUNK := 0.25            # metres the head sits inside the surface while hidden
+const CAP_SHOWS := 0.2        # metres of the cap that stand out of the surface then (the cap is 0.45 tall)
 const EMERGE_TIME := 0.5
 const COIL_TIME := 0.45       # the tell
 const LUNGE_SPEED := 16.0
@@ -101,6 +102,11 @@ func is_lockable() -> bool:
 
 func _vulnerable() -> bool:
 	return exposed
+
+## Sealed in, the head sits SUNK below the surface: the scan marker (and the
+## scan visor's line of sight) go to the part of the cap that shows above it.
+func aim_pos() -> Vector3:
+	return global_position if exposed else home + _up * CAP_SHOWS * 0.5
 
 ## The hunter is within `a` metres along the ground and inside its strike reach in height.
 func t_near(a: float) -> bool:
