@@ -389,15 +389,22 @@ func warden() -> void:
 # ---------------------------------------------------------------- lurker
 func lurker() -> void:
 	# Hidden: sealed, no lock, no damage. Only the Scan Visor picks it out.
-	stand(Vector3(0, 0.05, 6), Vector3(0, 0.1, -4))
+	stand(Vector3(0, 0.05, 5), Vector3(0, 0.1, -4))
 	var l := spawn("lurker", Vector3(0, 0, -4))
 	await seconds(0.5)
-	check(l.state == &"hidden" and not l.exposed, "lurker: waits hidden while the hunter is 10 m away")
+	check(l.state == &"hidden" and not l.exposed, "lurker: waits hidden while the hunter is 9 m away")
+	# Look straight at the cap and hold the view there (out of a cutscene the
+	# pitch levels itself, and the cap on the floor leaves the scan box).
+	p.cutscene = true
+	stand(Vector3(0, 0.05, 5), l.aim_pos())
+	await frames(3)
+	check(l.aim_pos().y > 0.0 and l.aim_pos().y < 0.2, "lurker: hidden, its aim point is on the part of the cap above the floor (y %.2f)" % l.aim_pos().y)
 	check(not l.is_lockable() and Targeting.pick(p, false) == null, "lurker: hidden, the Combat Visor cannot lock on to it")
 	p.visor = "scan"
 	await frames(2)
 	check(l.is_lockable() and Targeting.pick(p, true) == l, "lurker: the Scan Visor still finds it")
 	p.visor = "combat"
+	p.cutscene = false
 	var leaked := []
 	for k: String in ALL_HITS:
 		if zap(l, 3, k) != 0 or zap(l, 4, k, true) != 0:
@@ -456,6 +463,13 @@ func swarm() -> void:
 	await frames(2)
 	stand(Vector3(0, 0.05, 4), s.aim_pos())
 	await targetable("swarm", s)
+	# The flock notes its nearest member as it flies, and it does nothing in a
+	# cutscene: let it fly a moment (blind, so it keeps circling) before asking.
+	s.sense_range = 0.0
+	p.cutscene = false
+	await frames(4)
+	p.cutscene = true
+	check(s.state == &"circle", "swarm: blind, it keeps circling")
 	var nearest := INF
 	for i in s.n:
 		nearest = minf(nearest, s.member_pos(i).distance_to(p.body_center()))
@@ -604,19 +618,36 @@ func looks() -> void:
 	note(", ".join(report))
 	# The art team's model replaces the generated one when its scene exists.
 	var model := Node3D.new()
-	var head := Node3D.new()
-	head.name = "Head"
-	model.add_child(head)
-	head.owner = model
+	var joints := {}
+	for jn: String in ["Head", "Ring"]:
+		joints[jn] = Node3D.new()
+		joints[jn].name = jn
+		model.add_child(joints[jn])
+		joints[jn].owner = model
+	var skin := MeshInstance3D.new()
+	skin.name = "Skin"
+	skin.mesh = EnemyLook.mesh("test_skin", func(st: SurfaceTool): EnemyLook.box(st, Vector3.ZERO, Vector3.ONE))
+	joints["Head"].add_child(skin)
+	skin.owner = model
 	var scene := PackedScene.new()
 	scene.pack(model)
 	model.free()
 	Enemy._art["bulwark"] = scene
+	Enemy._art["drone"] = scene
 	var b := spawn("bulwark", Vector3(0, 0, -3))
+	var d := spawn("drone", Vector3(3, 2, -3))
 	await frames(1)
 	check(b.art != null and not b.look.visible and b._head == b.art.get_node("Head"),
 		"looks: an art scene for the kind replaces the generated model, and its named joints are driven")
+	check(d.art != null and d._ring == d.art.get_node("Ring") and d.find_children("*", "MeshInstance3D", true, false).all(func(m): return not m.is_visible_in_tree() or d.art.is_ancestor_of(m)),
+		"looks: with an art model nothing of the generated drone still shows, and the art's Ring is the one tumbled")
+	var art_skin: MeshInstance3D = b.art.get_node("Head/Skin")
+	zap(b, 3, "missile")
+	var flashed := art_skin.material_override == EnemyLook.flash_mat()
+	await seconds(0.2)
+	check(flashed and art_skin.material_override == null, "looks: an art model flashes white when hit, and the flash ends (here in a cutscene)")
 	Enemy._art.erase("bulwark")
+	Enemy._art.erase("drone")
 	await clear()
 
 # ---------------------------------------------------------------- cost

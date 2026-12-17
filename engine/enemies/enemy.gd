@@ -194,16 +194,26 @@ func _load_art() -> void:
 	if scene:
 		_use_art(scene)
 
-## The art team's model replaces the generated one. If it has an
-## AnimationPlayer, the animation named like the state is played on entry; if
-## its root has set_tell(k), wind-ups call it with 0..1.
+## The art team's model replaces the generated one (docs/ENEMIES.md, "Art
+## models"). If it has an AnimationPlayer, the animation named like the state
+## is played on entry; if its root has set_tell(k), wind-ups call it with
+## 0..1; its meshes flash white when hit and turn pale when frozen like the
+## generated parts do.
 func _use_art(scene: PackedScene) -> void:
-	art = scene.instantiate() as Node3D
+	var inst := scene.instantiate()
+	art = inst as Node3D
 	if art == null:
+		inst.free()
 		return
 	model.add_child(art)
 	look.visible = false
 	_anim = art.get_node_or_null("AnimationPlayer") as AnimationPlayer
+	var meshes := art.find_children("*", "MeshInstance3D", true, false)
+	if art is MeshInstance3D:
+		meshes.append(art)
+	for mi: MeshInstance3D in meshes:
+		_parts.append(mi)
+		_part_mats.append(mi.material_override)
 
 func add_sphere(r: float, at := Vector3.ZERO) -> CollisionShape3D:
 	var sh := SphereShape3D.new()
@@ -423,14 +433,14 @@ func _physics_process(delta: float) -> void:
 		pl = Ent.player()
 		if pl == null:
 			return
+	if hit_t > 0.0:               # the hit flash ends even if a cutscene has begun
+		hit_t -= delta
+		if hit_t <= 0.0:
+			_tint()
 	if pl.cutscene or pl.dead:
 		vel = Vector3.ZERO
 		return
 	var before := global_position
-	if hit_t > 0.0:
-		hit_t -= delta
-		if hit_t <= 0.0:
-			_tint()
 	to_pl = pl.body_center() - aim_pos()
 	pl_dist = to_pl.length()
 	if sense_range > 0.0:
@@ -521,8 +531,11 @@ func walk(want: Vector3, delta: float, accel := 20.0) -> void:
 		if _edge_t <= 0.0 or dir.dot(_edge_dir) < 0.8:
 			_edge_t = EDGE_EVERY
 			_edge_dir = dir
-			var from := global_position + dir * 0.9
-			_edge_ok = not ray(from, from + Vector3(0, -foot_h - 0.6, 0)).is_empty()
+			# From 0.4 m above the soles to 0.6 m below them. It must start above
+			# the floor: a ray that starts on or in a surface does not hit it
+			# (a kind whose origin is at its soles never found the floor).
+			var from := global_position + dir * 0.9 + Vector3(0, 0.4 - foot_h, 0)
+			_edge_ok = not ray(from, from + Vector3(0, -1.0, 0)).is_empty()
 		if not _edge_ok:
 			want = Vector3.ZERO
 			blocked = true
