@@ -89,7 +89,7 @@ func data() -> void:
 					if deep > DOOR_THICK:
 						clash.append("%s/%s by %.1f m" % [ids[i], ids[j], deep])
 	check(clash.is_empty(), "no two rooms' bounds overlap by more than a door's thickness " + (str(clash) if not clash.is_empty() else ""))
-	# The loop.s doors, where the first version of the test rooms had them.
+	# The loop's doors, where the first version of the test rooms had them.
 	var want := {"D1": ["hall", "passage", Vector3(-23, 0, 12), "x", "beam"], "D2": ["passage", "shaft", Vector3(-47, 0, -20), "z", "beam"],
 		"D3": ["shaft", "chasm", Vector3(-41, 21, -28), "x", "beam"], "D4": ["chasm", "descent", Vector3(31, 21, -30), "x", "beam"],
 		"D5": ["descent", "hall", Vector3(23, 0, 16), "x", "missile"], "D6": ["hall", "tomb", Vector3(7, 0, 23), "z", "beam"]}
