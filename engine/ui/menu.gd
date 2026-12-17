@@ -1,17 +1,22 @@
 extends Control
-## Title screen: Continue, New Game, Test hub, Art showcase, the free-look
-## and visor options, and which controller is connected. D-pad or stick to
-## move, A to choose. Entries that have nothing behind them yet are left out.
-## Same palette and pieces as the pause screen (UiKit).
+## Title screen: Continue (when there is a save), New Game (when the prologue
+## is in the build), Test hub, the free-look and visor options, and which
+## controller is connected. D-pad or stick to move, A to choose.
+## Choosing a game entry sets Game.boot and changes to game.tscn:
+##   Continue {"load": true}, New Game the prologue's boot(), Test hub {}.
+## The build tag (bottom right) is the first line of res://build.txt, when
+## that file is in the build. Same palette and pieces as the pause screen.
 
 const HS := preload("res://engine/ui/hud_plain.gd")
 const Kit := preload("res://engine/ui/ui_kit.gd")
 const PROLOGUE := "res://scripts/prologue/boot.gd"
-const SHOWCASE := "res://showcase.tscn"
+const BUILD_FILE := "res://build.txt"
 const GAME := "res://game.tscn"
 
 var buttons: Array[Button] = []
-var ids: Array[String] = []   # continue, new, hub, showcase, invert, visor: one per button
+var ids: Array[String] = []   # continue, new, hub, invert, visor: one per button
+var build_tag := ""           # first line of BUILD_FILE ("" = no file: nothing is shown)
+var go_to_game := true        # tests turn this off: Game.boot is set, the scene stays
 var pad_label: Label
 var frames_drawn := 0
 var skin := {}
@@ -44,6 +49,7 @@ func _ready() -> void:
 	f_label.spacing_glyph = 2
 	_empty.content_margin_left = 44
 	_empty.content_margin_right = 20
+	build_tag = read_build_tag(BUILD_FILE)
 
 	var box := VBoxContainer.new()
 	box.anchor_left = 0.5
@@ -58,18 +64,10 @@ func _ready() -> void:
 	add_child(box)
 
 	if SaveGame.exists():
-		_button(box, "continue", "CONTINUE", func():
-			Game.boot = {"load": true}
-			get_tree().change_scene_to_file(GAME))
+		_button(box, "continue", "CONTINUE", func(): _start({"load": true}))
 	if ResourceLoader.exists(PROLOGUE):
-		_button(box, "new", "NEW GAME", func():
-			Game.boot = load(PROLOGUE).boot()
-			get_tree().change_scene_to_file(GAME))
-	_button(box, "hub", "TEST HUB", func():
-		Game.boot = {}
-		get_tree().change_scene_to_file(GAME))
-	if ResourceLoader.exists(SHOWCASE):
-		_button(box, "showcase", "ART SHOWCASE", func(): get_tree().change_scene_to_file(SHOWCASE))
+		_button(box, "new", "NEW GAME", func(): _start(load(PROLOGUE).boot()))
+	_button(box, "hub", "TEST HUB", func(): _start({}))
 	var inv := _button(box, "invert", "", func(): Controls.set_invert_y(not Controls.invert_y))
 	inv.pressed.connect(_label_options)
 	if Kit.art() != null:
@@ -98,12 +96,24 @@ func _ready() -> void:
 	add_child(pad_label)
 	buttons[0].grab_focus()
 
+func _start(boot: Dictionary) -> void:
+	Game.boot = boot
+	if go_to_game:
+		get_tree().change_scene_to_file(GAME)
+
 func _label_options() -> void:
 	button("invert").text = "FREE LOOK:  " + ("INVERTED" if Controls.invert_y else "NORMAL")
 	if button("visor"):
 		button("visor").text = "VISOR:  " + Kit.hud_look_name()
 
-## The button of an entry (continue, new, hub, showcase, invert, visor), or null.
+## The first line of a text file, trimmed; "" when the file is not there.
+static func read_build_tag(path: String) -> String:
+	if not FileAccess.file_exists(path):
+		return ""
+	var f := FileAccess.open(path, FileAccess.READ)
+	return f.get_line().strip_edges() if f else ""
+
+## The button of an entry (continue, new, hub, invert, visor), or null.
 func button(id: String) -> Button:
 	var i := ids.find(id)
 	return buttons[i] if i >= 0 else null
@@ -164,11 +174,13 @@ func _draw() -> void:
 	else:
 		draw_line(Vector2(c.x - hw, c.y + 50), Vector2(c.x + hw, c.y + 50), Color(c_main, 0.3), 1.0)
 		draw_line(Vector2(c.x - 60, c.y + 50), Vector2(c.x + 60, c.y + 50), c_main, 3.0)
-	draw_string(f_body, Vector2(0, c.y + 86), "Greybox prototype. Art, music and story come later.", HORIZONTAL_ALIGNMENT_CENTER, sz.x, 20, c_dim)
+	draw_string(f_body, Vector2(0, c.y + 86), "Development build", HORIZONTAL_ALIGNMENT_CENTER, sz.x, 20, c_dim)
 	# The highlight of the entry that has the focus.
 	var focus := get_viewport().gui_get_focus_owner() as Button
 	if focus and buttons.has(focus):
 		var r := Rect2(focus.global_position - global_position, focus.size)
 		Kit.select(self, r, c_main)
 	Kit.hints(self, f_text, Vector2(sz.x - 72, sz.y - 42), [[Kit.key("move") if Controls.using_pad else "ARROWS", "Move"], [Kit.key("ok"), "Choose"]], c_main, c_text)
+	if build_tag != "":
+		draw_string(f_body, Vector2(72, sz.y - 72), build_tag, HORIZONTAL_ALIGNMENT_RIGHT, sz.x - 144, 16, Color(c_dim, 0.8))
 	frames_drawn += 1
