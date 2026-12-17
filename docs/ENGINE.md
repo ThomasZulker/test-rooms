@@ -61,6 +61,7 @@ through the API below.
 | `flag(name)`, `set_flag(name, value := true)` | story flags (same as `State`) |
 | `count(name)`, `set_count(name, v)` | story counters, e.g. `"kindling"` 0..5 |
 | `travel(room, pos, yaw, label := "", keep_cutscene := false)` | fade, drop all rooms, start there. `keep_cutscene`: `player.cutscene` stays set and no area name is shown (a scene that travels in its middle) |
+| `place(room, pos, yaw)` | the same room change at once, with no fade and no change to `player.cutscene` |
 | `checkpoint()` | remember this spot (also done on every room entry) |
 | `shake(strength, seconds)` | screen shake, 0.1 small .. 0.5 violent |
 | `fade(alpha, seconds)` | awaitable black fade |

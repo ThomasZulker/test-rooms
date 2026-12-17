@@ -251,7 +251,7 @@ func travel(room_id: String, pos: Vector3, yaw: float, label := "", keep_cutscen
 	Perf.note("travel " + room_id)
 	player.cutscene = true
 	await fade(1.0, 0.6)
-	_place(room_id, pos, yaw)
+	place(room_id, pos, yaw)
 	await get_tree().create_timer(0.4).timeout
 	# A scene that travels in its middle keeps the controls (keep_cutscene) and
 	# gets no area name unless it gives one.
@@ -262,7 +262,10 @@ func travel(room_id: String, pos: Vector3, yaw: float, label := "", keep_cutscen
 	_busy = false
 	await fade(0.0, 0.8)
 
-func _place(room_id: String, pos: Vector3, yaw: float) -> void:
+## Instant room change with no fade: drop every room, build `room_id`, put the
+## player there. For scenes that cut under their own black; travel() is this
+## plus the fades.
+func place(room_id: String, pos: Vector3, yaw: float) -> void:
 	player.clear_targets()
 	player.global_position = pos
 	player.velocity = Vector3.ZERO
@@ -291,7 +294,7 @@ func player_died() -> void:
 		player.from_save(save.get("player", save))
 		c = {"room": save.get("room", check.room), "pos": SaveGame.to_v(save.pos), "yaw": save.get("yaw", 0.0)}
 	player.revive()
-	_place(c.room, c.pos, c.yaw)
+	place(c.room, c.pos, c.yaw)
 	await get_tree().create_timer(0.5).timeout
 	player.cutscene = false
 	_busy = false
