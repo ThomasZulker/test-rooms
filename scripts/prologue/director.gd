@@ -111,7 +111,23 @@ func _radio(key: String) -> void:
 		return
 	_said[key] = true
 	for l: String in S.RADIO.get(key, []):
-		ui.say(S.OSS, l)
+		_say(S.OSS, l)
+
+## A spoken line. In play it goes on the visor's own comms box. In a scene with
+## the bars up the HUD is hidden, so it goes on the director's screen instead.
+func _say(who: String, text: String) -> void:
+	if game.hud.visible:
+		game.hud.radio(who, text, Screen.line_time(text))
+	else:
+		ui.say(who, text)
+
+func _talking() -> bool:
+	return ui.talking() or game.hud.radio_text != "" or not game.hud.radio_queue.is_empty()
+
+## Every line showing or waiting is dropped.
+func _hush() -> void:
+	ui.clear_lines()
+	game.hud.clear_radio()
 
 func _set_tip(id: String) -> void:
 	_tip = id
@@ -156,7 +172,15 @@ func _begin(n: String, bars := true, can_skip := true, keep_lines := false) -> v
 	_hold = 0.0
 	_can_skip = can_skip
 	if not keep_lines:
-		ui.clear_lines()                 # a scene's own lines must not wait behind the radio
+		_hush()                          # a scene's own lines must not wait behind the radio
+	elif bars:
+		# The HUD is about to be hidden: carry its comms lines over to the screen.
+		var h: Node = game.hud
+		if h.radio_text != "":
+			ui.say(h.radio_speaker, h.radio_text, maxf(h.radio_t, 1.6))
+		for e: Array in h.radio_queue:
+			ui.say(e[0], e[1], e[2])
+		h.clear_radio()
 	game.player.cutscene = true
 	game.player.clear_targets()
 	_set_tip("")
@@ -190,17 +214,17 @@ func _wait(t: float, can_skip := true) -> void:
 func _line(who: String, text: String) -> void:
 	if skip:
 		return
-	ui.say(who, text)
+	_say(who, text)
 	await _wait(Screen.line_time(text) + 0.25)
 	if skip:
-		ui.clear_lines()
+		_hush()
 
 func _process(delta: float) -> void:
 	if scene != "" and _can_skip and not skip:
 		_hold = _hold + delta if Input.is_action_pressed("jump") else 0.0
 		if _hold >= SKIP_HOLD:
 			skip = true
-			ui.clear_lines()
+			_hush()
 	if cam.current:
 		if _track != null and is_instance_valid(_track):
 			_cam_look = _track.global_position
@@ -818,7 +842,7 @@ func _ritual(delta: float, p: Vector3) -> void:
 	_rit_t = 0.0
 	_rit_i += 1
 	if st.has("who"):
-		ui.say(st.who, st.text)
+		_say(st.who, st.text)
 	if st.has("big"):
 		ui.big(st.big, 3.4)
 	if st.has("surge"):
@@ -843,7 +867,7 @@ func _scene_fall() -> void:
 	var pl: Node = game.player
 	var rit: Node = _node("ba_sanctum", "Ritual")
 	game.set_flag("ba_seen")
-	ui.clear_lines()
+	_hush()
 	game.shake(0.18, 2.6)
 	if rit != null:
 		rit.turn_to(pl.eye_pos())

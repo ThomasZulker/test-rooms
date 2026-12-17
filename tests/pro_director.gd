@@ -50,7 +50,7 @@ func _ready() -> void:
 	check(g.logbook.has("ledger_7781") and g.logbook["ledger_7781"].cat == "Bounty Ledger", "the contract is in the logbook under Bounty Ledger")
 	put(P.pt("lv_bay", "bay_start"), PI)
 	await frames(20)
-	check(said("bay_start") and d.ui.talking(), "Oss opens on the radio")
+	check(said("bay_start") and d._talking(), "Oss opens on the radio")
 	check(tip() == "bay_turn" and g.hud.tip.contains("Left stick"), "first tip: walk and turn ('%s')" % g.hud.tip)
 	put(L("lv_bay", 0, 0.1, 14), 0.0)
 	await frames(20)

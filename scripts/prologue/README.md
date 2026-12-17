@@ -41,7 +41,7 @@ Order's citadel: the flue (descent) -> the furnace sanctum (ritual, the fall) ->
 | `order_seal.gd`, `console.gd`, `scan_spot.gd`, `checkpoint.gd`, `station.gd`, `actor.gd`, `dyn.gd`, `heat.gd`, `space.gd` | The scripted objects behind `things.gd`. |
 | `script.gd` | Every word the player hears or is told: ledger cards, Warden Oss's radio, the fixed lines, the ritual, tutorial tips, notices. Edit text here and nowhere else. |
 | `director.gd` | The flow, one Node the game adds from `Game.boot.director`: opening card, tips, radio, the sanctuary scene, the boss entrance, the escape clock, the orbit scene, the ritual, the fall, the waking. Rooms set their own flags; the director sets `lv_met`, `lv_taken`, `lv_escape`, `ba_seen`, `prologue_done`. |
-| `screen.gd` | The director's overlay (the engine HUD has no radio or subtitles): spoken lines, ledger card, letterbox bars, fades, flashes, big words, the lost-kit list. |
+| `screen.gd` | The director's overlay: ledger card, letterbox bars, fades, flashes, big words, the lost-kit list, and the spoken lines of scenes that hide the HUD. In play every spoken line goes on the HUD's own comms box (`director._say`). |
 | `boot.gd` | `Boot.boot()` returns the `Game.boot` dictionary of a new game: start room, start point, the full kit, the director. A "New Game" button only needs `Game.boot = load("res://scripts/prologue/boot.gd").boot()`. |
 | `rooms/pro_orbit.gd`, `rooms/pro_wake.gd` | Two sets the director uses: the Palmer breaking up over the planet, and a stand-in for the seabed waking room. The director switches to the world's `dc_wake` by itself once that room exists. |
 | `tests/pro_*.gd` | Tests. `tests/pro_base.gd` is the harness (real input, real physics). |
@@ -124,10 +124,10 @@ scan visor, D-pad up or A back to combat.
 
 ```
 godot --headless --path . --import                       # after adding files
-xvfb-run -a godot --path . --rendering-driver opengl3 res://tools/shots.tscn -- --out=/tmp/shots_X --room=lv_bay "x,y,z,yaw_deg,pitch_deg" ...
-xvfb-run -a godot ... -- --out=/tmp/shots_X --room=lv_bay:lv_escape "..."     # alarm state
+xvfb-run -a godot --path . --rendering-driver opengl3 res://tools/pro_shots.tscn -- --out=/tmp/shots_X --room=lv_bay [--art] "x,y,z,yaw_deg,pitch_deg" ...
+xvfb-run -a godot ... res://tools/pro_shots.tscn -- --out=/tmp/shots_X --room=lv_bay:lv_escape "..."     # alarm state
 godot --headless --path . res://tests/pro_bay.tscn       # a test (PASS / FAIL lines)
-godot --headless --path . res://tools/export_room.tscn -- /tmp/rx lv_bay [lv_escape=true]
+tools/run_tests.sh                                       # every engine and prologue test
 ```
 
 Scenes as the director plays them (a frame at each time after the scene's trigger):
@@ -144,7 +144,8 @@ Screenshot views are world coordinates (ship rooms: x - 400), yaw 0 faces -z, 18
 
 - A room's `kill_y` is in **world** coordinates. A room far below y 0 with a small `kill_y` sends
   the player back to the checkpoint every frame.
-- `Game.travel()` hands control back before its fade ends; scenes use the director's `_goto`.
+- `Game.travel()` brings its own fades. Scenes cut under their own black screen, so they use the
+  director's instant `_goto`.
 - A grapple swing starts from a raised catwalk stub (`k.launch_stub`): the line latches at the
   length it has when you leave the floor and reels in slowly, so a swing from a level start dips
   under the far edge.
