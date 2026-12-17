@@ -498,6 +498,30 @@ func catwalk(pts: Array, w := 2.0, rails := true, tag := "grate") -> void:
 		wp.append(_w(p))
 	_rec("catwalk", {"path": wp, "w": w, "rails": rails})
 
+## A catwalk stub to launch a grapple swing from: stairs from foot up to top,
+## then a level run to its open end (the launch edge). l, r > 0: a rail on
+## the left / right side (seen walking up it). Why raised: the engine's
+## grapple line latches at the length it has when you leave the floor and
+## reels in slowly, so the low point of a swing from a level start dips under
+## the far edge. From 1.6 m above the landing deck, with the anchor 6 m out
+## and 10.8 m up and an 8.8 m gap, every lock timing clears the far edge.
+func launch_stub(foot: Vector3, top: Vector3, end: Vector3, l: float, r: float) -> void:
+	var w := 2.4
+	stairs(foot, top, w, "grate")
+	ramp(top, end, w, "grate", 0.2)
+	var f := (end - top).normalized()
+	var side := f.cross(UP).normalized()
+	for sx: float in [-1.0, 1.0]:
+		if (sx < 0.0 and l > 0.0) or (sx > 0.0 and r > 0.0):
+			var off: Vector3 = side * (sx * (w / 2.0 - 0.05))
+			rail(foot + off, top + off)
+			rail(top + off, end + off)
+		obox((top + end) / 2.0 + side * (sx * (w / 2.0 - 0.1)) + Vector3(0, -0.32, 0), Basis.looking_at(f, UP), Vector3(0.16, 0.36, (end - top).length()), "trim")
+	var rise := top.y - foot.y
+	obox(top + Vector3(0, -rise / 2.0 - 0.2, 0) + f * 0.3, Basis.looking_at(f, UP), Vector3(w - 0.4, rise - 0.4, 0.2), "rib", true)
+	strip(top + f * 0.2, end - f * 0.25, UP, 0.18)
+	obox(end - f * 0.06 + Vector3(0, 0.02, 0), Basis.looking_at(f, UP), Vector3(w, 0.05, 0.12), "glow_amber")
+
 ## Hand rail from a to b (walk-surface points): posts, a top bar, and a thin
 ## collision wall so nobody is knocked or walks off the edge.
 func rail(a: Vector3, b: Vector3, h := 1.05, collide := true) -> void:

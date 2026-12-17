@@ -118,7 +118,7 @@ static func info(id: String) -> Dictionary:
 		"lv_breach": return {"name": "The Wound", "area": AREA_SHIP, "kill_y": -9.0, "space": [_box(Vector3(-46, -12, -92), Vector3(-8, 18, -62))]}
 		"lv_chapel": return {"name": "Sanctuary", "area": AREA_SHIP, "kill_y": -30.0, "space": [_box(Vector3(-8, -1, -84), Vector3(8, 14, -60))]}
 		"lv_reactor": return {"name": "The Crossing", "area": AREA_SHIP, "kill_y": -30.0, "space": [_box(Vector3(-15, -14, -116), Vector3(15, 26, -84))]}
-		"lv_spine": return {"name": "Starboard Spine", "area": AREA_SHIP, "kill_y": -9.0, "space": [_box(Vector3(15, -3, -108), Vector3(26, 13, -84)), _box(Vector3(9, -3, -84), Vector3(22, 13, -28))]}
+		"lv_spine": return {"name": "Starboard Spine", "area": AREA_SHIP, "kill_y": -9.0, "space": [_box(Vector3(15, -3, -108), Vector3(26, 13, -84)), _box(Vector3(9, -12, -84), Vector3(22.5, 16, -28))]}
 		"ba_flue": return {"name": "The Flue", "area": AREA_BASTION, "kill_y": -80.0, "space": [_box(Vector3(-10, -32, -22), Vector3(10, 14, 0), BASTION)]}
 		"ba_sanctum": return {"name": "Furnace Sanctum", "area": AREA_BASTION, "kill_y": -80.0, "space": [_box(Vector3(-22, -47, -64), Vector3(22, 8, -22), BASTION)]}
 	return {}

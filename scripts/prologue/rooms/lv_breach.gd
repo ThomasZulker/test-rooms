@@ -104,24 +104,6 @@ static func _fringe(k, x0: float, z: float, y0: float, y1: float, rng: RandomNum
 			k.tri(tag, Vector3(x0, y, z), Vector3(x0, y + h, z), tip, Vector3(0, 0, nz))
 		y += h
 
-## A catwalk stub: stairs from foot up to top, then a level run to its open
-## end (the launch edge). Rails on the left (l) and right (r) side, 1 = yes.
-static func _stub(k, foot: Vector3, top: Vector3, end: Vector3, l: float, r: float) -> void:
-	var w := 2.4
-	k.stairs(foot, top, w, "grate")
-	k.ramp(top, end, w, "grate", 0.2)
-	var f := (end - top).normalized()
-	var side := f.cross(Vector3.UP).normalized()
-	for sx: float in [-1.0, 1.0]:
-		if (sx < 0.0 and l > 0.0) or (sx > 0.0 and r > 0.0):
-			var off: Vector3 = side * (sx * (w / 2.0 - 0.05))
-			k.rail(foot + off, top + off)
-			k.rail(top + off, end + off)
-		k.obox((top + end) / 2.0 + side * (sx * (w / 2.0 - 0.1)) + Vector3(0, -0.32, 0), Basis.looking_at(f, Vector3.UP), Vector3(0.16, 0.36, (end - top).length()), "trim")
-	k.obox(top + Vector3(0, -top.y / 2.0 - 0.2, 0) + f * 0.3, Basis.looking_at(f, Vector3.UP), Vector3(w - 0.4, top.y - 0.4, 0.2), "rib", true)
-	k.strip(top + f * 0.2, end - f * 0.25, Vector3.UP, 0.18)
-	k.obox(end - f * 0.06 + Vector3(0, 0.02, 0), Basis.looking_at(f, Vector3.UP), Vector3(w, 0.05, 0.12), "glow_amber")
-
 static func build(rb: RefCounted) -> void:
 	var k := Kit.new(rb, P.SHIP)
 	var esc: bool = k.alarm
@@ -138,7 +120,7 @@ static func build(rb: RefCounted) -> void:
 	k.anchor("emblem_scraped", Vector3(-24, 9.4, -62.95), Vector3(0, 0, -1), "the Lit Door over the crawlway hatch, scorched")
 	# What is left of the catwalk that crossed the compartment: stairs up to a
 	# stub that juts out over the hole. You launch from its end.
-	_stub(k, LIP_A - DIR1 * 4.0, LIP_A - DIR1 * 1.2 + Vector3(0, STAGE_H, 0), LAUNCH_A, 1.0, 1.0)
+	k.launch_stub(LIP_A - DIR1 * 4.0, LIP_A - DIR1 * 1.2 + Vector3(0, STAGE_H, 0), LAUNCH_A, 1.0, 1.0)
 	k.strip(Vector3(-24.2, 0, -64.4), LIP_A - DIR1 * 4.1, Vector3.UP, 0.18)
 	k.rail(Vector3(-24.7, 0, -69.65), Vector3(-21.05, 0, -69.2))
 	k.rail(Vector3(-20.9, 0, -69.15), Vector3(-17.4, 0, -67.5))
@@ -232,7 +214,7 @@ static func build(rb: RefCounted) -> void:
 	k.strip(Vector3(-35.4, 0, -79.0), Vector3(-36.6, 0, -81.7), Vector3.UP, 0.16)       # guide strips: land, walk the vent, turn to C
 	k.strip(Vector3(-37.0, 0, -88.5), Vector3(-34.2, 0, -88.5), Vector3.UP, 0.16)
 	# The other end of the same catwalk, hard against the pump housing.
-	_stub(k, Vector3(-34.0, 0, LAUNCH_B.z), Vector3(-31.2, STAGE_H, LAUNCH_B.z), LAUNCH_B, 1.0, 0.0)
+	k.launch_stub(Vector3(-34.0, 0, LAUNCH_B.z), Vector3(-31.2, STAGE_H, LAUNCH_B.z), LAUNCH_B, 1.0, 0.0)
 	k.rail(Vector3(-30.05, STAGE_H, LAUNCH_B.z + 1.15), LAUNCH_B + Vector3(0, 0, 1.15))  # the housing is the rail on that side, up to here
 	k.rail(Vector3(-34.0, 0, -90.9), Vector3(-30.05, 0, -90.9))                          # no way round the stub to the deck edge
 	k.rail(Vector3(-30.05, 0, -90.9), Vector3(-30.05, 0, -89.75))
