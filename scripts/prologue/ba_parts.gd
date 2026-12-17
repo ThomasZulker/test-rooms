@@ -8,8 +8,6 @@ extends RefCounted
 ## once with add_col(). Each piece records itself in k.elements for the art pass.
 
 const UP := Vector3.UP
-const Air := preload("res://scripts/prologue/ba_air.gd")
-const Deep := preload("res://scripts/prologue/ba_deep.gd")
 
 static func pol(c: Vector3, deg: float, r: float, y: float) -> Vector3:
 	var a := deg_to_rad(deg)
@@ -29,22 +27,7 @@ static func wall_basis(deg: float) -> Basis:
 	return Basis(tdir(deg), UP, -rdir(deg))
 
 ## The two nodes every Whitewall room carries: its air, and the keeper that
-## lets the player go below y -20 (see ba_deep.gd).
-static func keepers(k, fog := Color(0.05, 0.03, 0.025), density := 0.012, ambient := Color(0.16, 0.2, 0.3), energy := 0.3) -> void:
-	var air := Node.new()
-	air.set_script(Air)
-	air.name = "Air"
-	air.room_id = k.room_id
-	air.fog_color = fog
-	air.fog_density = density
-	air.ambient = ambient
-	air.ambient_energy = energy
-	k.root.add_child(air)
-	var deep := Node.new()
-	deep.set_script(Deep)
-	deep.name = "DeepKeeper"
-	k.root.add_child(deep)
-
+## (the room metadata sets kill_y -80, so the shafts can go deep).
 static func _map(k, c: Vector3, s: Vector3) -> void:
 	k.rb.map_boxes.append([k.o + c, s, k.room_id])
 

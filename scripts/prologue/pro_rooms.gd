@@ -138,8 +138,13 @@ const SPAWNS := {
 }
 ## The air of each place (engine env presets or overrides; art's ArtEnv wins where it has a preset).
 const ENV_SHIP := {"ambient_color": Color(0.3, 0.4, 0.52), "ambient_energy": 0.5, "fog_color": Color(0.05, 0.09, 0.13), "fog_density": 0.018, "sun_energy": 0.3}
-const ENV_BASTION := {"bg_color": Color(0.03, 0.012, 0.008), "ambient_color": Color(0.55, 0.3, 0.2), "ambient_energy": 0.5,
-	"fog_color": Color(0.22, 0.07, 0.03), "fog_density": 0.02, "sun_color": Color(1.0, 0.6, 0.35), "sun_energy": 0.25}
+## Whitewall: night, no sun, a little cold ambient light, smoke in the air. The
+## rooms carry their own light: hot orange from the fires below, cold blue from
+## the night above.
+const ENV_FLUE := {"bg_color": Color(0.006, 0.008, 0.014), "ambient_color": Color(0.15, 0.19, 0.3), "ambient_energy": 0.3,
+	"fog_color": Color(0.07, 0.035, 0.02), "fog_density": 0.013, "sun_energy": 0.0}
+const ENV_SANCTUM := {"bg_color": Color(0.006, 0.008, 0.014), "ambient_color": Color(0.16, 0.19, 0.3), "ambient_energy": 0.3,
+	"fog_color": Color(0.1, 0.045, 0.02), "fog_density": 0.011, "sun_energy": 0.0}
 
 ## The room's entry for the engine's RoomDB (see engine/world/room_def.gd).
 static func meta(id: String) -> Dictionary:
@@ -154,7 +159,7 @@ static func meta(id: String) -> Dictionary:
 	var at: Vector3 = (PT[sp[0]] if sp[0] is String else sp[0]) + origin(id)
 	return {
 		"name": i.name, "area": AREA_KEYS[i.area], "bounds": i.space, "kill_y": i.kill_y, "doors": doors,
-		"spawn": {"pos": at, "yaw": sp[1]}, "env": ENV_BASTION if id.begins_with("ba_") else ENV_SHIP,
+		"spawn": {"pos": at, "yaw": sp[1]}, "env": ENV_FLUE if id == "ba_flue" else (ENV_SANCTUM if id == "ba_sanctum" else ENV_SHIP),
 		"alarm_flag": "lv_escape" if id.begins_with("lv_") else "", "variants_on": VARIANTS[id],
 	}
 

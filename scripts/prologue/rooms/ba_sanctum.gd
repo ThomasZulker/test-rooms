@@ -86,7 +86,6 @@ static func pier_deg(j: int) -> float:
 
 static func build(rb: RefCounted) -> void:
 	var k := Kit.new(rb, P.BASTION)
-	M.keepers(k, Color(0.1, 0.045, 0.02), 0.011, Color(0.16, 0.19, 0.3), 0.3)
 	_floor(k)
 	_tier(k)
 	_drum(k)

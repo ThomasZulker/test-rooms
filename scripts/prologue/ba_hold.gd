@@ -2,7 +2,7 @@ extends Node
 ## Keeps the player on the sanctum balcony (node "BalconyHold") without a
 ## wall. The brief asked for an invisible k.blocker above the parapet line,
 ## but a collision shape there also stops the lock-on and scan rays
-## (player3d.find_target and the test harness's sees() cast physics rays), so
+## (the player's lock-on and the test harness's sees() cast physics rays), so
 ## nothing below could be scanned from the balcony. This holds the player's
 ## position instead: while they are at balcony height they cannot pass the
 ## parapet line. Shots are not stopped: they fly on into the sanctum.
@@ -20,7 +20,7 @@ func _ready() -> void:
 func _physics_process(_delta: float) -> void:
 	if not enabled:
 		return
-	var g := get_tree().get_first_node_in_group("game")
+	var g := Game.inst
 	if g == null or not is_instance_valid(g.player):
 		return
 	var pl: CharacterBody3D = g.player

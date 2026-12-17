@@ -34,7 +34,6 @@ const PORCH_Y := -23.2              # porch roof you land on (north)
 static func build(rb: RefCounted) -> void:
 	var k := Kit.new(rb, P.BASTION)
 	var col := PackedVector3Array()
-	M.keepers(k, Color(0.07, 0.035, 0.02), 0.013, Color(0.15, 0.19, 0.3), 0.3)
 	_shell(k)
 	_bottom(k)
 	_porch(k)
