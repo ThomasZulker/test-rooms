@@ -6,6 +6,7 @@ class_name Art2
 ##   <theme>_<texture>   textured surface (albedo/normal/mask from the theme folder)
 ##   glow_<hex>[_energy] emissive lamp glass / window / thruster
 ##   decal               the Crusader decal atlas (assets/art2/crusader/cr_decal.png)
+##   decal_<prefix>_<set>  a room's own decal atlas (<prefix>_decal_<set>.png, tools/art2/roomtex.py)
 ##   lamps_<theme>_<texture>   lamp glass over a textured strip, colour owned by a script
 ##   <any of these>@bus  the same, with its lamps on the room's switched circuit (set_zone)
 const DIR := "res://assets/art2/"
@@ -47,12 +48,17 @@ static func load_room(name: String) -> Node3D:
 	var c = sidecar(name).get("circuit")
 	var cir := {}
 	if c is Dictionary and ResourceLoader.exists(DIR + "rooms/%s_bus_lm.webp" % name):
-		cir = _circuit(name, c)
+		# One circuit state per room name: the room's materials are cached and hold its strip texture.
+		if not _circuits.has(name):
+			_circuits[name] = _circuit(name, c)
+		cir = _circuits[name]
 		root.set_meta("circuit", cir)
+		set_zone(root, -1, 0.0)
 	_apply(root, load(DIR + "rooms/%s_lm.webp" % name), BAKED_LAYER, cir)
 	return root
 
 const ZONE_PX := 64
+static var _circuits := {}
 
 ## The state of a room's switched circuit: the second lightmap, the strip of
 ## levels the shaders read, and the level of each zone.
@@ -176,7 +182,12 @@ static func material(full_name: String, lm: Texture2D, cir := {}) -> Material:
 		m.set_shader_parameter("mask_tex", load(theme_dir(tex) + tex + "_mask.png"))
 	elif mname.begins_with("decal"):
 		m.shader = preload("res://assets/art2/shaders/decal.gdshader") if cir.is_empty() else preload("res://assets/art2/shaders/decal_b.gdshader")
-		m.set_shader_parameter("albedo_tex", load(DIR + "crusader/cr_decal.png"))
+		var atlas := DIR + "crusader/cr_decal.png"
+		if mname.begins_with("decal_"):     # decal_<prefix>_<set>: a room's own atlas, <prefix>_decal_<set>.png
+			var rest := mname.trim_prefix("decal_")
+			var pre := rest.get_slice("_", 0)
+			atlas = theme_dir(rest) + pre + "_decal_" + rest.substr(pre.length() + 1) + ".png"
+		m.set_shader_parameter("albedo_tex", load(atlas))
 		m.set_shader_parameter("light_tex", lm)
 		if not cir.is_empty():
 			m.set_shader_parameter("light_tex_b", cir.lm)

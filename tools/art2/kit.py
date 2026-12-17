@@ -126,6 +126,20 @@ class Kit:
             return name + self.suffix
         return self.prefix + "_" + name + self.suffix
 
+    def sheet(self, name):
+        """Add a room's own trim sheet next to the theme's: assets/art2/<theme>/
+        <prefix>_<name>.json + _albedo/_normal/_mask.png (a painter.TrimSheet, 1024 px
+        wide, made by the room's own tools/art2/tex_<name>.py). Its bands are then
+        used like any band, under the name "<name>:<band>" ({"band": "nave:shroud"});
+        its geometry is one more material (<prefix>_<name>), so one more draw call."""
+        meta = json.load(open(os.path.join(ROOT, "assets", "art2", self.theme, "%s_%s.json" % (self.prefix, name))))
+        assert abs(meta["u_metres"] - self.u_m) < 1e-6, "room sheets must be as wide as the theme's trim sheet"
+        for b, d in meta["bands"].items():
+            self.bands["%s:%s" % (name, b)] = dict(d, sheet=name)
+
+    def _band_mat(self, band):
+        return self.bands[band].get("sheet", "trim")
+
     def circuit(self, on=True):
         """Lamps on the room's switched circuit (a nave's main bus, say). Geometry
         emitted between circuit(True) and circuit(False) gets "@bus" materials: its
@@ -197,7 +211,7 @@ class Kit:
             va, vb = self.band_v(spec["band"], *spec.get("v", (0.0, 1.0)))
             us = spec.get("us", 1.0) / self.u_m
             UV = [(u0, vb), (u0 + L * us, vb), (u0 + L * us, va), (u0, va)]
-            mat = "trim"
+            mat = self._band_mat(spec["band"])
         else:
             s = spec.get("vs", 0.5)
             o = spec.get("o", (0.0, 0.0))
@@ -408,7 +422,7 @@ class Kit:
             if "band" in spec:
                 va, vb = self.band_v(spec["band"], *spec.get("v", (0.0, 1.0)))
                 usc = spec.get("us", us) / self.u_m
-                mat = "trim"
+                mat = self._band_mat(spec["band"])
                 v_a, v_b = va, vb
             else:
                 s = spec.get("vs", 0.5)
@@ -432,7 +446,7 @@ class Kit:
                 cen = ring.mean(0)
                 Pc = np.vstack([ring, cen])
                 ip = 0 if j == 0 else nseg - 1
-                self.emit(Pc, self.tile_uv(Pc, T[ip], 0.5) * 0 + np.array(self._band_mid(caps)), [(i, (i + 1) % nn, nn) for i in range(nn)], "trim", face_to=cen + T[ip] * sgn, col=col, target=target)
+                self.emit(Pc, self.tile_uv(Pc, T[ip], 0.5) * 0 + np.array(self._band_mid(caps)), [(i, (i + 1) % nn, nn) for i in range(nn)], self._band_mat(caps), face_to=cen + T[ip] * sgn, col=col, target=target)
         return float(cum[-1])
 
     def _band_mid(self, name):
@@ -497,7 +511,7 @@ class Kit:
             wlen = float(np.linalg.norm(seg_d[k]))
             if "band" in spec:
                 va, vb = self.band_v(spec["band"], *spec.get("v", (0.0, 1.0)))
-                mat = "trim"
+                mat = self._band_mat(spec["band"])
                 uspan = spec.get("u_span", u_span)
             else:
                 s = spec.get("vs", 0.5)
@@ -567,12 +581,15 @@ _DECALS = {}
 def decal_rect(name, theme="crusader", prefix="cr"):
     """UV rect (u0, v0, u1, v1) and size in metres (w, h) of a named decal in
     assets/art2/<theme>/<prefix>_decal.json (made by tools/art2/tex_decals.py).
+    "<set>:<name>" looks in a room's own atlas, <prefix>_decal_<set>.json / .png
+    (same json layout, any square size; drawn with material decal_<prefix>_<set>).
     Returns None if the atlas or the name does not exist yet."""
-    key = (theme, prefix)
+    dset, _, dname = name.rpartition(":")
+    key = (theme, prefix, dset)
     if key not in _DECALS:
-        p = os.path.join(ROOT, "assets", "art2", theme, prefix + "_decal.json")
+        p = os.path.join(ROOT, "assets", "art2", theme, prefix + "_decal" + ("_" + dset if dset else "") + ".json")
         _DECALS[key] = json.load(open(p))["decals"] if os.path.exists(p) else {}
-    return _DECALS[key].get(name)
+    return _DECALS[key].get(dname)
 
 
 def _decal_named(self, name, centre, normal, up=UP, w=None, h=None, col=(1, 1, 1, 1), lift=0.004):
@@ -588,7 +605,9 @@ def _decal_named(self, name, centre, normal, up=UP, w=None, h=None, col=(1, 1, 1
         h = w * dh / dw
     elif w is None:
         w = h * dw / dh
-    Kit.decal_quad(self, centre, normal, up, w, h, tuple(d["uv"]), col=col, lift=lift)
+    dset = name.rpartition(":")[0]
+    Kit.decal_quad(self, centre, normal, up, w, h, tuple(d["uv"]), col=col, lift=lift,
+                   mat="decal_%s_%s" % (self.prefix, dset) if dset else "decal")
     return True
 
 

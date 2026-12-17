@@ -55,3 +55,29 @@ may frame the hole (an arch, shafts, a lintel) but leaves the hole itself empty.
 Checked in the real game (prologue branch 6e2ddb0 with this patch): hangar door DL1 shut, opening,
 open, closing, locked and shot while locked; DL2 (axis "x") from the greybox nave; `tests/doors` and
 `tests/pro_bay` pass. Not yet measured on the Flip.
+
+## The nave's main bus (prologue thread)
+
+`nave_power.patch` (against the prologue branch at 6e56f33: `scripts/prologue/art_hook.gd` and
+`scripts/prologue/lv_nave_power.gd`; apply with `git apply tools/art2/hooks/nave_power.patch`).
+
+The art nave has its light in two baked layers: what burns on berth power, and the main bus alone.
+The game sets the level of the bus per bay, 0 dead to 1 full, with one call:
+
+    ArtDress.zone(room_root, i, level)      # i = NavePower's group 0..10; -1 = every bay
+
+The lamp glass, floor strips, berth windows, light on the walls, halos and dust in the lamp light
+all follow that level, bay by bay, with the starter flicker NavePower already computes. The patch:
+
+| Where | What it does |
+|---|---|
+| `art_hook.gd` | `room_art(id)`: the room has art and the art pass is on. `zone(room_root, i, level)`: forwards to `ArtDress.zone` |
+| `NavePower._has_art()` | asks `ArtHook.room_art("lv_nave")` once |
+| `NavePower.lamp()` | with art, the lamp stops lighting baked surfaces (`light_cull_mask &= ~2`): it lights scripted things only |
+| `NavePower.glow()` | with art, builds nothing (the art has its own lamp glass, strips and berth windows) |
+| `NavePower._set_group()` | with art, also calls `ArtHook.zone(get_parent(), i, v)` |
+
+It may be called before the art is loaded (NavePower.commit runs during the room build): the levels
+are kept on the room root and applied when the art arrives. Without art, or with `ArtDress.enabled`
+false (every test), nothing changes. Any other room can use the same call if it gets a switched
+circuit (`bake.build(circuit=...)`, see tools/art2/kit.py `circuit()`).
