@@ -80,15 +80,26 @@ func data() -> void:
 	check(RoomDB.area("lift_b") == "salt" and RoomDB.area("hall") == "gym", "the loop is area gym, the lift hall area salt")
 	check(overlap(AABB(Vector3.ZERO, Vector3.ONE * 4), AABB(Vector3(2, 0, 0), Vector3.ONE * 4)) == 2.0
 		and overlap(AABB(Vector3.ZERO, Vector3.ONE * 4), AABB(Vector3(4, 0, 0), Vector3.ONE * 4)) == 0.0, "the overlap check itself measures right")
+	# Rooms joined by a door can be in view together, and the loader keeps the
+	# hunter in the room they are in until they leave its box: a box that
+	# reaches into the next room delays the change of room. Rooms that share
+	# no door only get a note (a loose box round a round room is harmless).
 	var clash := []
+	var apart := []
 	for i in ids.size():
 		for j in range(i + 1, ids.size()):
 			for a: AABB in RoomDB.meta(ids[i]).bounds:
 				for bb: AABB in RoomDB.meta(ids[j]).bounds:
 					var deep := overlap(a, bb)
 					if deep > DOOR_THICK:
-						clash.append("%s/%s by %.1f m" % [ids[i], ids[j], deep])
-	check(clash.is_empty(), "no two rooms' bounds overlap by more than a door's thickness " + (str(clash) if not clash.is_empty() else ""))
+						var line := "%s/%s by %.1f m" % [ids[i], ids[j], deep]
+						if ids[j] in RoomDB.neighbours(ids[i]):
+							clash.append(line)
+						else:
+							apart.append(line)
+	check(clash.is_empty(), "no two rooms joined by a door have bounds that overlap by more than a door's thickness " + (str(clash) if not clash.is_empty() else ""))
+	if not apart.is_empty():
+		note("bounds of rooms with no door between them overlap: " + str(apart))
 	# The loop's doors, where the first version of the test rooms had them.
 	var want := {"D1": ["hall", "passage", Vector3(-23, 0, 12), "x", "beam"], "D2": ["passage", "shaft", Vector3(-47, 0, -20), "z", "beam"],
 		"D3": ["shaft", "chasm", Vector3(-41, 21, -28), "x", "beam"], "D4": ["chasm", "descent", Vector3(31, 21, -30), "x", "beam"],
