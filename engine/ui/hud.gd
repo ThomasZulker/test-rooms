@@ -85,6 +85,9 @@ var timer_running := false    # start_timer() is running it down
 var e_total := 0              # energy as the gauges show it: reserve tanks,
 var e_full := 0               # how many of them are full,
 var e_cur := 0                # and what is in the tank in use
+var m_cur := 0                # missiles as the counter shows them,
+var m_max := 0                # and how many fit
+var beam_i := 0               # the beam the dial marks
 var cost_on := false          # tests: add up the time spent in _process and _draw (both looks)
 var cost_usec := 0            # all of it
 var cost_frame_usec := 0      # of that, _process (values, timers, what to repaint)
@@ -416,6 +419,26 @@ static func split_point(s: String) -> int:
 			break
 	return best if best > 0 else mid
 
+## s set in two lines no wider than max_w: broken at a clause break when both
+## halves fit, else at the space nearest the middle. A half that still does
+## not fit is cut short with "...".
+static func two_lines(s: String, font: Font, px: int, max_w: float) -> PackedStringArray:
+	var cut := split_point(s)
+	var a := s.substr(0, cut).strip_edges()
+	var b := s.substr(cut).strip_edges()
+	if maxf(font.get_string_size(a, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x, font.get_string_size(b, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x) > max_w:
+		var mid := s.length() / 2
+		var best := -1
+		var i := s.find(" ")
+		while i >= 0:
+			if best < 0 or absi(i - mid) < absi(best - mid):
+				best = i
+			i = s.find(" ", i + 1)
+		if best > 0:
+			a = s.substr(0, best).strip_edges()
+			b = s.substr(best).strip_edges()
+	return PackedStringArray([fit_line(a, font, px, max_w), fit_line(b, font, px, max_w)])
+
 ## s, or s cut short with "..." so that it is no wider than max_w.
 static func fit_line(s: String, font: Font, px: int, max_w: float) -> String:
 	if font.get_string_size(s, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x <= max_w:
@@ -554,6 +577,9 @@ func _tick(delta: float) -> void:
 	_lock_in = maxf(_lock_in - delta / 0.16, 0.0)
 	_lock_k = move_toward(_lock_k, 1.0 if (lt and player.lock_rigid) else 0.0, delta / 0.14)
 	_lock_rot = fmod(_lock_rot + delta * lerpf(7.0, 0.8, _lock_k), TAU)
+	m_cur = player.missiles
+	m_max = player.max_missiles
+	beam_i = player.beam
 	# Energy as the gauges show it; the part just lost lingers for a moment.
 	var per := maxi(T.tank_energy, 1)
 	var e := maxi(player.energy, 0)
@@ -936,7 +962,7 @@ func _draw_missiles(sz: Vector2) -> void:
 	var x0 := sz.x - M - 210.0
 	var denied := player.denied_t > 0.0
 	var flash := denied and fmod(spin, 0.12) < 0.06
-	var empty := player.missiles <= 0
+	var empty := m_cur <= 0
 	var col := c_danger if (flash or (empty and not denied)) else (c_warn if denied else c_main)
 	var r := Rect2(x0, M, 210, 80)
 	draw_style_box(_plate, r)
@@ -944,14 +970,14 @@ func _draw_missiles(sz: Vector2) -> void:
 		_outline(r, Color(c_danger, 0.9 if flash else 0.4), 2.0)
 		x0 += 3.0 * sin(spin * 70.0)
 	_txt(f_label, Vector2(x0 + 16, M + 25), "MISSILES", z_label, c_dim)
-	var dg := _digits(player.max_missiles)
-	var x := _num(Vector2(x0 + 14, M + 66), player.missiles, maxi(dg, 2), z_ammo, col)
+	var dg := _digits(m_max)
+	var x := _num(Vector2(x0 + 14, M + 66), m_cur, maxi(dg, 2), z_ammo, col)
 	draw_char(f_num, Vector2(x + 6, M + 66), "/", z_text, c_dim)
-	_num(Vector2(x + 6 + _digit_w(z_text) * 0.75, M + 66), player.max_missiles, dg, z_text, c_dim)
+	_num(Vector2(x + 6 + _digit_w(z_text) * 0.75, M + 66), m_max, dg, z_text, c_dim)
 	# Capacity strip.
 	var bx := x0 + 122.0
 	var bw := 72.0
-	var k := clampf(player.missiles / maxf(player.max_missiles, 1.0), 0.0, 1.0)
+	var k := clampf(m_cur / maxf(m_max, 1.0), 0.0, 1.0)
 	draw_rect(Rect2(bx, M + 16, bw, 7), Color(col, 0.16))
 	draw_rect(Rect2(bx, M + 16, bw * k, 7), col)
 
@@ -972,7 +998,7 @@ func _draw_beams(o: Vector2) -> void:
 	draw_circle(o, 52.0, c_panel)
 	draw_arc(o, 52.0, 0.0, TAU, 48, c_border, 1.0, true)
 	draw_arc(o, 11.0, 0.0, TAU, 20, Color(c_main, 0.3), 1.5, true)
-	var b := player.beam
+	var b := beam_i
 	for i in 4:
 		var d: Vector2 = DIRS[i]
 		_slot(o + d * 30.0, _beam_col[i], player.has_power(_beam_power[i]), i == b)
@@ -1057,9 +1083,9 @@ func _draw_message(c: Vector2) -> bool:
 		var room := size.x - 360.0
 		_msg_w = f_label.get_string_size(_msg_a, HORIZONTAL_ALIGNMENT_LEFT, -1, z_text).x
 		if _msg_w > room:
-			var cut := split_point(msg_shown)
-			_msg_a = fit_line(msg_shown.substr(0, cut).strip_edges(), f_label, z_text, room)
-			_msg_b = fit_line(msg_shown.substr(cut).strip_edges(), f_label, z_text, room)
+			var two := two_lines(msg_shown, f_label, z_text, room)
+			_msg_a = two[0]
+			_msg_b = two[1]
 			_msg_w = maxf(f_label.get_string_size(_msg_a, HORIZONTAL_ALIGNMENT_LEFT, -1, z_text).x,
 				f_label.get_string_size(_msg_b, HORIZONTAL_ALIGNMENT_LEFT, -1, z_text).x)
 	var a := clampf(msg_t / 0.5, 0.0, 1.0) * clampf((MSG_TIME - msg_t) / 0.15, 0.0, 1.0)

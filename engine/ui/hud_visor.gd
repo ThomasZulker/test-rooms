@@ -293,8 +293,8 @@ func refresh() -> void:
 		if _owned[i]:
 			owned |= 1 << i
 	_gkey(3, size_key)
-	_gkey(4, (p.missiles * 4096 + p.max_missiles) * 4 + int(p.has_power("missile")) * 2 + int(denied))
-	_gkey(5, (p.beam * 16 + owned) * 2 + int(ball))
+	_gkey(4, (hud.m_cur * 4096 + hud.m_max) * 4 + int(p.has_power("missile")) * 2 + int(denied))
+	_gkey(5, (hud.beam_i * 16 + owned) * 2 + int(ball))
 	_gkey(6, roundi(_charge * 255.0))
 	_gkey(7, roundi(_twist * 400.0))
 	if _dirty or ((denied or _charge >= 0.999) and not ball):
@@ -339,9 +339,10 @@ func refresh() -> void:
 	if hud.scan_title != _scan_key:
 		_scan_key = hud.scan_title
 		_dirty = true
-	# The countdown, a warning, a message, comms and an opening panel move every frame.
-	var live := hud.timer >= 0.0 or hud.warn_alpha() > 0.0 or (hud.msg_t > 0.0 and hud.msg_shown != "") \
-		or (hud._radio_k > 0.0 and hud.radio_text != "") or reading == 1
+	# The countdown, a warning, a message, comms and an opening panel move every
+	# frame (not while a scan result holds the game: then only the panel moves).
+	var live := reading == 1 or (reading == 0 and (hud.timer >= 0.0 or hud.warn_alpha() > 0.0 \
+		or (hud.msg_t > 0.0 and hud.msg_shown != "") or (hud._radio_k > 0.0 and hud.radio_text != "")))
 	if _dirty or live or _live_was:
 		panels.queue_redraw()
 	_live_was = live
@@ -517,8 +518,8 @@ func _paint_weapons(ci: CanvasItem) -> void:
 		return
 	var sz := size
 	if p.has_power("missile"):
-		HudSkin.draw_missiles(ci, sz, p.missiles, p.max_missiles, p.denied_t > 0.0, hud.spin)
-	HudSkin.draw_beam(ci, sz, Player.BEAMS, p.beam, _owned, _charge, _twist, hud.spin)
+		HudSkin.draw_missiles(ci, sz, hud.m_cur, hud.m_max, p.denied_t > 0.0, hud.spin)
+	HudSkin.draw_beam(ci, sz, Player.BEAMS, hud.beam_i, _owned, _charge, _twist, hud.spin)
 
 ## The fixtures part: what stands still until the visor, the form or the lesson changes.
 func _paint_fixtures(ci: CanvasItem) -> void:
@@ -632,10 +633,9 @@ func _message(ci: CanvasItem, sz: Vector2, top_busy: bool) -> void:
 				_msg_area = true
 		var max_w := minf(sz.x - 360.0, 940.0)
 		if not _msg_area and HudSkin.text_width(_msg_seen, 26, "label") > max_w:
-			var cut := Hud.split_point(_msg_seen)
-			var f := HudSkin.font("label")
-			_msg_a = Hud.fit_line(_msg_seen.substr(0, cut).strip_edges(), f, 26, max_w)
-			_msg_b = Hud.fit_line(_msg_seen.substr(cut).strip_edges(), f, 26, max_w)
+			var two := Hud.two_lines(_msg_seen, HudSkin.font("label"), 26, max_w)
+			_msg_a = two[0]
+			_msg_b = two[1]
 	var a := clampf(hud.msg_t / 0.5, 0.0, 1.0) * clampf((hud.MSG_TIME - hud.msg_t) / 0.3, 0.0, 1.0)
 	if _msg_area:
 		# Under the countdown or a warning the name sits a little lower.
@@ -661,10 +661,9 @@ func _tip_lines(sz: Vector2) -> int:
 		_tip_b = ""
 		_tip_w = HudSkin.text_width(_tip_seen, HudSkin.PX_TIP)
 		if _tip_w > sz.x * 0.8 - 8.0:
-			var cut := Hud.split_point(_tip_seen)
-			var f := HudSkin.font("ui")
-			_tip_a = Hud.fit_line(_tip_seen.substr(0, cut).strip_edges(), f, HudSkin.PX_TIP, sz.x * 0.8)
-			_tip_b = Hud.fit_line(_tip_seen.substr(cut).strip_edges(), f, HudSkin.PX_TIP, sz.x * 0.8)
+			var two := Hud.two_lines(_tip_seen, HudSkin.font("ui"), HudSkin.PX_TIP, sz.x * 0.8)
+			_tip_a = two[0]
+			_tip_b = two[1]
 			_tip_w = maxf(HudSkin.text_width(_tip_a, HudSkin.PX_TIP), HudSkin.text_width(_tip_b, HudSkin.PX_TIP))
 	return 1 if _tip_b == "" else 2
 
