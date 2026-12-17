@@ -1,7 +1,7 @@
 extends RoomDef
 ## Furnace Walk (proving area, west of the Flooded Vault). One idea: ground
 ## and air that hurt. A straight corridor, south to north:
-##   1. a stretch of superheated air (drains energy unless the suit has Varia);
+##   1. a stretch of superheated air (drains energy unless the suit has thermal plating);
 ##   2. a pit of molten rock that no suit stops, 9 m across: ride the platform
 ##      that shuttles over it, or swing across on the grapple point above;
 ##   3. the far landing: the Deep Suit, and the door to the Sealed Arena.

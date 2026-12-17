@@ -314,7 +314,15 @@ pause menu's Tuning page (saved to `user://tweaks.cfg`; tests ignore it).
 `seconds(s)`, `until(fn, max_frames)`, `press/release/tap(action)`,
 `put(pos, yaw)`, `check(ok, what)`, `near(a, b, tol, what)`, `note(text)`.
 Each test starts a real `Game`; tests that are about the engine use the tiny
-world in `tests/rooms/` so content edits cannot break them. The exit code is
+world in `tests/rooms/` so content edits cannot break them. A test that plays
+with the real controls extends `tests/lib/walk_test.gd` instead: `walk_to(p)`,
+`jump_to(ledge)`, `turn_to(p)`, `roll_to(p)` and `roll_step(p)` (ball form),
+`aim(p)`, `shoot_door(id)`, `ents(room, type)`, and `watch_errors()` with
+`errs.errors` / `errs.script_errors` for every engine and script error since
+(`tests/world.gd` plays the whole test loop this way). `tests/compile.gd`
+loads every script of `engine/`, `world/`, `scripts/`, `tests/lib` and
+`tools/` (not `scripts/art`, `scripts/prologue`, `tools/art2`) and runs
+`RoomDB.validate()`: a new script that does not compile fails there first. The exit code is
 non-zero if any check failed. Run one with
 `godot --headless res://tests/<name>.tscn`, all with `tools/run_tests.sh`.
 Tests never touch the real save or tuning file.

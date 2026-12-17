@@ -1,6 +1,6 @@
 extends RoomDef
-## West Passage: a low corridor with a bend. A barrier you can only pass in the
-## Morph Ball, a low step (tap jump) and a tall step (full jump).
+## West Passage: a low corridor with a bend. A barrier you can only pass in
+## ball form, a low step (tap jump) and a tall step (full jump).
 
 func meta() -> Dictionary:
 	return {

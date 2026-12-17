@@ -1,6 +1,6 @@
 extends RoomDef
-## Descent: drop down three terraces, then a full-width wall with one Morph
-## Ball tunnel on top of a 1 m block (bomb-jump up, or jump and morph), sealed
+## Descent: drop down three terraces, then a full-width wall with one ball
+## tunnel on top of a 1 m block (bomb-jump up, or jump and change form), sealed
 ## by a bomb block. A short corridor leads to the orange door back into the
 ## Landing Hall.
 
