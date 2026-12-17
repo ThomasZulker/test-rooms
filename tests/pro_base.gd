@@ -159,6 +159,53 @@ func jump_toward(p: Vector3, hold_s := 0.3, run_s := 0.25) -> void:
 	release("move_forward")
 	await frames(2)
 
+## A grapple swing with real input, the way a player does it: run from `from`
+## at `far` (the middle of the far edge, world), jump where the floor ends,
+## lock on (LT) in the air, hold until `past` metres beyond the far edge and
+## still moving that way, let go, land. Returns {latched, fell, pos, t}.
+func swing(from: Vector3, far: Vector3, past := 1.0, timeout := 9.0) -> Dictionary:
+	put(from)
+	face(far)
+	await frames(12)
+	var dirh: Vector3 = far - from
+	dirh.y = 0.0
+	dirh = dirh.normalized()
+	press("move_forward")
+	var n := 300
+	while n > 0 and floor_y(pl.global_position + dirh * 0.5 + Vector3(0, 0.5, 0)) > pl.global_position.y - 1.0:
+		n -= 1
+		face(far)
+		await frames(1)
+	press("jump")
+	var t := 0.0
+	var latched := false
+	var let_go := false
+	var fell := false
+	var last: Vector3 = pl.global_position
+	while t < timeout:
+		await frames(1)
+		t += 1.0 / 60.0
+		if t >= 0.3:
+			release("jump")
+		if t >= 0.1 and not let_go:
+			press("lock")
+		if pl.grappling:
+			latched = true
+		var p: Vector3 = pl.global_position
+		if p.distance_to(last) > 4.0:          # put back after a fall
+			fell = true
+			break
+		var moving: float = (p - last).dot(dirh)
+		last = p
+		if latched and not let_go and (p - far).dot(dirh) > past and moving > 0.0:
+			release("lock")
+			let_go = true
+		if t > 0.25 and pl.is_on_floor():
+			break
+	release_all()
+	await frames(20)
+	return {"latched": latched, "fell": fell, "pos": pl.global_position, "t": t}
+
 ## Ball form on / off (Y). Needs head room to stand up again.
 func morph(on := true) -> void:
 	if pl.morphed != on:
@@ -222,6 +269,15 @@ func shoot(obj: Node, action := "fire", shots := 1) -> bool:
 	release("lock")
 	await frames(20)
 	return locked
+
+## Shoot a door the way a player does (doors are not lock targets): face it
+## from in front, at its own level, and fire. True if it opened.
+func shoot_door(d: Node, action := "fire") -> bool:
+	face(d.aim_pos())
+	await frames(4)
+	await tap(action, 2)
+	await frames(40)
+	return d.is_open
 
 ## True if the player has a clear line of sight to an object's aim point.
 func sees(obj: Node) -> bool:

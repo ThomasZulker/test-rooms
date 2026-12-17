@@ -98,14 +98,6 @@ func _ready() -> void:
 	check(not d2.locked and not d8.locked and not door("DL1").locked, "no door is held by a script")
 	finish()
 
-## Shoot a door the way a player does: face it, free aim is not needed at door height.
-func shoot_door(d: Node) -> bool:
-	face(d.aim_pos())
-	await frames(4)
-	await tap("fire", 2)
-	await frames(40)
-	return d.is_open
-
 func escape() -> void:
 	await start("lv_nave", {"lv_bay_open": true, "lv_power": true, "lv_hold_trap": true, "lv_hold_clear": true, "lv_met": true, "lv_taken": true, "lv_boss_dead": true, "lv_escape": true})
 	standard_checks("lv_nave")

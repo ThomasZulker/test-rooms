@@ -1,75 +1,96 @@
 extends "res://tests/pro_base.gd"
-## The Wound (lv_breach): swing sweep (diagnostic pass).
+## The Wound (lv_breach): out of the crawlway onto ledge A, the first grapple
+## swing to island B, the superheated stretch, the second swing to porch C,
+## the vestibule and DL5. A fall costs nothing: you are put back on the ledge
+## you fell from. Then the alarm state.
 const R := preload("res://scripts/prologue/rooms/lv_breach.gd")
 
-## Run from `from` toward `toward` (world), jump where the floor ends, press
-## lock `lock_at` s into the jump (negative: before the jump, on the ground),
-## let go `release_at` s into the jump. Returns what happened.
-func swing(from: Vector3, toward: Vector3, lock_at: float, release_at: float, fwd := true, hold_jump := 0.3) -> Dictionary:
-	put(from)
-	face(toward)
-	await frames(12)
-	var dirh: Vector3 = (toward - from)
-	dirh.y = 0.0
-	dirh = dirh.normalized()
-	press("move_forward")
-	var n := 300
-	while n > 0 and floor_y(pl.global_position + dirh * 0.5 + Vector3(0, 0.5, 0)) > pl.global_position.y - 1.0:
-		n -= 1
-		if lock_at < 0.0 and n < 290:
-			press("lock")
-		else:
-			face(toward)
-		await frames(1)
-	press("jump")
-	var t := 0.0
-	var latched := false
-	var fell := false
-	var locked := lock_at < 0.0
-	var top := -INF
-	var out := {}
-	while t < 7.0:
-		await frames(1)
-		t += 1.0 / 60.0
-		if t >= hold_jump:
-			release("jump")
-		if not fwd and t > 0.05:
-			release("move_forward")
-		if not locked and t >= lock_at:
-			press("lock")
-			locked = true
-		if pl.grappling:
-			latched = true
-		if t >= release_at:
-			release("lock")
-		top = maxf(top, pl.global_position.y)
-		if pl.global_position.y < P.info(g.current).kill_y + 0.6:
-			fell = true
-		if t > 0.25 and pl.is_on_floor():
-			break
-	release_all()
-	await frames(20)
-	out = {"latched": latched, "fell": fell, "pos": pl.global_position, "t": t, "top": top}
-	return out
+var o: Vector3
+
+func L(v: Vector3) -> Vector3:
+	return o + v
+
+func by_lore(id: String) -> Node:
+	for n in get_tree().get_nodes_in_group("scannable"):
+		if n.get("lore_id") == id and not n.is_queued_for_deletion():
+			return n
+	return null
+
+func on(y: float, tol := 0.35) -> bool:
+	return pl.is_on_floor() and absf(pl.global_position.y - (o.y + y)) < tol
 
 func _ready() -> void:
-	max_frames = 200000
+	o = P.SHIP
+	max_frames = 60000
 	await start("lv_breach")
-	var o: Vector3 = P.SHIP
-	var a0: Vector3 = o + R.LIP_A - R.DIR1 * 4.0 + Vector3(0, 0.1, 0)
-	for lock_at in [-1.0, 0.05, 0.2, 0.4]:
-		var row := ""
-		for rel in [0.6, 0.8, 1.0, 1.2, 1.4, 1.6, 1.8, 2.0, 2.4]:
-			var r: Dictionary = await swing(a0, o + R.LIP_B, lock_at, rel)
-			var lp: Vector3 = r.pos - o
-			row += "  %.1f:%s" % [rel, ("FELL" if r.fell else "(%.1f,%.1f,%.1f)" % [lp.x, lp.y, lp.z]) + ("" if r.latched else "!")]
-		print("A->B lock %.2f:%s" % [lock_at, row])
-	var b0: Vector3 = o + R.LIP_B2 + Vector3(-4.0, 0.1, 0)
-	for lock_at in [-1.0, 0.05, 0.2, 0.4]:
-		var row := ""
-		for rel in [0.6, 0.8, 1.0, 1.2, 1.4, 1.6, 1.8, 2.0, 2.4]:
-			var r: Dictionary = await swing(b0, o + R.LIP_C, lock_at, rel)
-			var lp: Vector3 = r.pos - o
-			row += "  %.1f:%s" % [rel, ("FELL" if r.fell else "(%.1f,%.1f,%.1f)" % [lp.x, lp.y, lp.z]) + ("" if r.latched else "!")]
-		print("B->C lock %.2f:%s" % [lock_at, row])
+	standard_checks("lv_breach")
+	check(get_tree().get_nodes_in_group("enemies").is_empty(), "no enemies in the Wound")
+	# ---- ledge A ----
+	put(L(Vector3(-24, 0.1, -64.2)), 0.0)
+	await frames(30)
+	check(on(0.0), "start: on ledge A inside DL4")
+	check(await walk_to(L(R.CP_A), 0.6, 4.0), "walk out onto the ledge")
+	check(pl.spawn.distance_to(L(R.CP_A)) < 0.5, "ledge A checkpoint took")
+	var anchors := get_tree().get_nodes_in_group("grapple_points")
+	check(anchors.size() == 2, "two cargo anchors (%d)" % anchors.size())
+	var g1: Node = null
+	var g2: Node = null
+	for a in anchors:
+		if a.global_position.distance_to(L(R.G1)) < 0.5:
+			g1 = a
+		if a.global_position.distance_to(L(R.G2)) < 0.5:
+			g2 = a
+	check(g1 != null and g2 != null, "anchors at G1 and G2")
+	face(L(R.LIP_B))
+	await frames(3)
+	check(g1 != null and sees(g1), "the first anchor is in sight from ledge A")
+	for id in ["breach_charge", "breach_view"]:
+		var sp := by_lore(id)
+		check(sp != null and sees(sp), "scan '%s' is in sight from ledge A" % id)
+	# ---- a fall costs nothing ----
+	var e0: int = pl.energy
+	put(L(R.LIP_A - R.DIR1 * 3.0 + Vector3(0, 0.1, 0)))
+	face(L(R.LIP_B))
+	press("move_forward")
+	await secs(3.5)
+	release("move_forward")
+	await frames(30)
+	check(pl.global_position.distance_to(L(R.CP_A)) < 1.5, "walking off the edge puts you back on ledge A (at %s)" % str(pl.global_position - o))
+	check(pl.energy == e0, "the fall costs no energy")
+	# ---- swing 1: A -> B ----
+	var r: Dictionary = await swing(L(R.LIP_A - R.DIR1 * 4.0 + Vector3(0, 0.1, 0)), L(R.LIP_B))
+	check(r.latched, "swing 1: the grapple line latches on the first anchor")
+	check(not r.fell and on(0.0) and (pl.global_position - L(R.LIP_B)).dot(R.DIR1) > 0.3, "swing 1: landed on island B (at %s after %.1f s)" % [str(pl.global_position - o), r.t])
+	check(await walk_to(L(R.CP_B), 0.7, 4.0), "walk to B's landing pad")
+	check(pl.spawn.distance_to(L(R.CP_B)) < 0.5, "island B checkpoint took")
+	# ---- the superheated stretch ----
+	e0 = pl.energy
+	check(await walk_path([L(Vector3(-37.0, 0, -82.0)), L(R.HEAT_C * Vector3(1, 0, 1)), L(R.CP_B2)], 0.6, 6.0), "walk the venting conduit to B's launch pad")
+	check(pl.energy == e0, "with thermal plating the heat costs nothing")
+	check(pl.spawn.distance_to(L(R.CP_B2)) < 0.5, "launch pad checkpoint took")
+	pl.powers["varia"] = false
+	put(L(R.HEAT_C * Vector3(1, 0, 1) + Vector3(0, 0.1, 0)))
+	await secs(1.5)
+	check(pl.energy < e0, "without the plating it burns (%d -> %d)" % [e0, pl.energy])
+	pl.powers["varia"] = true
+	pl.energy = pl.max_energy
+	# ---- swing 2: B -> C ----
+	face(L(R.LIP_C))
+	check(g2 != null, "second anchor present")
+	r = await swing(L(R.LIP_B2 + Vector3(-4.0, 0.1, 0)), L(R.LIP_C))
+	check(r.latched, "swing 2: the grapple line latches on the second anchor")
+	check(not r.fell and on(0.0) and pl.global_position.x - o.x > R.LIP_C.x + 0.3, "swing 2: landed on porch C (at %s after %.1f s)" % [str(pl.global_position - o), r.t])
+	check(await walk_to(L(R.CP_C), 0.7, 4.0), "walk onto the porch")
+	check(pl.spawn.distance_to(L(R.CP_C)) < 0.5, "porch C checkpoint took")
+	# ---- the vestibule and DL5 ----
+	var d5: Node = door("DL5")
+	check(await walk_path([L(Vector3(-13.0, 0, -78.0)), L(Vector3(-11.6, 0, -74.0))], 0.6, 6.0, true), "porch -> vestibule -> in front of DL5")
+	check(await shoot_door(d5), "DL5 opens to a shot")
+	check(not d5.locked and not door("DL4").locked, "no door is held by a script")
+	# ---- alarm ----
+	await start("lv_breach", {"lv_escape": true})
+	standard_checks("lv_breach")
+	put(L(R.CP_A))
+	await frames(30)
+	check(on(0.0), "alarm: the room builds and ledge A holds")
 	finish()

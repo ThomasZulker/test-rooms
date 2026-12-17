@@ -35,11 +35,12 @@ signal died
 const P := preload("res://scripts/prologue/pro_rooms.gd")
 const Kit := preload("res://scripts/prologue/kit.gd")
 const Fx := preload("res://scripts/prologue/lv_reactor_fx.gd")
-const Shot := preload("res://scripts/enemy_shot3d.gd")
-const Orb := preload("res://scripts/orb3d.gd")
+const Shot := preload("res://engine/enemies/enemy_shot.gd")
+const EntKit := preload("res://engine/entities/kit.gd")
 
-const VENT_HP := 6
-const CORE_HP := 36
+const VENT_HP := 30          # the engine's beam does 1 a shot at nine shots a second; a missile counts MISSILE_X
+const CORE_HP := 240
+const MISSILE_X := 3          # a missile's 3 damage counts three times on an open vent or the bare core
 const SWING_DMG := 15         # the censer swings into you
 const SLAM_DMG := 12          # the ring of fire reaches you on the ground
 const BOLT_DMG := 7
@@ -419,7 +420,7 @@ func body_hit(d: int, _kind: String) -> void:
 	if phase < 2 or not active:
 		_glance(bob.global_position)
 		return
-	hp -= d
+	hp -= d * (MISSILE_X if _kind == "missile" else 1)
 	hit_t = 0.12
 	if hp <= 0:
 		_die()
@@ -430,7 +431,7 @@ func vent_hit(v: Node, d: int, _kind: String) -> void:
 	if not v.is_open:
 		_glance(v.global_position)
 		return
-	v.hp -= d
+	v.hp -= d * (MISSILE_X if _kind == "missile" else 1)
 	v.hit_t = 0.12
 	if v.hp <= 0:
 		_vent_lost(v)
@@ -693,9 +694,9 @@ func _breathe_out(p: Node3D) -> void:
 		b.speed = BOLT_SPEED[ph]
 		b.dmg = BOLT_DMG
 		b.exclude = ex
-		get_parent().add_child(b)
-		b.global_position = from
-		BeamFX.sprite(b, Color(1.0, 0.5, 0.15, 0.55), 1.0)
+		b.color = Color(1.0, 0.5, 0.15)
+		b.position = from
+		EntKit.fx(self).add_child(b)
 
 func _slam() -> void:
 	ring_on = true
@@ -751,21 +752,15 @@ func _die() -> void:
 func _end(p: Node3D) -> void:
 	var par: Node = get_parent()
 	Util.flash(par, global_position + Vector3(0, -2.0, 0), Color(1.0, 0.75, 0.4), 9.0, 0.8)
-	var keep: Node = g.world if g != null and is_instance_valid(g) else par       # orbs outlive a rebuild of the room
 	var base := _bearing(p)
 	for i in 6:
 		var a := base + (i - 2.5) * 0.24
 		var at := global_position + Vector3(cos(a) * (7.7 + 0.7 * (i % 2)), 0.9, sin(a) * (7.7 + 0.7 * (i % 2)))
-		Util.drop_orb(keep, at, 1.0)
+		EntKit.orb(at, "energy", 20)                 # loose: they outlive a rebuild of the room
 		Util.flash(par, at, Color(1.0, 0.8, 0.3), 0.7, 0.3)
 	for i in 3:
 		var a := base + (i - 1) * 0.3
-		var orb := Node3D.new()
-		orb.set_script(Orb)
-		orb.kind = "missile"
-		orb.amount = 3
-		orb.position = global_position + Vector3(cos(a) * 12.5, 0.9, sin(a) * 12.5)
-		keep.add_child(orb)
+		EntKit.orb(global_position + Vector3(cos(a) * 12.5, 0.9, sin(a) * 12.5), "missile", 3)
 	if g != null and is_instance_valid(g):
 		g.set_flag("lv_boss_dead")
 	died.emit()

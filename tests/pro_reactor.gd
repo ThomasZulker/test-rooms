@@ -44,15 +44,17 @@ func keep_alive() -> void:
 
 func _ready() -> void:
 	max_frames = 90000
-	Engine.time_scale = 4.0          # same physics steps, less waiting
-	await run_room_and_rules()
-	g.queue_free()
-	await frames(5)
-	await run_bot()
-	g.queue_free()
-	await frames(5)
-	await run_alarm()
-	Engine.time_scale = 1.0
+	wall_limit = 900.0
+	var only := ""
+	for a in OS.get_cmdline_user_args():
+		if a.begins_with("--only="):
+			only = a.trim_prefix("--only=")
+	if only in ["", "rules"]:
+		await run_room_and_rules()
+	if only in ["", "bot"]:
+		await run_bot()
+	if only in ["", "alarm"]:
+		await run_alarm()
 	finish()
 
 # ---------------------------------------------------------------- run 1
@@ -103,7 +105,7 @@ func run_room_and_rules() -> void:
 	var crates := kids("lv_reactor", "look")
 	check(crates.size() >= 4 and crates.size() <= 6, "four to six supply crates (%d)" % crates.size())
 	pl.missiles = 0
-	check(await walk_path([at(10.0, 270.0), o + Room.STATION + Vector3(0, 0, 1.6)], 0.5), "walk to the arms locker")
+	check(await walk_path(round_ring(90.0, 270.0) + [o + Room.STATION + Vector3(0, 0, 1.6)], 0.6), "walk round the ring to the arms locker")
 	await secs(0.6)
 	check(pl.missiles == pl.max_missiles, "the arms locker refills missiles (%d)" % pl.missiles)
 
@@ -133,6 +135,14 @@ func run_room_and_rules() -> void:
 	await frames(4)
 	check(boss.active and boss.state == "wake", "it wakes by itself when the player comes within 9 m (state %s)" % boss.state)
 	check(door.locked, "and DL6 locks again")
+	# Back out, so that it goes idle and the next wake() starts the fight from its beginning.
+	boss.auto_wake = false
+	put(o + Vector3(0, 0.1, -80.0), 0.0)
+	var idle := 0.0
+	while (boss.active or boss.state != "rest") and idle < 12.0:
+		await frames(1)
+		idle += 1.0 / 60.0
+	check(not boss.active and boss.state == "rest", "left alone, it swings back over the well and rests (%.1f s)" % idle)
 	# Shell.
 	put(at(13.9, 270.0), PI)          # the mouth of the arms bay: out of reach of the swing
 	await frames(3)
@@ -154,13 +164,15 @@ func run_room_and_rules() -> void:
 	v.hit(1, "pulse")
 	check(v.hp == Thurible.VENT_HP - 1, "an open vent takes damage")
 	var shots0 := shot_count()
+	var shots_max := shots0
 	var open_for := 0.0
 	while v.is_open and open_for < 6.0:
 		keep_alive()
 		await frames(1)
 		open_for += 1.0 / 60.0
+		shots_max = maxi(shots_max, shot_count())
 	check(open_for > 2.5 and open_for < 3.5, "the vents stay open about 3 s (%.2f s more after the first frame)" % open_for)
-	check(shot_count() > shots0 or get_tree().get_nodes_in_group("player").is_empty(), "it breathed out bolts while they were open")
+	check(shots_max > shots0, "it breathed out bolts while they were open (%d in the air at once)" % (shots_max - shots0))
 	# Put back at the checkpoint: idle, damage kept.
 	put(o + P.PT.reactor_entry, 0.0)
 	await frames(3)
@@ -172,7 +184,7 @@ func run_room_and_rules() -> void:
 	# Phase 2.
 	await wait_open(boss)
 	for x in boss.vents.duplicate():
-		x.hit(Thurible.VENT_HP, "missile")
+		x.hit(Thurible.VENT_HP, "pulse")
 	check(boss.vents.is_empty() and boss.phase == 2, "three broken vents: phase 2")
 	pl.visor = "combat"
 	check(boss.body.is_lockable(), "the core can be locked in phase 2")
@@ -180,7 +192,7 @@ func run_room_and_rules() -> void:
 	check(boss.hp == Thurible.CORE_HP - 4, "the core takes damage (%d left)" % boss.hp)
 	await secs(1.5)
 	check(door.locked, "DL6 still held in phase 2")
-	boss.body.hit(Thurible.CORE_HP, "missile")
+	boss.body.hit(Thurible.CORE_HP, "pulse")
 	check(boss.dead and not boss.active, "the core destroyed: dead")
 	await frames(2)
 	check(not door.locked, "DL6 unlocks at once")
@@ -195,14 +207,14 @@ func run_room_and_rules() -> void:
 	check(node("lv_reactor", "Thurible") == null, "the node is gone")
 	check(not door.locked, "DL6 stays unlocked")
 	var orbs := 0
-	for n in g.world.get_children():
+	for n in g.world.fx.get_children():
 		if n.get("amount") != null and n.get("kind") != null:
 			orbs += 1
 	check(orbs >= 6, "a shower of orbs (%d)" % orbs)
 
 func shot_count() -> int:
 	var n := 0
-	for c in room("lv_reactor").get_children():
+	for c in g.world.fx.get_children():
 		if c.get("dmg") != null and c.get("dir") != null:
 			n += 1
 	return n
@@ -364,7 +376,7 @@ func run_bot() -> void:
 		print("  bot: Thurible left with %d vents, core %d of %d" % [boss.vents.size(), boss.hp, Thurible.CORE_HP])
 	check(won, "the bot wins the fight with real input")
 	check(kos == 0, "without once running out of energy")
-	check(fight_t > 45.0 and fight_t < 240.0, "the fight takes a sensible time (%.0f s)" % fight_t)
+	check(fight_t > 40.0 and fight_t < 240.0, "the fight takes a sensible time (%.0f s)" % fight_t)
 	var waited := 0.0
 	while not died_seen[0] and waited < 8.0:
 		await frames(1)
@@ -396,8 +408,7 @@ func run_alarm() -> void:
 	check(await walk_path(round_ring(90.0, 0.0) + [at(12.2, 0.0)], 0.7, 12.0, true), "alarm: entry to DL7 the short way (starboard-aft)")
 	var door: Node = door("DL7")
 	check(sees(door), "alarm: DL7 in sight from in front of it")
-	check(await shoot(door), "alarm: lock on DL7 and fire")
-	await frames(20)
+	await shoot_door(door)
 	check(door.is_open, "alarm: DL7 opens to a shot")
 	put(o + P.PT.reactor_entry, 0.0)
 	await frames(10)
