@@ -2,6 +2,7 @@ extends RefCounted
 ## Gameplay objects for the prologue rooms: one call each, positions relative
 ## to the room origin like the kit's (k = the room's kit).
 
+const ArtHook := preload("res://scripts/prologue/art_hook.gd")
 const Seal := preload("res://scripts/prologue/order_seal.gd")
 const Console := preload("res://scripts/prologue/console.gd")
 const Spot := preload("res://scripts/prologue/scan_spot.gd")
@@ -78,7 +79,7 @@ static func crate(k, p: Vector3) -> void:
 ## Space outside: stars, the planet toward planet_dir. Burns during the escape.
 static func space(k, planet_dir: Vector3) -> Node3D:
 	var s := Node3D.new()
-	s.set_script(Space)
+	s.set_script(load("res://scripts/art/space2.gd") if ResourceLoader.exists("res://scripts/art/space2.gd") else Space)
 	s.name = "Space"
 	s.planet_dir = planet_dir
 	s.burn = 0.85 if k.alarm else 0.0
@@ -254,6 +255,8 @@ static func dyn(k, node_name: String, p := Vector3.ZERO) -> Node3D:
 ## furnaces). light = also a small orange light (keep these few).
 static func fire(k, p: Vector3, w := 1.0, light := false) -> Node3D:
 	var n := dyn(k, "Fire", p)
+	if ArtHook.has_room(k.room_id):      # an art room draws its own fire at this spot (Fx2 anchors in its sidecar)
+		return n
 	BeamFX.emitter(n, Vector3.ZERO, PackedVector3Array([Vector3(-0.5 * w, 0, 0), Vector3(0.5 * w, 0, 0.2 * w), Vector3(0, 0, -0.5 * w)]), "spark", 36, 0.9, Vector3(0, 2.6, 0), Vector2(0.4, 0.9) * w,
 		PackedColorArray([Color(1.0, 0.9, 0.5, 1.0), Color(1.0, 0.45, 0.1, 0.9), Color(0.4, 0.08, 0.02, 0.0)]))
 	if light:

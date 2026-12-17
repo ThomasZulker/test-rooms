@@ -1,4 +1,5 @@
 extends StaticBody3D
+const ArtHook := preload("res://scripts/prologue/art_hook.gd")
 ## An Order seal (CLAUDE PROPOSAL): a disc of red sealing-glass in an iron
 ## collar, struck through with a single bar: the Order's mark is the refusal
 ## of a mark. The chaplains seal doors with them. Brittle: weapon fire breaks
@@ -15,6 +16,7 @@ var broken := false
 var _glass: StandardMaterial3D
 var _t := 0.0
 var _told := false
+var _art: Node3D                 # v2 art (assets/art2/props/order_seal*.glb), if present
 
 func _ready() -> void:
 	add_to_group("lockable")
@@ -29,6 +31,11 @@ func _ready() -> void:
 	sh.radius = 0.5
 	cs.shape = sh
 	add_child(cs)
+	var art_name := "order_seal_iron" if need == "missile" else "order_seal"
+	if ArtHook.has_prop(art_name):
+		_art = ArtHook.load_prop(art_name)
+		add_child(_art)
+		return
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	MeshGen.lathe(st, Transform3D.IDENTITY, [Vector2(0.34, 0.0), Vector2(0.5, 0.02), Vector2(0.54, 0.1), Vector2(0.5, 0.18), Vector2(0.36, 0.16), Vector2(0.34, 0.0)], 16)
@@ -62,6 +69,9 @@ func _ready() -> void:
 
 func _process(delta: float) -> void:
 	_t += delta
+	if _art:
+		_art.pulse = 0.5 + 0.5 * sin(_t * 2.4)
+		return
 	_glass.emission_energy_multiplier = 2.0 + 0.7 * sin(_t * 2.4)
 
 func aim_pos() -> Vector3:
@@ -85,6 +95,12 @@ func hit(_d: int, kind: String) -> void:
 	var p := aim_pos()
 	Util.flash(get_parent(), p, Color(1.0, 0.3, 0.15), 2.2, 0.35)
 	BeamFX.impact(get_parent(), p, global_basis.z, Color(1.0, 0.25, 0.12), 1.4)
+	if _art:                      # the collar stays on the door; the glass bursts
+		var keep := _art.global_transform
+		remove_child(_art)
+		get_parent().add_child(_art)
+		_art.global_transform = keep
+		_art.shatter()
 	if on_broken.is_valid():
 		on_broken.call()
 	queue_free()

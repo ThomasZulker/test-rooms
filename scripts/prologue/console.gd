@@ -15,6 +15,8 @@ var on_scanned := Callable()
 var used := false
 var color := Color(1.0, 0.55, 0.18)        # screen while waiting (amber); controls turn teal once used
 var _screen: StandardMaterial3D
+var _art: Node3D                            # v2 art (assets/art2/props/console*.glb), if present
+const ArtHook := preload("res://scripts/prologue/art_hook.gd")
 const SCREEN_Y := 1.45
 
 func _ready() -> void:
@@ -24,6 +26,23 @@ func _ready() -> void:
 	if scannable:
 		add_to_group("scannable")
 	add_to_group("consoles")
+	var art_name := "console_wall" if wall else "console"
+	if ArtHook.has_prop(art_name):
+		_art = ArtHook.load_prop(art_name)
+		_art.color = color
+		add_child(_art)
+	else:
+		_old_look()
+	var cs := CollisionShape3D.new()
+	var sh := BoxShape3D.new()
+	sh.size = Vector3(1.0, 1.9, 0.5) if not wall else Vector3(1.2, 1.0, 0.2)
+	cs.shape = sh
+	cs.position = Vector3(0, 0.95, 0) if not wall else Vector3(0, SCREEN_Y, 0.06)
+	add_child(cs)
+	if used:
+		_lit()
+
+func _old_look() -> void:
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var up := Basis(Vector3.RIGHT, -PI / 2)
@@ -52,14 +71,6 @@ func _ready() -> void:
 	else:
 		scr.transform = Transform3D(tilt, Vector3(0, SCREEN_Y, 0.0) + tilt * Vector3(0, 0, 0.085))
 	add_child(scr)
-	var cs := CollisionShape3D.new()
-	var sh := BoxShape3D.new()
-	sh.size = Vector3(1.0, 1.9, 0.5) if not wall else Vector3(1.2, 1.0, 0.2)
-	cs.shape = sh
-	cs.position = Vector3(0, 0.95, 0) if not wall else Vector3(0, SCREEN_Y, 0.06)
-	add_child(cs)
-	if used:
-		_lit()
 
 func aim_pos() -> Vector3:
 	return global_transform * Vector3(0, SCREEN_Y, 0.2)
@@ -75,5 +86,9 @@ func scan_done() -> void:
 	on_scanned.call()
 
 func _lit() -> void:
+	if _art:
+		_art.color = Color(0.3, 0.95, 0.9)
+		_art.used = true
+		return
 	_screen.albedo_color = Color(0.3, 0.95, 0.9)
 	_screen.emission = Color(0.3, 0.95, 0.9)
