@@ -196,9 +196,12 @@ def make_planet(n):
     FLATV = SEA + 0.9 + 2.4 * harb + 0.5 * F(2.6, 3, 42)
     dw = d * (1.0 + 0.04 * w1 * smooth(3, 12, d)) + 0.45 * w2 * smooth(2, 9, d)
     lobes = F(1.7, 3, 41)
-    dshore = d * (1.0 + 0.12 * np.cos(np.radians(2.0 * (phid - 30.0)))) + 1.25 * lobes * smooth(1.2, 4.5, d) + 0.30 * F(7.0, 4, 3) + 0.12 * w2
+    # the sea lies off-centre in its basin (toward the lower left): nothing here is a set of concentric circles
+    SC = at(2.6, 250.0).astype(np.float32)
+    dsc = np.degrees(np.arccos(np.clip(P @ SC, -1, 1))).reshape(n, n)
+    dshore = dsc * (1.0 + 0.12 * np.cos(np.radians(2.0 * (phid - 30.0)))) + 1.25 * lobes * smooth(1.2, 4.5, dsc) + 0.30 * F(7.0, 4, 3) + 0.12 * w2
     # the mount stands off-centre in the sea (an island, not the centre of a target)
-    MT = at(2.3, 215.0).astype(np.float32)
+    MT = at(3.4, 262.0).astype(np.float32)
     dm = np.degrees(np.arccos(np.clip(P @ MT, -1, 1))).reshape(n, n)
     # iris: noise in (bearing, slow radius): radial fibres round the pupil, gullies cut by the retreating water
     Q = np.stack([np.cos(phi).ravel() * 5.0, np.sin(phi).ravel() * 5.0, d.ravel() * 0.045], 1).astype(np.float32)
@@ -219,7 +222,7 @@ def make_planet(n):
     LV = np.array([0.0, 0.10, 0.19, 0.33, 0.44, 0.60, 0.77, 1.0], np.float32)
     NS = len(LV) - 1
     gully = smooth(0.7, 1.9, iris + 0.4 * irisf)                                # the few deep gullies
-    tt = np.clip((dw - FLATV) / (TIER_END - FLATV) + 0.040 * F(4.5, 3, 4) + 0.010 * F(15.0, 3, 35) + 0.008 * iris - 0.055 * gully, 0.0, 1.0)
+    tt = np.clip((dw - FLATV) / (TIER_END - FLATV) + 0.040 * F(4.5, 3, 4) + 0.010 * F(15.0, 3, 35) + 0.008 * iris - 0.02 * gully, 0.0, 1.0)
     ti = np.clip(np.searchsorted(LV, tt.ravel(), side="right").reshape(n, n) - 1, 0, NS - 1)
     tf = (tt - LV[ti]) / (LV[ti + 1] - LV[ti])
     st = ti + tf
@@ -332,7 +335,7 @@ def make_planet(n):
     tier_c = strata[s0] * (1 - sblend) + strata[np.minimum(s0 + 1, 7)] * sblend
     tier_c = tier_c * (1.0 + 0.05 * iris + 0.04 * irisf + 0.10 * tone)[..., None]
     tier_c = mix(tier_c, C(0.86, 0.82, 0.74), bump(tf, 0.58, 0.055) * 0.28 * smooth(0.02, 0.1, tt))
-    tier_c = tier_c * (1.0 - 0.22 * gully)[..., None]
+    tier_c = tier_c * (1.0 - 0.08 * gully)[..., None]
     tiers = smooth(FLATV - 0.25, FLATV + 0.25, dw) * smooth(TIER_END + 0.7, TIER_END - 0.5, dw)
     col = mix(col, tier_c, tiers)
     # the fan of the breach: pale scoured debris with braided streaks
@@ -343,7 +346,7 @@ def make_planet(n):
     # harbour flats: salt, grey-blue stains, cracks, dark at the old tide line; wider toward the harbour side
     cracks = F(30.0, 2, 24, ridged=True)
     stain = smooth(-0.5, 1.0, F(9.0, 4, 25) + 0.4 * iris)
-    flatc = mix(C(0.72, 0.69, 0.62), C(0.52, 0.56, 0.58), stain * 0.85)
+    flatc = mix(C(0.66, 0.60, 0.50), C(0.50, 0.50, 0.48), stain * 0.85)
     flatc = flatc * (1.0 - 0.18 * smooth(0.5, 0.9, cracks))[..., None] * (1.0 + 0.07 * irisf)[..., None]
     flatc = mix(flatc, C(0.40, 0.43, 0.43), bump(dshore, SEA + 0.22, 0.30) * 0.8)
     flat_edge = SEA + 0.3 + 0.5 * smooth(-0.8, 0.9, F(1.7, 3, 34)) + 2.2 * harb + 0.10 * iris
@@ -354,7 +357,7 @@ def make_planet(n):
     for jp, jl in [(38.0, 1.5), (51.0, 2.1), (64.0, 1.2), (-150.0, 1.7), (-163.0, 1.1), (171.0, 0.9)]:
         arc = angd(phid, jp) * np.sin(np.radians(np.maximum(d, 0.5)))
         jet = np.maximum(jet, bump(arc, 0.0, 0.05) * smooth(SEA - 0.35, SEA - 0.1, d) * smooth(SEA + jl, SEA + jl - 0.2, d))
-    col = mix(col, C(0.20, 0.20, 0.21), jet * 0.8)
+    col = mix(col, C(0.20, 0.20, 0.21), jet * 0.0)     # jetties dropped: the sea no longer sits on the basin's centre
     # the green belt: colossal forest on the right-hand tiers, fingers running down the gullies
     arcm = smooth(0.0, 24.0, phid) * smooth(108.0, 84.0, phid) * smooth(9.8, 12.0, dw) * smooth(17.4, 15.2, dw)
     fn = 0.55 * F(7.0, 5, 26) + 0.35 * iris + 0.25 * irisf
