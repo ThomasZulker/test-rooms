@@ -115,6 +115,29 @@ func data() -> void:
 					loose.append("%s: %s.%s" % [id, s.type, k])
 			n.free()
 	check(loose.is_empty(), "every prop the rooms give exists on its entity " + (str(loose) if not loose.is_empty() else ""))
+	# The art export: every box with its place, size, turn, material name and section; every door.
+	var Export: Script = load("res://tools/export_room.gd")
+	var short := []
+	var boxes := 0
+	for id: String in ids:
+		var d: Dictionary = JSON.parse_string(JSON.stringify(Export.room_data(id)))
+		boxes += d.boxes.size()
+		for bx: Dictionary in d.boxes:
+			if not (bx.get("pos") is Array and bx.get("size") is Array and bx.get("rot") is Array and bx.get("material", "") != "" and bx.get("section", "") != ""):
+				short.append("%s: box %s" % [id, str(bx)])
+		for dr: Dictionary in d.doors:
+			if not (dr.get("id", "") != "" and dr.get("pos") is Array and dr.get("axis") in ["x", "z"] and dr.get("kind") in ["beam", "missile"]):
+				short.append("%s: door %s" % [id, str(dr)])
+		if d.doors.size() != RoomDB.doors_of(id).size() or d.room != id:
+			short.append("%s: %d doors exported" % [id, d.doors.size()])
+	check(short.is_empty() and boxes > 150, "tools/export_room.gd gives every box (%d) and door what the art tools need %s" % [boxes, str(short.slice(0, 3)) if not short.is_empty() else ""])
+	var tomb: Dictionary = Export.room_data("tomb")
+	var secs := {}
+	for bx: Dictionary in tomb.boxes:
+		secs[bx.section] = secs.get(bx.section, 0) + 1
+	check(secs.size() == 2 and secs.get("trial_hall", 0) > 10 and secs.get("burial_chamber", 0) >= 6, "the tomb's boxes carry their section: %s" % str(secs))
+	var ramp: Array = Export.room_data("hall").boxes.filter(func(bx): return bx.rot != [0.0, 0.0, 0.0])
+	check(ramp.size() == 1 and ramp[0].rot == [13.0, 0.0, 0.0] and ramp[0].material == "metal" and ramp[0].section == "main", "the hall's ramp is exported with its tilt; rooms without sections are all 'main'")
 
 # ---------------------------------------------------------------- each room alone
 func build_each() -> void:
@@ -329,6 +352,8 @@ func tomb_trial() -> void:
 		return
 	var seal: Node3D = seals[0]
 	var sun: Node3D = suns[0]
+	var shells := w.room_root("tomb").get_children().filter(func(n): return n is MeshInstance3D and str(n.name).begins_with("Shell_")).map(func(n): return str(n.name))
+	check(shells.has("Shell_trial_hall_sandstone") and shells.has("Shell_burial_chamber_sandstone") and not shells.has("Shell_sandstone"), "each section of the tomb is its own mesh per material %s" % str(shells))
 	var y0 := seal.position.y
 	check(sun.points.size() == 2 and sun.points[1].distance_to(Vector3(2, 1.6, 39)) < 0.8, "the light comes in by the slit and dies on the back of the first mirror")
 	check(not seal.opened and ray(Vector3(13, 1.6, 42), Vector3(13, 1.6, 47)) == seal, "the seal shuts the burial chamber")

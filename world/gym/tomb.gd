@@ -19,6 +19,7 @@ func meta() -> Dictionary:
 func build(b: RoomBuilder) -> void:
 	var ss: Material = b.m.sandstone
 	var sand: Material = b.m.sand
+	b.section("trial_hall")
 	b.box(Vector3(7, -0.5, 34), Vector3(24, 1, 22), sand)
 	b.box(Vector3(7, 10.5, 34), Vector3(24, 1, 22), ss, false)
 	b.wall(Vector3(7, 5, 23.5), Vector3(24, 10, 1), ss)
@@ -42,6 +43,7 @@ func build(b: RoomBuilder) -> void:
 	b.spawn("lore", {"pos": Vector3(10.5, 0, 26), "scan_name": "WORN INSCRIPTION",
 		"scan_text": "...each morning the light came in by the narrow window, and we turned the bright bronze to carry it home. Turn it once more, you who come after, and the door will know you."})
 	# Burial chamber.
+	b.section("burial_chamber")
 	b.box(Vector3(12, -0.5, 51), Vector3(14, 1, 12), sand)
 	b.box(Vector3(12, 7.5, 51), Vector3(14, 1, 12), ss, false)
 	b.wall(Vector3(5.5, 3.5, 51), Vector3(1, 7, 12), ss)
@@ -64,6 +66,7 @@ func build(b: RoomBuilder) -> void:
 	b.light(Vector3(12, 5.5, 47), Color(1.0, 0.75, 0.5), 0.4, 10)
 
 	# Broken columns along the trial hall (none in the sunbeam's path) and drifted sand.
+	b.section("trial_hall")
 	for c: Array in [[Vector3(-2.6, 0, 27), 10.0], [Vector3(-2.6, 0, 33), 3.4], [Vector3(16.6, 0, 27), 10.0], [Vector3(16.6, 0, 33), 5.2], [Vector3(16.6, 0, 39), 10.0]]:
 		var base: Vector3 = c[0]
 		var h: float = c[1]

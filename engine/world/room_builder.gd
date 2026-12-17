@@ -8,6 +8,7 @@ extends RefCounted
 ##   b.box(center, size, b.m.rock)            solid block (on the map)
 ##   b.wall(center, size, b.m.rock)           like box, with door holes cut out
 ##   b.trim(center, size, b.m.edge)           visual only, no collision
+##   b.section("nave")                        names the part of the room the next boxes belong to
 ##   b.spawn("pickup", {"key": "ledge", "pos": Vector3(...)})   any entity (see Ent)
 ##   b.light(pos, color, energy, range)
 ##   b.add(node) / b.mesh(mesh, material, xform, solid)   your own nodes
@@ -19,13 +20,14 @@ var root: Node3D
 var m := {}                       # shared looks: rock, floor, metal, dark, edge, warm
 var deco: Props.Batch
 var dry := false                  # export only: record the spec, nothing enters the tree
-var spec := {"boxes": [], "lights": [], "spawns": [], "holes": []}
+var spec := {"boxes": [], "lights": [], "spawns": [], "holes": [], "doors": []}
 var map_boxes: Array = []         # [center, size, room id]
 var done := false
 
 var _def: RoomDef
-var _boxes := {}                  # Material -> [[Transform3D, size], ...]
-var _mat_order: Array[Material] = []
+var _section := "main"
+var _boxes := {}                  # [section, Material] -> [[Transform3D, size], ...]
+var _groups: Array = []           # the keys of _boxes, in the order they first came up
 var _shapes: Array = []           # [Transform3D, size] of solid boxes
 var _pending: Array[Node] = []    # nodes waiting to enter the tree
 var _discard: Array[Node] = []    # made for a key that is already used up
@@ -55,6 +57,7 @@ func _init(room_id: String, room_root: Node3D, dry_run := false) -> void:
 	_def = RoomDB.def(room_id)
 	for did in RoomDB.doors_of(room_id):
 		_holes.append(RoomDB.door_hole(RoomDB.doors[did]))
+		spec.doors.append(RoomDB.doors[did])
 	spec.holes = _holes
 
 # ---------------------------------------------------------------- story state
@@ -68,17 +71,26 @@ func taken(key: String) -> bool:
 	return State.is_taken(id + ":" + key)
 
 # ---------------------------------------------------------------- static shell
+## Name the part of the room that the boxes after this call belong to (until
+## the next call; "main" before the first). Each section and material becomes
+## its own mesh, and the renderer lights one mesh with at most 8 lights: cut a
+## big room into sections of 12 to 15 m. The name is also the art export's
+## "section" tag. A name may come up again later in the file.
+func section(name: String) -> void:
+	_section = name if name != "" else "main"
+
 func box(c: Vector3, s: Vector3, mat: Material, on_map := true, rot_deg := Vector3.ZERO, solid := true) -> void:
-	spec.boxes.append({"c": c, "s": s, "rot": rot_deg, "mat": _mat_name(mat), "solid": solid})
+	spec.boxes.append({"c": c, "s": s, "rot": rot_deg, "mat": _mat_name(mat), "solid": solid, "section": _section})
 	if on_map and solid:
 		map_boxes.append([c, s, id])
 	if dry:
 		return
 	var xf := Transform3D(Basis.from_euler(rot_deg * (PI / 180.0)), c)
-	if not _boxes.has(mat):
-		_boxes[mat] = []
-		_mat_order.append(mat)
-	_boxes[mat].append([xf, s])
+	var key := [_section, mat]
+	if not _boxes.has(key):
+		_boxes[key] = []
+		_groups.append(key)
+	_boxes[key].append([xf, s])
 	if solid:
 		_shapes.append([xf, s])
 
@@ -265,9 +277,9 @@ func step(deadline_usec := 0) -> bool:
 			0:   # run the room file
 				_def.build(self)
 				_phase = 1
-			1:   # one merged mesh per material
-				if _i < _mat_order.size():
-					_commit_mat(_mat_order[_i])
+			1:   # one merged mesh per section and material
+				if _i < _groups.size():
+					_commit_mat(_groups[_i])
 					_i += 1
 				else:
 					_phase = 2
@@ -313,8 +325,10 @@ const _FACES := [   # normal, u, v with u x v = normal
 	[Vector3(0, 0, 1), Vector3(1, 0, 0), Vector3(0, 1, 0)], [Vector3(0, 0, -1), Vector3(-1, 0, 0), Vector3(0, 1, 0)],
 ]
 
-func _commit_mat(mat: Material) -> void:
-	var list: Array = _boxes[mat]
+func _commit_mat(key: Array) -> void:
+	var sec: String = key[0]
+	var mat: Material = key[1]
+	var list: Array = _boxes[key]
 	var nb := list.size()
 	var verts := PackedVector3Array()
 	var norms := PackedVector3Array()
@@ -376,7 +390,8 @@ func _commit_mat(mat: Material) -> void:
 	var am := ArrayMesh.new()
 	am.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
 	var mi := MeshInstance3D.new()
-	mi.name = "Shell_" + _mat_name(mat)
+	mi.name = "Shell_" + ("" if sec == "main" else sec + "_") + _mat_name(mat)
+	mi.set_meta("section", sec)
 	mi.mesh = am
 	mi.material_override = mat
 	root.add_child(mi)
@@ -408,7 +423,9 @@ func _mat_name(mat: Material) -> String:
 	return "custom"
 
 ## The room's layout as plain data (no nodes): for art export and tools.
-##   {boxes: [{c, s, rot, mat, solid}], lights: [...], spawns: [{type, props}], holes: [[c, s]]}
+##   {boxes: [{c, s, rot (degrees), mat (name), solid, section}], lights: [{pos, color, energy, range}],
+##    spawns: [{type, props}], holes: [[c, s]], doors: [{id, a, b, pos, axis, kind, lock}], meta}
+## It is the room as the story state (State) has it now: set flags first for a variant.
 static func export_spec(room_id: String) -> Dictionary:
 	var b := RoomBuilder.new(room_id, null, true)
 	if b._def == null:

@@ -118,6 +118,7 @@ global. A door hole is 6 x 6 m, 4 m deep; `b.wall` cuts them out by itself.
 | `b.box(center, size, mat, on_map := true, rot_deg := Vector3.ZERO, solid := true)` | static block |
 | `b.wall(center, size, mat, extra_holes := [], on_map := true)` | block with door holes cut |
 | `b.trim(center, size, mat, rot_deg)` | visual only |
+| `b.section(name)` | the boxes after this belong to that part of the room (until the next call; `"main"` before the first) |
 | `b.shell(inside_aabb, floor_mat, wall_mat, ceil_mat := null, t := 1.0)` | floor, walls, ceiling |
 | `b.light(pos, color, energy, range)` | OmniLight3D (returned) |
 | `b.spawn(type, {props})` | any entity (see Entities), returned at once |
@@ -130,7 +131,11 @@ global. A door hole is 6 x 6 m, 4 m deep; `b.wall` cuts them out by itself.
 | `b.pickup, breakable, crate, mover, panel, lore, savepoint, gate, elevator, hazard, water, grapple, trigger, drone, crawler, swooper, turret` | short forms of `spawn` |
 
 All `box`/`wall`/`trim` pieces of one material become ONE mesh, and all solid
-ones ONE static body, so a whole room is a handful of draw calls.
+ones ONE static body, so a whole room is a handful of draw calls. With
+`b.section` it is one mesh per section and material: the renderer lights a
+mesh with at most 8 lights, so a big room is cut into sections of 12 to 15 m
+(see `world/gym/tomb.gd`). The section name is also the tag the art export
+gives each box.
 
 Rules for room files:
 
@@ -143,8 +148,8 @@ Rules for room files:
 - Things that stay used up (pickups, broken blocks, opened seals) take a
   `key`; the builder turns it into `persist_key = "<room>:<key>"`.
 - `RoomBuilder.export_spec(room_id)` returns the layout as plain data
-  (`boxes`, `lights`, `spawns`, `holes`, `meta`) without creating the room:
-  for art export and tools.
+  (`boxes` with `c, s, rot, mat, solid, section`; `doors`, `lights`, `spawns`,
+  `holes`, `meta`) without creating the room: for art export and tools.
 
 ### How rooms stream (WorldLoader, `Game.inst.world`)
 
@@ -313,6 +318,20 @@ world in `tests/rooms/` so content edits cannot break them. The exit code is
 non-zero if any check failed. Run one with
 `godot --headless res://tests/<name>.tscn`, all with `tools/run_tests.sh`.
 Tests never touch the real save or tuning file.
+
+## Tools
+
+| | |
+|---|---|
+| `tools/run_tests.sh [names]` | every headless test, or the ones named |
+| `godot --headless res://tools/export_room.tscn -- <out_dir> <room_id>[,id...] [flag=true ...]` | a room's greybox as `<out_dir>/<room_id>.json` for the art tools: `boxes` (`pos` centre, `size`, `rot` Euler degrees, `material` name, `section`, `solid`), `doors` (`id`, `pos`, `axis`, `kind`, `from`, `to`, `lock`), `holes`, `lights`, `spawns`, `bounds`, `spawn`. `all` exports every room; flags and `counter=3` pick a variant |
+| `godot res://tests/bench.tscn [-- --quick] [--rooms=a,b]` | benchmark: stands in each room, turns 360 degrees, prints `BENCH variant room \| avg_fps p95_ms worst_ms \| cpu_ms gpu_ms \| draws prims \| objects` for five settings variants (`--quick`: only the current settings) and writes `user://bench.log`. Vsync off. A room may name its spot with `"bench": Vector3` in `meta()` |
+| `godot res://tools/shots.tscn -- --room=<id>[:flag] --views="c,dx,dz,yaw,pitch;x,y,z,yaw,pitch" --out=<dir>` | PNGs of a room from the given views (degrees; `c` = middle of the room, dropped to the floor) |
+| `godot res://tools/enemy_gallery.tscn -- [rest\|tell\|hurt] [out_dir]` | pictures of every enemy kind (see `docs/ENEMIES.md`) |
+
+The bench, the shots and the gallery need the real renderer. On a machine with no screen:
+`Xvfb :99 -screen 0 1280x720x24 &` and then
+`DISPLAY=:99 godot --rendering-driver opengl3 res://tests/bench.tscn -- --quick`.
 
 ## Coming from the old code
 
