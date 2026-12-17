@@ -2,7 +2,7 @@ extends RefCounted
 ## Every scan text of the prologue that goes in the logbook, by id.
 ## ALL OF THIS IS A CLAUDE PROPOSAL (draft for Tom to edit), written on Tom's
 ## canon and the story bible v2 names: the Order of the Plain Word (others say
-## "Iconoclasts"), its Readers, Brother Cade the Finder, Warden Oss, First
+## "Iconoclasts"), its Readers, Brother Cade the Finder, Warden Oss, Head
 ## Reader Sere, the Crusader troopship Palmer, the Lit Door, the Last Word.
 ## The Hunter never speaks: the only voice the Hunter has is the suit's bounty
 ## ledger (category "Bounty Ledger", written by scripts/prologue/director.gd).

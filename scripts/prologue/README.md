@@ -25,8 +25,9 @@ Enemies aboard are the Order's machines and Readers and vermin from their crates
 
 Route in: hangar -> sleepers' nave -> reliquary hold -> undercroft -> the wound (hull breach) ->
 sanctuary (Cade; the Readers take him) -> the crossing (reactor; the Thurible, boss).
-Route out, on a timer, ship burning: starboard spine -> nave gallery -> hangar -> gunship.
-Then Whitewall, the Order's citadel: the flue (descent) -> the furnace sanctum (ritual, the fall).
+Route out, on a timer (4:00), ship burning: starboard spine -> nave gallery -> hangar -> gunship.
+Then orbit (the Palmer breaks up; the sleeper hold falls away in one piece), then Whitewall, the
+Order's citadel: the flue (descent) -> the furnace sanctum (ritual, the fall) -> the seabed.
 
 ## Files
 
@@ -38,7 +39,11 @@ Then Whitewall, the Order's citadel: the flue (descent) -> the furnace sanctum (
 | `rooms/<id>.gd` | One room each: `static func build(rb)`. |
 | `lore.gd` | Every logbook text of the prologue, by id. |
 | `order_seal.gd`, `console.gd`, `scan_spot.gd`, `checkpoint.gd`, `station.gd`, `actor.gd`, `dyn.gd`, `heat.gd`, `space.gd` | The scripted objects behind `things.gd`. |
-| `director.gd`, `script.gd` | The flow: tutorial tips, radio lines, ledger, scenes, escape timer. |
+| `script.gd` | Every word the player hears or is told: ledger cards, Warden Oss's radio, the fixed lines, the ritual, tutorial tips, notices. Edit text here and nowhere else. |
+| `director.gd` | The flow, one Node the game adds from `Game.boot.director`: opening card, tips, radio, the sanctuary scene, the boss entrance, the escape clock, the orbit scene, the ritual, the fall, the waking. Rooms set their own flags; the director sets `lv_met`, `lv_taken`, `lv_escape`, `ba_seen`, `prologue_done`. |
+| `screen.gd` | The director's overlay (the engine HUD has no radio or subtitles): spoken lines, ledger card, letterbox bars, fades, flashes, big words, the lost-kit list. |
+| `boot.gd` | `Boot.boot()` returns the `Game.boot` dictionary of a new game: start room, start point, the full kit, the director. A "New Game" button only needs `Game.boot = load("res://scripts/prologue/boot.gd").boot()`. |
+| `rooms/pro_orbit.gd`, `rooms/pro_wake.gd` | Two sets the director uses: the Palmer breaking up over the planet, and a stand-in for the seabed waking room. The director switches to the world's `dc_wake` by itself once that room exists. |
 | `tests/pro_*.gd` | Tests. `tests/pro_base.gd` is the harness (real input, real physics). |
 
 ## Frames and directions
@@ -125,8 +130,25 @@ godot --headless --path . res://tests/pro_bay.tscn       # a test (PASS / FAIL l
 godot --headless --path . res://tools/export_room.tscn -- /tmp/rx lv_bay [lv_escape=true]
 ```
 
+Scenes as the director plays them (a frame at each time after the scene's trigger):
+
+```
+xvfb-run -a godot --path . --rendering-driver opengl3 res://tools/pro_scene_shots.tscn -- --out=/tmp/sc_X --scene=intro|chapel|boss|orbit|ritual|wake [--art] --times=1,3,5
+godot --headless --path . res://tests/pro_director.tscn  # the whole story in stages, scenes at 8x speed
+```
+
 Screenshot views are world coordinates (ship rooms: x - 400), yaw 0 faces -z, 180 faces +z,
 90 faces -x; pitch up is positive. Images are 1280 x 720, `shot_N.png`.
+
+## Things that bit once
+
+- A room's `kill_y` is in **world** coordinates. A room far below y 0 with a small `kill_y` sends
+  the player back to the checkpoint every frame.
+- `Game.travel()` hands control back before its fade ends; scenes use the director's `_goto`.
+- A grapple swing starts from a raised catwalk stub (`k.launch_stub`): the line latches at the
+  length it has when you leave the floor and reels in slowly, so a swing from a level start dips
+  under the far edge.
+- The contract's sealed rider is not opened in the prologue (story bible: it opens in act 3).
 
 ## Code conventions
 
