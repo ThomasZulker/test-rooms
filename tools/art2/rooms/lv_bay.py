@@ -33,6 +33,7 @@ HW, Z0, Z1 = 12.0, 1.0, 39.0
 SPRING, RISE = 6.0, 7.0
 EDGE = 14.5            # deck edge: the launch well starts here
 WELL = -5.0
+SILL = -3.8            # top of the low sill under the bay mouth (the planet shows over it)
 PAD = v3(0, 0, 26)
 RIBZ = [Z0 + (Z1 - Z0) * i / 6.0 for i in range(7)]
 C_ROOM = v3(0, 3, 20)
@@ -455,13 +456,13 @@ def build_well_walls():
         k.quad(fr.P(-HW, y, 0), fr.P(HW, y, 0), fr.P(HW, y, 0.06), fr.P(-HW, y, 0.06), "steel_dark", face_to=fr.P(0, y + (1 if y < -2 else -1), 0.03))
     # sill wall under the bay mouth, facing the pad
     fs = Fr((0, 0, Z1), (1, 0, 0), (0, 0, -1))
-    rect(fs, -HW, HW, WELL + 0.5, -0.7, "hull")
+    rect(fs, -HW, HW, WELL + 0.5, SILL - 0.5, "hull")
     band_rect(fs, -HW, HW, WELL, WELL + 0.5, "strake", d=0.06)
-    band_rect(fs, -HW, HW, -0.7, -0.2, "girder", d=0.1)
-    k.quad(fs.P(-HW, -0.7, 0), fs.P(HW, -0.7, 0), fs.P(HW, -0.7, 0.1), fs.P(-HW, -0.7, 0.1), "steel_dark", face_to=fs.P(0, -2, 0.05))
+    band_rect(fs, -HW, HW, SILL - 0.5, SILL, "girder", d=0.1)
+    k.quad(fs.P(-HW, SILL - 0.5, 0), fs.P(HW, SILL - 0.5, 0), fs.P(HW, SILL - 0.5, 0.1), fs.P(-HW, SILL - 0.5, 0.1), "steel_dark", face_to=fs.P(0, WELL, 0.05))
     k.quad(fs.P(-HW, WELL + 0.5, 0), fs.P(HW, WELL + 0.5, 0), fs.P(HW, WELL + 0.5, 0.06), fs.P(-HW, WELL + 0.5, 0.06), "steel_dark", face_to=fs.P(0, 0, 0.03))
     # sill top: a broad steel coaming the air-field emitters sit on
-    k.plane([(-HW, -0.2, Z1 - 0.1), (HW, -0.2, Z1 - 0.1), (HW, -0.2, Z1 + 0.9), (-HW, -0.2, Z1 + 0.9)], "steel", face_to=(0, 5, 39))
+    k.plane([(-HW, SILL, Z1 - 0.1), (HW, SILL, Z1 - 0.1), (HW, SILL, Z1 + 0.9), (-HW, SILL, Z1 + 0.9)], "steel", face_to=(0, 5, 39))
 
 
 # ============================================================================ bay mouth
@@ -469,7 +470,7 @@ def build_mouth():
     zc = 39.2
     prof = Profile([(-0.7, 0.0), (-0.7, 0.5), (-0.4, 0.9), (0.2, 0.9), (0.5, 0.6), (0.7, 0.6), (0.7, 0.0)],
                    [{"band": "strake"}, {"band": "hazard"}, {"band": "girder"}, {"band": "steel_bare"}, {"band": "steel"}, {"band": "steel_dark"}], smooth=False)
-    path = [(-HW, -0.2, zc), (-HW, SPRING, zc)] + [(x, SPRING + y, zc) for x, y in VA[1:-1]] + [(HW, SPRING, zc), (HW, -0.2, zc)]
+    path = [(-HW, SILL, zc), (-HW, SPRING, zc)] + [(x, SPRING + y, zc) for x, y in VA[1:-1]] + [(HW, SPRING, zc), (HW, SILL, zc)]
     path = path[::-1]
     k.sweep(np.array(path), prof, B=(0, 0, 1))
     # air-field emitters on the frame's inner face and along the sill
@@ -495,8 +496,8 @@ def build_mouth():
         glow_quad(q[0], q[1], q[2], q[3], FIELD if not ALARM else (1.0, 0.45, 0.15), lc + Nn, 0.5)
     for i in range(11):
         x = -11.0 + i * 2.2
-        box((x, -0.12, zc + 0.12), (0.5, 0.16, 0.34), "steel_dark", bevel=0.03, skip=("-y",))
-        glow_quad((x - 0.17, -0.035, zc + 0.05), (x + 0.17, -0.035, zc + 0.05), (x + 0.17, -0.035, zc + 0.19), (x - 0.17, -0.035, zc + 0.19),
+        box((x, SILL + 0.08, zc + 0.12), (0.5, 0.16, 0.34), "steel_dark", bevel=0.03, skip=("-y",))
+        glow_quad((x - 0.17, SILL + 0.165, zc + 0.05), (x + 0.17, SILL + 0.165, zc + 0.05), (x + 0.17, SILL + 0.165, zc + 0.19), (x - 0.17, SILL + 0.165, zc + 0.19),
                   FIELD if not ALARM else (1.0, 0.45, 0.15), (x, 5, zc), 0.5)
 
 
@@ -901,8 +902,9 @@ def build_well():
     fs = Fr((0, 0, Z1), (1, 0, 0), (0, 0, -1))
     strip_light(ff, 2.5, 7.5, -1.35, SHIP_TEAL, 60.0)
     strip_light(ff, -2.2, -0.2, -1.35, SHIP_TEAL, 30.0)
-    strip_light(fs, -8.0, -3.0, -1.1, SHIP_TEAL, 55.0)
-    strip_light(fs, 3.0, 8.0, -1.1, SHIP_TEAL, 55.0)
+    strip_light(STAR, 29.5, 33.5, -1.3, SHIP_TEAL, 55.0, d=0.13)
+    strip_light(STAR, 16.5, 19.5, -1.3, SHIP_TEAL, 40.0, d=0.13)
+    strip_light(PORT, 32.0, 36.0, -1.3, SHIP_TEAL, 55.0, d=0.13)
     strip_light(PORT, 24.0, 27.6, -1.3, SHIP_TEAL, 40.0, d=0.13)
     # warm lamp over the bay log terminal (starboard wall, under the stairs' landing side)
     bracket_lamp(STAR, 22.0, WELL + 2.5, reach=0.55, power=70.0, color=WARM if not ALARM else None)
@@ -1206,9 +1208,9 @@ def build_decals():
     D("scuff_2", (10.4, WELL, 28.6), UP, (0, 0, 1), w=1.8)
     D("stencil_keep_clear_y", (0.0, WELL, 30.6), UP, (0, 0, -1), w=2.4, col=(1, 1, 1, 0.8))
     fs = Fr((0, 0, Z1), (1, 0, 0), (0, 0, -1))
-    D("chevrons_r", fs.P(0.0, -0.45, 0.105), fs.n, UP, w=4.0)
-    D("leak_3", fs.P(-10.2, -2.3, 0.0), fs.n, UP, h=2.4)
-    D("leak_2", fs.P(9.4, -2.3, 0.0), fs.n, UP, h=2.0)
+    D("chevrons_r", fs.P(0.0, SILL - 0.25, 0.105), fs.n, UP, w=4.0)
+    D("leak_3", fs.P(-10.2, SILL - 0.75, 0.0), fs.n, UP, h=0.9)
+    D("leak_2", fs.P(9.4, SILL - 0.75, 0.0), fs.n, UP, h=0.9)
     # walls of the deck: dust at the plinths, leaks from the cornice, the Order's paint
     for fr, zs in ((STAR, (4.2, 10.6, 17.0, 29.6)), (PORT, (10.4, 16.9, 23.3, 36.0))):
         for z in zs:
@@ -1234,10 +1236,10 @@ def build_fx():
     A = k.anchor
     cold = [0.62, 0.78, 1.0] if not ALARM else [1.0, 0.5, 0.2]
     inner = [(x * (HW - 0.9) / HW, SPRING + y * (RISE - 0.9) / RISE) for x, y in VA]
-    A("airfield", (0, 6.4, 39.3), (0, 0, -1), w=24.0, h=13.2, arch_span=24.0, arch_spring=6.0, arch_rise=7.0, color=list(FIELD if not ALARM else (1.0, 0.5, 0.2)),
-      arch_kind="tudor", sill=-0.2, outline=[[round(x, 3), round(y, 3)] for x, y in inner])
+    A("airfield", (0, (SILL + 13.0) / 2.0, 39.3), (0, 0, -1), w=24.0, h=13.0 - SILL, arch_span=24.0, arch_spring=6.0 - SILL, arch_rise=7.0,
+      color=list(FIELD if not ALARM else (1.0, 0.5, 0.2)), strength=0.6)
     for x, y in ((-5.5, 10.4), (0.0, 11.6), (5.5, 10.4)):
-        A("shaft", (x, y, 38.6), (0.0, -0.42, -1.0), length=24.0, w0=3.2, w1=7.0, color=cold, strength=0.3 if not ALARM else 0.5)
+        A("shaft", (x, y, 38.6), (0.0, -0.42, -1.0), length=24.0, w0=3.2, w1=7.0, color=cold, strength=0.10 if not ALARM else 0.16)
     A("dust", (0, 3.2, 27.0), (0, 1, 0), size=[14.0, 6.0, 14.0], color=cold, count=70)
     A("dust", (0, 3.0, 8.0), (0, 1, 0), size=[9.0, 4.5, 9.0], color=[1.0, 0.75, 0.5] if not ALARM else [1.0, 0.3, 0.2], count=36)
     A("dust", (0, -2.6, 26.0), (0, 1, 0), size=[20.0, 3.6, 20.0], color=[0.4, 0.9, 0.8] if not ALARM else [1.0, 0.3, 0.2], count=30)
@@ -1281,17 +1283,21 @@ def lights():
     if not ALARM:
         # key: planet-shine through the bay mouth: a broad soft fill plus a harder pool raked down onto the pad
         for x in (-6.0, 6.0):
-            L((x, 6.0, 43.5), color=(0.78, 0.88, 1.0), energy=1500.0, kind="area", size=12.0, direction=(0, -0.05, -1), spot=140.0)
-        L((0.0, 9.5, 42.5), color=(0.80, 0.90, 1.0), energy=3400.0, kind="area", size=9.0, direction=(0, -0.42, -1), spot=75.0)
+            L((x, 6.0, 43.5), color=(0.84, 0.90, 0.98), energy=1150.0, kind="area", size=12.0, direction=(0, -0.05, -1), spot=140.0)
+        L((0.0, 9.5, 42.5), color=(0.88, 0.92, 0.97), energy=2300.0, kind="area", size=9.0, direction=(0, -0.42, -1), spot=75.0)
+        # the well is dim, never black: cold spill under the pad and along the lining
+        for x in (-10.2, 10.2):
+            for z in (18.5, 26.0, 33.5):
+                L((x, -1.7, z), color=(0.50, 0.82, 0.88), energy=75.0, size=0.6)
     else:
         for x in (-6.0, 6.0):
             L((x, 6.0, 43.5), color=(1.0, 0.5, 0.2), energy=2600.0, kind="area", size=12.0, direction=(0, -0.05, -1), spot=140.0)
         L((0.0, 9.5, 42.5), color=(1.0, 0.55, 0.24), energy=4600.0, kind="area", size=9.0, direction=(0, -0.42, -1), spot=75.0)
     # warm lanterns over the inner deck (hung from the second rib) and bracket lamps on the piers
     for sx in (-1, 1):
-        lantern(sx * 3.4, rib_z(1), vault_y(3.4) - 0.5, 4.6, power=520.0, scale=1.25)
+        lantern(sx * 3.4, rib_z(1), vault_y(3.4) - 0.5, 4.6, power=700.0, scale=1.25)
     for fr in (STAR, PORT):
-        for i, pw in ((1, 85.0), (2, 85.0), (3, 60.0)):
+        for i, pw in ((1, 120.0), (2, 120.0), (3, 95.0), (4, 80.0), (5, 80.0)):
             bracket_lamp(fr, rib_z(i), 3.3, power=pw)
     for sx in (-1, 1):                                   # either side of the portal, over the seals
         bracket_lamp(HATCH, sx * 4.5, 3.9, reach=0.5, power=80.0)

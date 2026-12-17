@@ -154,7 +154,7 @@ def tile_noise(n, beta, seed, lo=1.0, hi=1e9, stretch=(1.0, 1.0)):
 # flats round the water, tiered sandstone with pale flood lines, a rim range. Round the eye: the horn-shaped
 # snow range and its glacier (upper left, sunward), the green belt under standing mist (right), the breach
 # where the flood came in (left), the black rift with its red line and the ash valley (lower right, in dusk).
-SEA, FLAT, TIER_END, RIM, RIM2 = 5.6, 8.7, 16.4, 18.5, 26.0     # degrees of arc from the eye's centre
+SEA, FLAT, TIER_END, RIM, RIM2 = 4.4, 8.2, 16.4, 18.5, 26.0     # degrees of arc from the eye's centre
 
 
 def make_planet(n):
@@ -191,8 +191,15 @@ def make_planet(n):
         return (a - b + 180.0) % 360.0 - 180.0
 
     w1, w2 = F(1.3, 3, 1), F(4.0, 4, 2)
+    # the flats are a harbour shelf on one side only; elsewhere the tiers step straight down into the water
+    harb = smooth(0.15, 0.9, np.cos(np.radians(phid - 60.0)))          # 1 on the harbour side of the sea
+    FLATV = SEA + 0.9 + 2.4 * harb + 0.5 * F(2.6, 3, 42)
     dw = d * (1.0 + 0.04 * w1 * smooth(3, 12, d)) + 0.45 * w2 * smooth(2, 9, d)
-    dshore = d + 0.30 * F(7.0, 4, 3) + 0.12 * w2
+    lobes = F(1.7, 3, 41)
+    dshore = d * (1.0 + 0.12 * np.cos(np.radians(2.0 * (phid - 30.0)))) + 1.25 * lobes * smooth(1.2, 4.5, d) + 0.30 * F(7.0, 4, 3) + 0.12 * w2
+    # the mount stands off-centre in the sea (an island, not the centre of a target)
+    MT = at(2.3, 215.0).astype(np.float32)
+    dm = np.degrees(np.arccos(np.clip(P @ MT, -1, 1))).reshape(n, n)
     # iris: noise in (bearing, slow radius): radial fibres round the pupil, gullies cut by the retreating water
     Q = np.stack([np.cos(phi).ravel() * 5.0, np.sin(phi).ravel() * 5.0, d.ravel() * 0.045], 1).astype(np.float32)
     iris = n3.fbm(Q, 3.0, 4, seed=5).reshape(n, n)
@@ -212,13 +219,13 @@ def make_planet(n):
     LV = np.array([0.0, 0.10, 0.19, 0.33, 0.44, 0.60, 0.77, 1.0], np.float32)
     NS = len(LV) - 1
     gully = smooth(0.7, 1.9, iris + 0.4 * irisf)                                # the few deep gullies
-    tt = np.clip((dw - FLAT) / (TIER_END - FLAT) + 0.040 * F(4.5, 3, 4) + 0.010 * F(15.0, 3, 35) + 0.008 * iris - 0.055 * gully, 0.0, 1.0)
+    tt = np.clip((dw - FLATV) / (TIER_END - FLATV) + 0.040 * F(4.5, 3, 4) + 0.010 * F(15.0, 3, 35) + 0.008 * iris - 0.055 * gully, 0.0, 1.0)
     ti = np.clip(np.searchsorted(LV, tt.ravel(), side="right").reshape(n, n) - 1, 0, NS - 1)
     tf = (tt - LV[ti]) / (LV[ti + 1] - LV[ti])
     st = ti + tf
     terr = (ti + smooth(0.66, 0.97, tf)) / NS
     h = 0.12 + 2.1 * (0.80 * terr + 0.20 * tt)
-    h = np.where(dw < FLAT, 0.02 + 0.10 * smooth(SEA, FLAT, dshore), h)
+    h = np.where(dw < FLATV, 0.02 + 0.10 * smooth(SEA, FLAT, dshore), h)
     plateau = mix(2.22, G, smooth(RIM, 30.0, dw))
     h = np.where(dw > TIER_END, plateau, h)
     # the breach (left): the rim is torn open, a fan of debris spills down the tiers
@@ -289,7 +296,7 @@ def make_planet(n):
     # the sea and the mount
     sea = smooth(SEA + 0.06, SEA - 0.06, dshore)
     h = np.where(dshore < SEA, -0.5 * smooth(SEA, SEA - 2.2, dshore), h)
-    mount = np.clip(1.0 - (d / 0.62) ** 2, 0.0, 1.0)
+    mount = np.clip(1.0 - (dm / 0.62) ** 2, 0.0, 1.0)
     h = np.maximum(h, 0.9 * mount - 0.02)
     h += 0.045 * F(22.0, 3, 16) * smooth(FLAT - 1.0, FLAT + 2.0, dw) * (1.0 - sea)      # small-scale relief
     print("  height %.0fs  range %.2f..%.2f" % (time.time() - t0, h.min(), h.max()), flush=True)
@@ -318,14 +325,15 @@ def make_planet(n):
     # tiered sandstone: one stratum colour per tier, pale flood line at the foot of each riser
     strata = np.array([[0.80, 0.74, 0.62], [0.72, 0.58, 0.41], [0.66, 0.48, 0.38], [0.76, 0.65, 0.48],
                        [0.56, 0.38, 0.30], [0.69, 0.56, 0.43], [0.48, 0.37, 0.31], [0.48, 0.37, 0.31]], np.float32)
+    strata = strata * 0.5 + strata.mean(0, keepdims=True) * 0.5 * np.array([[0.92, 0.92, 0.92]], np.float32)
     sidx = np.clip(st + 0.22 * F(16.0, 3, 22), 0, NS - 0.001)
     s0 = np.floor(sidx).astype(np.int32)
     sblend = smooth(0.70, 0.98, sidx - s0)[..., None]
     tier_c = strata[s0] * (1 - sblend) + strata[np.minimum(s0 + 1, 7)] * sblend
-    tier_c = tier_c * (1.0 + 0.13 * iris + 0.08 * irisf + 0.05 * tone)[..., None]
-    tier_c = mix(tier_c, C(0.90, 0.87, 0.80), bump(tf, 0.58, 0.055) * 0.5 * smooth(0.02, 0.1, tt))
+    tier_c = tier_c * (1.0 + 0.05 * iris + 0.04 * irisf + 0.10 * tone)[..., None]
+    tier_c = mix(tier_c, C(0.86, 0.82, 0.74), bump(tf, 0.58, 0.055) * 0.28 * smooth(0.02, 0.1, tt))
     tier_c = tier_c * (1.0 - 0.22 * gully)[..., None]
-    tiers = smooth(FLAT - 0.25, FLAT + 0.25, dw) * smooth(TIER_END + 0.7, TIER_END - 0.5, dw)
+    tiers = smooth(FLATV - 0.25, FLATV + 0.25, dw) * smooth(TIER_END + 0.7, TIER_END - 0.5, dw)
     col = mix(col, tier_c, tiers)
     # the fan of the breach: pale scoured debris with braided streaks
     fanc = mix(C(0.70, 0.63, 0.52), C(0.49, 0.43, 0.37), smooth(-0.2, 0.9, irisf + 0.5 * iris))
@@ -335,10 +343,10 @@ def make_planet(n):
     # harbour flats: salt, grey-blue stains, cracks, dark at the old tide line; wider toward the harbour side
     cracks = F(30.0, 2, 24, ridged=True)
     stain = smooth(-0.5, 1.0, F(9.0, 4, 25) + 0.4 * iris)
-    flatc = mix(C(0.86, 0.84, 0.78), C(0.58, 0.63, 0.66), stain * 0.85)
+    flatc = mix(C(0.72, 0.69, 0.62), C(0.52, 0.56, 0.58), stain * 0.85)
     flatc = flatc * (1.0 - 0.18 * smooth(0.5, 0.9, cracks))[..., None] * (1.0 + 0.07 * irisf)[..., None]
     flatc = mix(flatc, C(0.40, 0.43, 0.43), bump(dshore, SEA + 0.22, 0.30) * 0.8)
-    flat_edge = FLAT - 1.5 + 2.1 * smooth(-0.8, 0.9, F(1.7, 3, 34)) + 0.5 * np.cos(np.radians(phid - 60.0)) + 0.10 * iris
+    flat_edge = SEA + 0.3 + 0.5 * smooth(-0.8, 0.9, F(1.7, 3, 34)) + 2.2 * harb + 0.10 * iris
     flats = smooth(flat_edge + 0.3, flat_edge - 0.3, dw) * (1.0 - sea)
     col = mix(col, flatc, flats)
     # jetties: a few dead-straight dark lines out from the shore (the only made thing visible from orbit)
@@ -368,12 +376,12 @@ def make_planet(n):
     ember = bump(rift_d, 0.0, 0.085) * rift_al * smooth(-0.9, 0.5, F(14.0, 3, 29))
     col = mix(col, C(0.62, 0.10, 0.03), ember * 0.6)
     # the sea: near black, a thin teal shallows line; the mount; the citadel
-    seac = mix(C(0.022, 0.070, 0.095), C(0.008, 0.022, 0.040), smooth(SEA, SEA - 3.0, dshore))
-    seac = mix(seac, C(0.11, 0.25, 0.27), bump(dshore, SEA - 0.05, 0.10) * 0.8)
+    seac = mix(C(0.050, 0.150, 0.180), C(0.020, 0.062, 0.100), smooth(SEA, SEA - 3.0, dshore))
+    seac = mix(seac, C(0.14, 0.32, 0.33), bump(dshore, SEA - 0.12, 0.22) * 0.8)
     seac = seac * (1.0 + 0.25 * F(18.0, 3, 30))[..., None]
     col = mix(col, seac, sea)
-    col = mix(col, C(0.034, 0.033, 0.038), smooth(0.66, 0.56, d))
-    citadel = smooth(0.17, 0.10, d)
+    col = mix(col, C(0.034, 0.033, 0.038), smooth(0.66, 0.56, dm))
+    citadel = smooth(0.17, 0.10, dm)
     col = mix(col, C(0.97, 0.98, 1.0), citadel)
     # grain
     col = col * (1.0 + 0.05 * F(45.0, 2, 31) * (1.0 - sea))[..., None]
@@ -432,7 +440,7 @@ def make_planet(n):
 
     # --- night emission: the rift's red line and the one cold point ---
     em = np.clip(ember * 0.75 + bump(rift_d, 0.0, 0.22) * rift_al * 0.16, 0.0, 0.8)
-    em = np.maximum(em, smooth(0.20, 0.08, d))
+    em = np.maximum(em, smooth(0.20, 0.08, dm))
     lit = np.clip(lit + dither(lit.shape), 0.0, 1.0)
     rgba = np.dstack([lit, 1.0 - em * (200.0 / 255.0)])
     print("  planet done %.0fs" % (time.time() - t0), flush=True)
