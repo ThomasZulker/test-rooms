@@ -22,5 +22,8 @@ func _in(b: Node) -> void:
 	_done = true
 	if at != Vector3.ZERO:
 		b.spawn = at
+		var gm := Game.inst
+		if gm:               # also where the engine puts you back after a fall or a death
+			gm.check = {"room": gm.world.current, "pos": at, "yaw": b.yaw}
 	if on_enter.is_valid():
 		on_enter.call()

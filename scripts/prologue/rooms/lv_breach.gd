@@ -12,7 +12,7 @@ extends RefCounted
 ## (_ell) in the x-y plane; frames stand every 5 m along z.
 
 const Kit := preload("res://scripts/prologue/kit.gd")
-const T := preload("res://scripts/prologue/things.gd")
+const Th := preload("res://scripts/prologue/things.gd")
 const P := preload("res://scripts/prologue/pro_rooms.gd")
 const Drift := preload("res://scripts/prologue/lv_breach_drift.gd")
 
@@ -329,7 +329,7 @@ static func build(rb: RefCounted) -> void:
 	k.blocker(Vector3(-27, 18.4, -77), Vector3(39, 0.8, 31))
 	k.anchor("vista", Vector3(-30, 2, -70), SPACE_DIR, "the hole: stars to port, the planet filling the view below and ahead")
 	k.anchor("window", Vector3(-46, 3, -77), Vector3(1, 0, 0), "emergency air field across the missing hull, faint shimmer")
-	var sp: Node3D = T.space(k, SPACE_DIR)
+	var sp: Node3D = Th.space(k, SPACE_DIR)
 	# Turn the planet so the round sea and the deserts face the hole (the default shows mostly ice cap from here).
 	var ball: Node3D = sp.get("_ball")
 	if ball:
@@ -368,29 +368,29 @@ static func build(rb: RefCounted) -> void:
 
 	# ---------------- things ----------------
 	for gp: Vector3 in [G1, G2]:
-		var an: Node = T.grapple(k, gp)
+		var an: Node = Th.grapple(k, gp)
 		an.scan_name = "CARGO ANCHOR"
-	T.heat(k, HEAT_C, HEAT_S)
-	var vent: Node3D = T.dyn(k, "PlasmaVent", Vector3(-37.05, 3.3, -84.7))
+	Th.heat(k, HEAT_C, HEAT_S)
+	var vent: Node3D = Th.dyn(k, "PlasmaVent", Vector3(-37.05, 3.3, -84.7))
 	BeamFX.emitter(vent, Vector3.ZERO, PackedVector3Array([Vector3(-0.9, 0, 0), Vector3(0.9, 0, 0), Vector3(-0.5, -0.2, 0.2), Vector3(0.5, -0.2, -0.2), Vector3(0, -0.3, 0)]),
 		"spark", 48, 0.75, Vector3(0, -4.2, 0), Vector2(0.5, 1.3), PackedColorArray([Color(0.85, 0.95, 1.0, 1.0), Color(1.0, 0.6, 0.18, 0.9), Color(0.5, 0.1, 0.02, 0.0)]))
 	BeamFX.sprite(vent, Color(1.0, 0.55, 0.2, 0.55), 2.6)
-	T.checkpoint(k, Vector3(-24, 1.6, -66.05), Vector3(13, 3.2, 6.7), CP_A)       # starts inside the hatch: the room change comes first
-	T.checkpoint(k, Vector3(-37, 1.6, -78.8), Vector3(13.5, 3.2, 6.4), CP_B)
-	T.checkpoint(k, Vector3(-37, 1.6, -89.2), Vector3(13.5, 3.2, 3.4), CP_B2)
-	T.checkpoint(k, Vector3(-14.5, 1.6, -85.6), Vector3(10.5, 3.2, 10.5), CP_C)
-	T.spot(k, SPOT_CHARGE, "breach_charge")
-	T.spot(k, SPOT_VIEW, "breach_view")
+	Th.checkpoint(k, Vector3(-24, 1.6, -66.05), Vector3(13, 3.2, 6.7), CP_A)       # starts inside the hatch: the room change comes first
+	Th.checkpoint(k, Vector3(-37, 1.6, -78.8), Vector3(13.5, 3.2, 6.4), CP_B)
+	Th.checkpoint(k, Vector3(-37, 1.6, -89.2), Vector3(13.5, 3.2, 3.4), CP_B2)
+	Th.checkpoint(k, Vector3(-14.5, 1.6, -85.6), Vector3(10.5, 3.2, 10.5), CP_C)
+	Th.spot(k, SPOT_CHARGE, "breach_charge")
+	Th.spot(k, SPOT_VIEW, "breach_view")
 	if not esc:
 		# Crates can be locked on to, and a lock takes whatever is nearest the middle
 		# of the view: keep them where they cannot be seen from a launch edge.
 		for p in [Vector3(-18.05, 0, -63.6), Vector3(-15.8, 0, -69.6)]:
-			T.crate(k, p)
+			Th.crate(k, p)
 	else:
-		T.fire(k, Vector3(-29.3, 0, -63.6), 1.2, true)
-		T.fire(k, Vector3(-42.4, 0, -79.2), 1.2, true)
-		T.fire(k, Vector3(-10.6, 0, -82.0), 1.2, true)
-		T.fire(k, Vector3(-15.6, 0, -69.4), 0.9)
-		T.fire(k, Vector3(-42.6, 0, -89.6), 0.9)
-		T.fire(k, Vector3(-18.0, 0, -66.9), 0.8)
+		Th.fire(k, Vector3(-29.3, 0, -63.6), 1.2, true)
+		Th.fire(k, Vector3(-42.4, 0, -79.2), 1.2, true)
+		Th.fire(k, Vector3(-10.6, 0, -82.0), 1.2, true)
+		Th.fire(k, Vector3(-15.6, 0, -69.4), 0.9)
+		Th.fire(k, Vector3(-42.6, 0, -89.6), 0.9)
+		Th.fire(k, Vector3(-18.0, 0, -66.9), 0.8)
 	k.finish()

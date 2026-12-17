@@ -12,7 +12,7 @@ extends RefCounted
 ## outside. Local frame: +z = bay mouth, door DL1 at the origin.
 
 const Kit := preload("res://scripts/prologue/kit.gd")
-const T := preload("res://scripts/prologue/things.gd")
+const Th := preload("res://scripts/prologue/things.gd")
 const P := preload("res://scripts/prologue/pro_rooms.gd")
 
 const PAD := Vector3(0, 0, 26)
@@ -103,7 +103,7 @@ static func build(rb: RefCounted) -> void:
 	k.quad("field", Vector3(-12, -3.8, 39.3), Vector3(12, -3.8, 39.3), Vector3(12, 13, 39.3), Vector3(-12, 13, 39.3), Vector3(0, 0, -1))
 	k.anchor("vista", Vector3(0, 3, 39), Vector3(0.25, -0.35, 1.0), "bay mouth: stars, the planet below and ahead")
 	k.anchor("window", Vector3(0, 6, 39.3), Vector3(0, 0, -1), "air field across the bay mouth, faint shimmer")
-	T.space(k, Vector3(0.25, -0.38, 1.0))
+	Th.space(k, Vector3(0.25, -0.38, 1.0))
 
 	# ---- lights ----
 	var orange := Color(1.0, 0.5, 0.18)
@@ -116,13 +116,13 @@ static func build(rb: RefCounted) -> void:
 	k.lamp(Vector3(-7, -2.6, 33), Color(1.0, 0.6, 0.25), 0.8, 10)
 
 	# ---- things ----
-	T.gunship(k, PAD)
-	T.checkpoint(k, PAD + Vector3(0, 1.5, 0), Vector3(14, 3, 14), START)
-	T.checkpoint(k, Vector3(0, 1.5, 8), Vector3(24, 3, 13), Vector3(0, 0.1, 12.5))
+	Th.gunship(k, PAD)
+	Th.checkpoint(k, PAD + Vector3(0, 1.5, 0), Vector3(14, 3, 14), START)
+	Th.checkpoint(k, Vector3(0, 1.5, 8), Vector3(24, 3, 13), Vector3(0, 0.1, 12.5))
 	# The heirloom lamp, on its shelf inside the gunship's hatch (story bible: scannable).
 	var lamp_at := PAD + Vector3(0.9, 1.9, 4.2)
-	T.spot(k, lamp_at + Vector3(0, 0, 0.25), "hunter_lamp")
-	var lamp: Node3D = T.glint(k, lamp_at, Color(1.0, 0.72, 0.35, 0.9), 0.22)
+	Th.spot(k, lamp_at + Vector3(0, 0, 0.25), "hunter_lamp")
+	var lamp: Node3D = Th.glint(k, lamp_at, Color(1.0, 0.72, 0.35, 0.9), 0.22)
 	lamp.name = "HeirloomLamp"
 	Util.light(lamp, Vector3.ZERO, Color(1.0, 0.7, 0.4), 0.5, 3.0)
 	# The hatch: three seals and the bay console (either order).
@@ -136,23 +136,23 @@ static func build(rb: RefCounted) -> void:
 	for i in SEALS.size():
 		var key := "lv_bay:seal%d" % i
 		if not g.taken.has(key):
-			T.seal(k, SEALS[i], Vector3(0, 0, 1), func():
+			Th.seal(k, SEALS[i], Vector3(0, 0, 1), func():
 				g.taken[key] = true
 				check.call())
-	T.control(k, Vector3(5.9, 0, 2.5), 0.0, "BAY CONTROL", "Troopship Palmer, hangar control. Visor interface accepted. Inner hatch: lock cycle started. Note on file: hatch sealed from the bay side by ship's chaplains, three seals, no reason logged.", func():
+	Th.control(k, Vector3(5.9, 0, 2.5), 0.0, "BAY CONTROL", "Troopship Palmer, hangar control. Visor interface accepted. Inner hatch: lock cycle started. Note on file: hatch sealed from the bay side by ship's chaplains, three seals, no reason logged.", func():
 		g.taken["lv_bay:cycle"] = true
 		check.call(), g.taken.has("lv_bay:cycle"))
 	# The watch officer's helm, on the dais by the lockers.
 	k.sec("deck")
 	k.lathe("plate", Vector3(8.6, 0.3, 5.6), [Vector2(0.0, 0.0), Vector2(0.17, 0.0), Vector2(0.2, 0.12), Vector2(0.19, 0.24), Vector2(0.1, 0.33), Vector2(0.0, 0.35)], 10, Basis(Vector3.RIGHT, -PI / 2) * Basis(Vector3.UP, 0.9))
-	T.spot(k, Vector3(8.6, 0.78, 5.6), "palmer_helm")
-	T.log_terminal(k, Vector3(11.0, -5, 22.0), -PI / 2, "palmer_bay_log")
+	Th.spot(k, Vector3(8.6, 0.78, 5.6), "palmer_helm")
+	Th.log_terminal(k, Vector3(11.0, -5, 22.0), -PI / 2, "palmer_bay_log")
 	if not esc:
 		for p in [Vector3(2.6, 0, 12.6), Vector3(3.8, 0, 12.9), Vector3(3.1, 1.1, 12.7), Vector3(-5.2, 0, 8.6), Vector3(-6.4, 0, 8.9), Vector3(8.0, -5, 30.0), Vector3(6.8, -5, 30.6)]:
-			T.crate(k, p)
+			Th.crate(k, p)
 	else:
 		for p in [Vector3(-4, 0, 7), Vector3(7.5, 0, 10.5), Vector3(-9, -5, 24)]:
-			T.fire(k, p, 1.0, true)
+			Th.fire(k, p, 1.0, true)
 	if not g.flag("lv_taken"):
 		_shuttle(k)        # the Order's courier leaves with Cade
 	k.finish()
@@ -161,7 +161,7 @@ static func build(rb: RefCounted) -> void:
 ## side of the well (CLAUDE PROPOSAL look: black iron, one brass dome, no
 ## markings at all). Scripted so the director can send it away.
 static func _shuttle(k) -> void:
-	var n: Node3D = T.dyn(k, "OrderShuttle", Vector3(-7.2, 7.3, 28.5))      # scripted: it flies away
+	var n: Node3D = Th.dyn(k, "OrderShuttle", Vector3(-7.2, 7.3, 28.5))      # scripted: it flies away
 	n.rotation = Vector3(0.0, 0.12, 0.0)
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
@@ -188,5 +188,5 @@ static func _shuttle(k) -> void:
 	n.add_child(mi)
 	for sx: float in [-1.0, 1.0]:
 		BeamFX.sprite(n, Color(1.0, 0.3, 0.1, 0.5), 1.0).position = Vector3(sx * 1.5, 0.2, -5.4)
-	var s := T.spot(k, Vector3(-7.2, 5.6, 28.5), "order_courier")
+	var s := Th.spot(k, Vector3(-7.2, 5.6, 28.5), "order_courier")
 	s.reparent(n)

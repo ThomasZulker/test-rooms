@@ -13,12 +13,12 @@ extends RefCounted
 ## triangle mesh per room for everything curved or sloped.
 
 const UP := Vector3.UP
+const PRO_DOORS := preload("res://scripts/prologue/pro_rooms.gd")
 
-var rb: RefCounted           # the room builder (scripts/rooms3d.gd)
-var g: Node                  # the game (room3d.gd)
+var rb: RoomBuilder          # the engine's room builder (engine/world/room_builder.gd)
+var g: Node                  # the game (Game.inst)
 var root: Node3D             # room being built
 var room_id := ""
-var first := false
 var o := Vector3.ZERO
 var alarm := false           # the ship is going down: red light, fires
 var elements: Array = []
@@ -31,15 +31,14 @@ var _doors: Array = []
 
 static var _mats := {}
 
-func _init(builder: RefCounted, origin: Vector3, doors: Array = []) -> void:
+func _init(builder: RoomBuilder, origin: Vector3, doors: Array = []) -> void:
 	rb = builder
-	g = rb.g
+	g = Game.inst
 	root = rb.root
-	room_id = rb.room_id
-	first = rb.first
+	room_id = rb.id
 	o = origin
-	_doors = doors if not doors.is_empty() else rb.DOORS
-	alarm = g.flag("lv_escape")
+	_doors = doors if not doors.is_empty() else PRO_DOORS.DOORS
+	alarm = State.flag("lv_escape")
 	body = StaticBody3D.new()
 	body.name = "Col"
 	root.add_child(body)
@@ -186,8 +185,7 @@ func _col_box(c: Vector3, basis: Basis, s: Vector3) -> void:
 	body.add_child(cs)
 
 func _map(c: Vector3, s: Vector3) -> void:
-	if first:
-		g.boxes.append([o + c, s, room_id])
+	rb.map_boxes.append([o + c, s, room_id])
 
 # ---------------- pieces ----------------
 ## Axis-aligned box: centre and size.
@@ -260,7 +258,7 @@ func wall(a: Vector2, b: Vector2, y0: float, y1: float, thick := 0.5, tag := "wa
 func door_wall(c: Vector3, s: Vector3, tag := "wall") -> void:
 	var parts := [[o + c, s]]
 	for d in _doors:
-		var hole: Array = rb.door_hole(d)
+		var hole: Array = RoomDB.door_hole(d)
 		var next := []
 		for p in parts:
 			next.append_array(Util.subtract(p, hole))

@@ -19,7 +19,7 @@ extends Node3D
 ## from the player: mites are leashed to the pit, thurifers start on the far
 ## side of their circuit, and of the two sentries the further one wakes.
 
-const T := preload("res://scripts/prologue/things.gd")
+const Th := preload("res://scripts/prologue/things.gd")
 const P := preload("res://scripts/prologue/pro_rooms.gd")
 
 signal wave_started(n: int)     # 1, 2, 3
@@ -43,8 +43,9 @@ const CIRCUITS := [[4.1, -4.7, 1.15, 0.9, 1.0], [4.1, -4.7, 1.15, -0.9, 1.0], [4
 class Stub:
 	var o := Vector3.ZERO
 	var root: Node
+	var room_id := "lv_hold"
 
-var g: Node                  # the game (room3d.gd)
+var g: Node                  # the game (Game.inst)
 var o := Vector3.ZERO        # the room's origin
 var room: Node3D             # the room root: foes are added to it
 var off := false             # alarm state: nothing ever starts
@@ -99,7 +100,7 @@ func _lock(hold: bool) -> void:
 	if not is_instance_valid(g):
 		return
 	for id: String in DOOR_IDS:
-		var d: Variant = g.doors.get(id)
+		var d: Variant = g.world.doors.get(id)
 		if is_instance_valid(d):
 			d.locked = hold
 
@@ -169,7 +170,7 @@ func _burst(h: Dictionary) -> void:
 	_tells.append({"t": 0.55, "wave": 1, "kind": "mite", "h": h})
 
 func _mite(h: Dictionary) -> void:
-	var m: Node = T.mite(_stub, h.at, h.dir, 2.5)
+	var m: Node = Th.mite(_stub, h.at, h.dir, 2.5)
 	m.home = o + h.beat          # it walks to a beat inside the pit once it is out
 	m.set_meta("wave", 1)
 	Util.flash(room, o + h.at, Color(1.0, 0.6, 0.2), 0.9, 0.25)
@@ -182,9 +183,7 @@ func _censers(p: Vector3) -> void:
 	var far := atan2(away.y, away.x) if away.length() > 0.5 else PI
 	for c: Array in CIRCUITS:
 		var ang: float = far + c[3]
-		var t: Node = T.thurifer(_stub, Vector3(ORBIT.x, c[4], ORBIT.z), c[0], c[2])
-		t.t = ang / c[2]
-		t.global_position = t.center + Vector3(cos(ang), 0, sin(ang)) * c[0]
+		var t: Node = Th.thurifer(_stub, Vector3(ORBIT.x, c[4], ORBIT.z), c[0], c[2], ang)
 		t.set_meta("wave", 2)
 		t.set_meta("low", o.y + c[1])
 		Util.flash(room, t.global_position, Color(1.0, 0.5, 0.2), 1.6, 0.4)
@@ -205,7 +204,7 @@ func _wake_sentry(p: Vector3) -> void:
 	_msg("DECK SENTRY AWAKE")
 
 func _sentry(at: Vector3) -> void:
-	var s: Node = T.sentry(_stub, at)
+	var s: Node = Th.sentry(_stub, at)
 	s.set_meta("wave", 3)
 	_foes.append(s)
 
@@ -217,7 +216,7 @@ func _leash(delta: float) -> void:
 			continue
 		if f.has_meta("low"):
 			f.center.y = move_toward(f.center.y, f.get_meta("low"), 3.4 * delta)
-		elif f is CharacterBody3D:
+		elif f.get_meta("wave") == 1:
 			var q: Vector3 = f.global_position - o
 			var c := q
 			c.x = clampf(c.x, LEASH_X.x, LEASH_X.y)

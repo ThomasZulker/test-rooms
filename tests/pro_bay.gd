@@ -13,7 +13,7 @@ func _ready() -> void:
 	check(await walk_path([o + Vector3(4.5, 0, 31), o + Vector3(4.5, 0, 21.5), o + Vector3(0, 0, 20.5)]), "walk round the gunship to the bridge")
 	check(await walk_to(o + Vector3(0, 0, 6)), "walk the bridge to the inner deck")
 	check(absf(pl.global_position.y - o.y) < 0.3, "still at deck height (did not fall in the well)")
-	var door: Node = g.doors["DL1"]
+	var door: Node = door("DL1")
 	door.hit(1, "pulse")
 	check(not door.is_open, "hatch stays shut while sealed")
 	var seals := get_tree().get_nodes_in_group("order_seals")

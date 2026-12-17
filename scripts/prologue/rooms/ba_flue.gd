@@ -15,7 +15,7 @@ extends RefCounted
 ## The way down turns south -> west -> north -> east, angles rising 90 -> 595.
 
 const Kit := preload("res://scripts/prologue/kit.gd")
-const T := preload("res://scripts/prologue/things.gd")
+const Th := preload("res://scripts/prologue/things.gd")
 const P := preload("res://scripts/prologue/pro_rooms.gd")
 const M := preload("res://scripts/prologue/ba_parts.gd")
 
@@ -55,13 +55,13 @@ static func build(rb: RefCounted) -> void:
 	k.lamp(Vector3(0, -26.6, -18.6), Color(0.5, 0.75, 1.0), 2.0, 8)            # the door
 
 	# ---- things ----
-	T.checkpoint(k, Vector3(0, 1.6, -4.6), Vector3(11, 3.2, 5.5), P.PT.flue_start)
-	T.checkpoint(k, M.pol(C, 322, 7.2, GALLERY_Y + 1.6), Vector3(8, 3.2, 8), M.pol(C, 300, 7.2, GALLERY_Y + 0.1))
-	T.checkpoint(k, Vector3(0, -28.4, -11), Vector3(17, 3.2, 17), Vector3(0, -29.9, -14.2))
-	T.grapple(k, ANCHOR)
-	T.heat(k, M.pol(C, 192, 7.3, -2.5), Vector3(4.2, 3.0, 4.2))               # ledge B: wall vent
-	T.heat(k, M.pol(C, 521, 7.3, -22.7), Vector3(4.2, 3.0, 4.2))              # ledge I: wall vent
-	T.heat(k, Vector3(0, -27.0, -11), Vector3(5.6, 6.0, 5.6))                 # over the ember pit
+	Th.checkpoint(k, Vector3(0, 1.6, -4.6), Vector3(11, 3.2, 5.5), P.PT.flue_start)
+	Th.checkpoint(k, M.pol(C, 322, 7.2, GALLERY_Y + 1.6), Vector3(8, 3.2, 8), M.pol(C, 300, 7.2, GALLERY_Y + 0.1))
+	Th.checkpoint(k, Vector3(0, -28.4, -11), Vector3(17, 3.2, 17), Vector3(0, -29.9, -14.2))
+	Th.grapple(k, ANCHOR)
+	Th.heat(k, M.pol(C, 192, 7.3, -2.5), Vector3(4.2, 3.0, 4.2))               # ledge B: wall vent
+	Th.heat(k, M.pol(C, 521, 7.3, -22.7), Vector3(4.2, 3.0, 4.2))              # ledge I: wall vent
+	Th.heat(k, Vector3(0, -27.0, -11), Vector3(5.6, 6.0, 5.6))                 # over the ember pit
 	k.finish()
 
 # ---------------- the shell ----------------
@@ -124,7 +124,7 @@ static func _bottom(k) -> void:
 	plate.position = k.o + C + Vector3(0, -30.15, 0)
 	k.root.add_child(plate)
 	k.anchor("sparks", C + Vector3(0, -29.5, 0), Vector3.UP, "ember pit under an iron grate: the bottom of the flue. Embers and heat haze rise the whole height of the shaft")
-	T.fire(k, C + Vector3(0, -31.6, 0), 1.7)
+	Th.fire(k, C + Vector3(0, -31.6, 0), 1.7)
 
 # ---------------- the door porch (north) and the grilles above it ----------------
 static func _porch(k) -> void:
@@ -159,7 +159,7 @@ static func _porch(k) -> void:
 	k.anchor("vista", Vector3(0, -20.4, -21.6), Vector3(0, 0, -1), "through the grilles, the next shaft: furnace glow from below and, filling it, the flank and lip of a bell far too big to be a bell (the Last Word, first glimpse)")
 	# What you see through the bars (scripted, so the art pass leaves it): a
 	# wall of glow and the dark curve of the bell's flank against it.
-	var n: Node3D = T.dyn(k, "BellGlimpse", Vector3(0, -20.4, -21.75))
+	var n: Node3D = Th.dyn(k, "BellGlimpse", Vector3(0, -20.4, -21.75))
 	var glow := Util.part(n, Vector3(0, -0.2, -0.2), Vector3(6.6, 5.4, 0.05), Kit.mat("glow_fire"))
 	glow.name = "Glow"
 	# the flank is a cut-out silhouette: lip at the bottom, the wall of the bell rising out of sight
@@ -246,7 +246,7 @@ static func _slate(k) -> void:
 	for i in 7:                                                                            # the lines of the record
 		k.obox(M.pol(C, 450, R - 0.26, SWING_Y + 2.5 - 0.22 * i) + Vector3(0.1 * (i % 2), 0, 0), Basis(), Vector3(1.2 - 0.1 * (i % 3), 0.035, 0.02), "scraped")
 	k.anchor("screen", M.pol(C, 450, R - 0.3, SWING_Y + 1.7), Vector3(0, 0, -1), "founder's slate: a casting record cut in plain letters, no ornament (lore flue_cast)")
-	T.spot(k, M.pol(C, 450, R - 0.45, SWING_Y + 1.6), "flue_cast")
+	Th.spot(k, M.pol(C, 450, R - 0.45, SWING_Y + 1.6), "flue_cast")
 
 # ---------------- the feed gallery ----------------
 static func _gallery(k) -> void:
@@ -293,12 +293,12 @@ static func _gallery(k) -> void:
 	k.obox(cp + out * 0.5 + Vector3(0, 1.3, 0), Basis(Vector3.UP, 0.9), Vector3(0.8, 0.8, 0.8), "cargo_red")
 	k.obox(mid + out * 0.9 - t * 1.6 + Vector3(0, 0.4, 0), Basis(Vector3.UP, 1.1) * Basis(Vector3.RIGHT, 0.12), Vector3(0.7, 0.5, 1.3), "iron")
 	k.anchor("prop", cp + Vector3(0, 0.9, 0), -out, "red crates of the Order, seals broken, lids off; an iron barrow; two shovels")
-	T.spot(k, hp - out * 1.15 + Vector3(0, 1.55, 0), "flue_feed")
+	Th.spot(k, hp - out * 1.15 + Vector3(0, 1.55, 0), "flue_feed")
 	# Two Hearers at the hopper, backs to the shaft. They do not turn round.
 	var yaw := atan2(-out.x, -out.z)
 	var text := "Hearer of the Order of the Plain Word: rank and file. Grey robe, no staff, no mark of any kind. He shovels without looking at the shovel. The updraft is loud, and he was told long ago that there is nothing in this shaft worth turning round for."
-	T.actor(k, hp - out * 1.5 - t * 0.85 + Vector3(0, -0.02, 0), yaw + 0.25, "hearer", "Hearer1", "HEARER", text)
-	T.actor(k, hp - out * 1.35 + t * 0.95 + Vector3(0, -0.02, 0), yaw - 0.3, "hearer", "Hearer2", "HEARER", text)
+	Th.actor(k, hp - out * 1.5 - t * 0.85 + Vector3(0, -0.02, 0), yaw + 0.25, "hearer", "Hearer1", "HEARER", text)
+	Th.actor(k, hp - out * 1.35 + t * 0.95 + Vector3(0, -0.02, 0), yaw - 0.3, "hearer", "Hearer2", "HEARER", text)
 	# A rail along the gallery's inner edge (open at both ends).
 	var pts := [M.pol(C, 304, 5.62, y), M.pol(C, 318, 5.62, y), M.pol(C, 332, 5.62, y), M.pol(C, 344, 5.62, y)]
 	for i in pts.size() - 1:
@@ -364,7 +364,7 @@ static func _top(k) -> void:
 		nin = -nin
 	var vc := a0 + slope * 3.1
 	var vb := Basis(Vector3.RIGHT, slope, Vector3.RIGHT.cross(slope))
-	var n: Node3D = T.dyn(k, "VentCap", vc + nin * 0.06)
+	var n: Node3D = Th.dyn(k, "VentCap", vc + nin * 0.06)
 	n.basis = vb
 	var night := StandardMaterial3D.new()
 	night.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
@@ -395,7 +395,7 @@ static func _top(k) -> void:
 	for by: float in [1.1, 1.9, 2.6]:
 		k.obox(M.pol(C, sd, R + 0.5, by), M.wall_basis(sd), Vector3(0.6, 0.06, 0.06), "iron")
 	k.blocker(M.pol(C, sd, R + 0.7, 1.3), Vector3(1.8, 4.6, 1.2))
-	var ns: Node3D = T.dyn(k, "NightSlit", M.pol(C, sd, R + 1.05, 1.8))
+	var ns: Node3D = Th.dyn(k, "NightSlit", M.pol(C, sd, R + 1.05, 1.8))
 	ns.basis = M.wall_basis(sd)
 	Util.part(ns, Vector3.ZERO, Vector3(1.6, 3.4, 0.04), night)
 	var sb := BeamFX.sprite(ns, Color(0.5, 0.7, 1.0, 0.12), 1.0, "beam")
@@ -403,4 +403,4 @@ static func _top(k) -> void:
 	sb.rotation.x = 0.35
 	sb.scale = Vector3(0.7, 2.2, 4.6)
 	k.anchor("vista", M.pol(C, sd, R + 1.0, 1.8), so, "through the slit: Whitewall by night from high on the keep. White curtain walls on a drowned mount, the round sea, no lights but the furnace glow")
-	T.spot(k, M.pol(C, sd, R - 0.25, 1.55), "flue_whitewall")
+	Th.spot(k, M.pol(C, sd, R - 0.25, 1.55), "flue_whitewall")

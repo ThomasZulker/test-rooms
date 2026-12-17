@@ -36,8 +36,8 @@ func _ready() -> void:
 	put(L(0, 0.1, -3), 0.0)
 	await frames(30)
 	check(pl.is_on_floor() and absf(pl.global_position.y - o.y) < 0.2, "start: on the floor inside DL1")
-	var d2: Node = g.doors["DL2"]
-	var d8: Node = g.doors["DL8"]
+	var d2: Node = door("DL2")
+	var d8: Node = door("DL8")
 	var pod: Node = by_lore("sleeper_pod")
 	check(pod != null, "the sleeper berth scan exists")
 	check(await walk_to(L(0, 0, -11.5), 0.5, 6.0), "walk up the aisle to the first berths")
@@ -90,12 +90,12 @@ func _ready() -> void:
 	await frames(20)
 	check(not d8.is_open, "DL8 (spine) stays shut until the escape")
 	var crates := 0
-	for c in g.rooms["lv_nave"].get_children():
+	for c in room("lv_nave").get_children():
 		if c.get("look") != null and c.has_method("hit"):
 			crates += 1
 	check(crates >= 3, "supply crates on the gallery (%d)" % crates)
 	# nothing in the room can hold a door
-	check(not d2.locked and not d8.locked and not g.doors["DL1"].locked, "no door is held by a script")
+	check(not d2.locked and not d8.locked and not door("DL1").locked, "no door is held by a script")
 	finish()
 
 ## Shoot a door the way a player does: face it, free aim is not needed at door height.
@@ -110,7 +110,7 @@ func escape() -> void:
 	await start("lv_nave", {"lv_bay_open": true, "lv_power": true, "lv_hold_trap": true, "lv_hold_clear": true, "lv_met": true, "lv_taken": true, "lv_boss_dead": true, "lv_escape": true})
 	standard_checks("lv_nave")
 	check(kids("lv_nave", "hp").is_empty(), "alarm: no enemies in the nave")
-	var d1: Node = g.doors["DL1"]
+	var d1: Node = door("DL1")
 	# ---- the short way: jump the broken bridge ----
 	put(L(6.5, 5.1, -34), PI)
 	await frames(30)

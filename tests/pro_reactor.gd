@@ -108,7 +108,7 @@ func run_room_and_rules() -> void:
 	check(pl.missiles == pl.max_missiles, "the arms locker refills missiles (%d)" % pl.missiles)
 
 	print("-- the boss's rules")
-	var door: Node = g.doors["DL6"]
+	var door: Node = door("DL6")
 	boss.died.connect(func(): died_seen[0] = true)
 	put(at(12.0, 250.0), PI)
 	await frames(10)
@@ -202,7 +202,7 @@ func run_room_and_rules() -> void:
 
 func shot_count() -> int:
 	var n := 0
-	for c in g.rooms["lv_reactor"].get_children():
+	for c in room("lv_reactor").get_children():
 		if c.get("dmg") != null and c.get("dir") != null:
 			n += 1
 	return n
@@ -370,12 +370,12 @@ func run_bot() -> void:
 		await frames(1)
 		waited += 1.0 / 60.0
 	check(g.flag("lv_boss_dead") and died_seen[0], "won: lv_boss_dead set and died emitted")
-	check(not g.doors["DL6"].locked, "won: DL6 is free")
+	check(not door("DL6").locked, "won: DL6 is free")
 	put(o + P.PT.reactor_entry + Vector3(0, 0, 0.6), PI)
 	await frames(10)
-	g.doors["DL6"].hit(1, "pulse")
+	door("DL6").hit(1, "pulse")
 	await frames(20)
-	check(g.doors["DL6"].is_open, "won: DL6 opens to a shot (the way back is never shut)")
+	check(door("DL6").is_open, "won: DL6 opens to a shot (the way back is never shut)")
 
 ## A player who learns nothing: walks round and round the middle of the ring
 ## and never shoots, jumps or dodges. Returns energy lost per minute.
@@ -389,12 +389,12 @@ func run_alarm() -> void:
 	standard_checks("lv_reactor")
 	check(node("lv_reactor", "Thurible") == null, "alarm: no Thurible")
 	check(node("lv_reactor", "WellFire") != null and node("lv_reactor", "BrokenChain0") != null, "alarm: the well burns, the chains hang broken")
-	check(not g.doors["DL6"].locked, "alarm: DL6 is not held")
+	check(not door("DL6").locked, "alarm: DL6 is not held")
 	put(o + P.PT.reactor_entry, 0.0)
 	await frames(20)
 	check(pl.is_on_floor(), "alarm: standing at the entry")
 	check(await walk_path(round_ring(90.0, 0.0) + [at(12.2, 0.0)], 0.7, 12.0, true), "alarm: entry to DL7 the short way (starboard-aft)")
-	var door: Node = g.doors["DL7"]
+	var door: Node = door("DL7")
 	check(sees(door), "alarm: DL7 in sight from in front of it")
 	check(await shoot(door), "alarm: lock on DL7 and fire")
 	await frames(20)

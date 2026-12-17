@@ -55,7 +55,7 @@ func _ready() -> void:
 				print("    (aisle blocked at x %.1f z %d)" % [x, z])
 	check(clear, "central aisle clear and level, 3 m wide, z -83 to -70 (but for the stand)")
 	check(pl.spawn.distance_to(L(0, 0.1, -80)) < 0.5, "the checkpoint in front of DL6 took")
-	var door: Node = g.doors["DL6"]
+	var door: Node = door("DL6")
 	door.hit(1, "pulse")
 	await frames(20)
 	check(not door.is_open, "DL6 stays shut until lv_taken")
@@ -103,7 +103,7 @@ func _ready() -> void:
 	put(o + P.PT.chapel_meet + Vector3(0, 0.1, 0), 0.0)
 	await frames(10)
 	check(await walk_to(L(0, 0, -82.3), 0.6, 6.0), "taken: clear straight walk from chapel_meet to DL6")
-	door = g.doors["DL6"]
+	door = door("DL6")
 	door.hit(1, "pulse")
 	await frames(30)
 	check(door.is_open, "taken: DL6 opens to a shot")

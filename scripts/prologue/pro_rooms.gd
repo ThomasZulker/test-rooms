@@ -3,9 +3,11 @@ extends RefCounted
 ## troopship Palmer in orbit, then the furnace sanctum of Whitewall, the
 ## Order's citadel. Each room is its own script in
 ##   scripts/prologue/rooms/<id>.gd     static func build(rb)
-## (rb = the room builder, scripts/rooms3d.gd) built with the ship kit
-## (scripts/prologue/kit.gd). scripts/rooms3d.gd asks this file for the doors,
-## the room info and the builders. Conventions: scripts/prologue/README.md.
+## (rb = the engine's RoomBuilder) built with the ship kit
+## (scripts/prologue/kit.gd). The engine finds the rooms through the one-line
+## files in world/prologue/<id>.gd (scripts/prologue/pro_room.gd), which ask
+## this file for the doors, the room info and the builders.
+## Conventions: scripts/prologue/README.md.
 ##
 ## Ship plan. SHIP is the origin every ship room builds from. The hangar is at
 ## the stern, its mouth opening aft (+z). The bow is toward -z. +x = starboard.
@@ -24,8 +26,9 @@ const SHIP := Vector3(-400, 0, 0)
 const BASTION := Vector3(300, 0, -300)
 const AREA_SHIP := "Troopship Palmer"
 const AREA_BASTION := "Whitewall"
+const AREA_KEYS := {AREA_SHIP: "palmer", AREA_BASTION: "bastion"}   # engine area keys (map, save)
 
-## Doors, in the same form as Rooms.DOORS (world coordinates). "lock" = story
+## Doors (world coordinates; meta() hands them to the engine's RoomDB). "lock" = story
 ## flag that must be set before the door opens. RULES: the thing that sets a
 ## lock flag is always on side a, where the player comes from, and a flag is
 ## never cleared again: no door can lock behind you. A fight may hold a door
@@ -120,5 +123,40 @@ static func info(id: String) -> Dictionary:
 		"ba_sanctum": return {"name": "Furnace Sanctum", "area": AREA_BASTION, "kill_y": -80.0, "space": [_box(Vector3(-22, -47, -64), Vector3(22, 8, -22), BASTION)]}
 	return {}
 
-static func build(rb: RefCounted, id: String) -> void:
+## Story flags that change how a room is built: the engine rebuilds the room
+## when one of them changes (at once if out of view, else when it leaves view).
+const VARIANTS := {
+	"lv_bay": ["lv_escape", "lv_taken"], "lv_nave": ["lv_escape"], "lv_hold": ["lv_escape"], "lv_crawl": ["lv_escape"],
+	"lv_breach": ["lv_escape"], "lv_chapel": ["lv_escape", "lv_taken"], "lv_reactor": ["lv_escape"], "lv_spine": ["lv_escape"],
+	"ba_flue": [], "ba_sanctum": [],
+}
+## Where "start here" puts the player (tests, menus): [PT key, yaw].
+const SPAWNS := {
+	"lv_bay": ["bay_start", PI], "lv_nave": [Vector3(0, 0.1, -3), 0.0], "lv_hold": [Vector3(-11.5, 0.1, -30), PI / 2],
+	"lv_crawl": [Vector3(-21, -5.9, -50.4), 0.0], "lv_breach": [Vector3(-24, 0.1, -64.5), 0.0], "lv_chapel": [Vector3(-6, 0.1, -74), -PI / 2],
+	"lv_reactor": ["reactor_entry", 0.0], "lv_spine": ["spine_entry", -PI / 2], "ba_flue": ["flue_start", 0.0], "ba_sanctum": [Vector3(0, -29.9, -24), 0.0],
+}
+## The air of each place (engine env presets or overrides; art's ArtEnv wins where it has a preset).
+const ENV_SHIP := {"ambient_color": Color(0.3, 0.4, 0.52), "ambient_energy": 0.5, "fog_color": Color(0.05, 0.09, 0.13), "fog_density": 0.018, "sun_energy": 0.3}
+const ENV_BASTION := {"bg_color": Color(0.03, 0.012, 0.008), "ambient_color": Color(0.55, 0.3, 0.2), "ambient_energy": 0.5,
+	"fog_color": Color(0.22, 0.07, 0.03), "fog_density": 0.02, "sun_color": Color(1.0, 0.6, 0.35), "sun_energy": 0.25}
+
+## The room's entry for the engine's RoomDB (see engine/world/room_def.gd).
+static func meta(id: String) -> Dictionary:
+	var i := info(id)
+	if i.is_empty():
+		return {}
+	var doors := []
+	for d: Dictionary in DOORS:
+		if d.a == id:
+			doors.append({"id": d.id, "pos": d.pos, "axis": d.axis, "kind": d.kind, "to": d.b, "lock": d.get("lock", "")})
+	var sp: Array = SPAWNS[id]
+	var at: Vector3 = (PT[sp[0]] if sp[0] is String else sp[0]) + origin(id)
+	return {
+		"name": i.name, "area": AREA_KEYS[i.area], "bounds": i.space, "kill_y": i.kill_y, "doors": doors,
+		"spawn": {"pos": at, "yaw": sp[1]}, "env": ENV_BASTION if id.begins_with("ba_") else ENV_SHIP,
+		"alarm_flag": "lv_escape" if id.begins_with("lv_") else "", "variants_on": VARIANTS[id],
+	}
+
+static func build(rb: RoomBuilder, id: String) -> void:
 	load("res://scripts/prologue/rooms/%s.gd" % id).build(rb)

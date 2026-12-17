@@ -16,7 +16,7 @@ extends RefCounted
 ## Everything the ball touches is box collision cut out of three solid masses.
 
 const Kit := preload("res://scripts/prologue/kit.gd")
-const T := preload("res://scripts/prologue/things.gd")
+const Th := preload("res://scripts/prologue/things.gd")
 const P := preload("res://scripts/prologue/pro_rooms.gd")
 const Bombs := preload("res://scripts/prologue/lv_crawl_bombs.gd")
 
@@ -124,7 +124,7 @@ static func build(rb: RefCounted) -> void:
 	k.strip(Vector3(-22.0, LOW, -50.4), Vector3(-25.2, LOW, -52), Vector3.UP, 0.1)
 	k.strip(Vector3(-25.2, LOW, -52), Vector3(-27, LOW, -52), Vector3.UP, 0.1)
 	k.anchor("prop", Vector3(-26.9, -4.3, -52), Vector3(1, 0, 0), "stencil over the opening: CONDUIT 3")
-	T.log_terminal(k, Vector3(-26.98, LOW, -50.3), PI / 2, "crawl_note", true)
+	Th.log_terminal(k, Vector3(-26.98, LOW, -50.3), PI / 2, "crawl_note", true)
 	# The work light: a lamp on a stand, left on.
 	var wl := Vector3(-25.7, LOW, -54.0)
 	for a in 3:
@@ -132,13 +132,13 @@ static func build(rb: RefCounted) -> void:
 		k.pipe(wl + d, wl + Vector3(0, 1.1, 0), 0.03)
 	k.pipe(wl + Vector3(0, 1.1, 0), wl + Vector3(0, 1.75, 0), 0.03)
 	k.obox(wl + Vector3(0.05, 1.85, 0.08), Basis(Vector3.UP, 0.6), Vector3(0.5, 0.32, 0.14), "trim")
-	var wg: Node3D = T.glint(k, wl + Vector3(0.11, 1.85, 0.17), Color(1.0, 0.75, 0.4, 0.95), 0.5)
+	var wg: Node3D = Th.glint(k, wl + Vector3(0.11, 1.85, 0.17), Color(1.0, 0.75, 0.4, 0.95), 0.5)
 	wg.name = "WorkLight"
 	k.lamp(wl + Vector3(0.6, 1.9, 0.9), warm, 1.5, 8.5)
 	k.lamp(Vector3(-21, -6.5, -52.3), Color(0.3, 0.9, 0.85), 0.9, 5.5, true)                    # down in the sump
-	T.checkpoint(k, Vector3(-21, -4.5, -50.4), Vector3(8, 3, 2.8), Vector3(-21, -5.9, -50.4))
+	Th.checkpoint(k, Vector3(-21, -4.5, -50.4), Vector3(8, 3, 2.8), Vector3(-21, -5.9, -50.4))
 	if esc:
-		T.fire(k, Vector3(-16.6, LOW, -53.3), 1.2, true)
+		Th.fire(k, Vector3(-16.6, LOW, -53.3), 1.2, true)
 		k.obox(Vector3(-17.2, -5.5, -52.0), Basis.from_euler(Vector3(0.2, 0.5, 1.1)), Vector3(0.7, 0.06, 3.6), "trim")   # a cable tray has come down
 
 	# ================= conduit 3: three solid masses with the crawlway cut out =================
@@ -185,18 +185,17 @@ static func build(rb: RefCounted) -> void:
 	for dz: float in [-0.35, 0.35]:                                                             # two marks up the step's face
 		k.strip(Vector3(STEP_X - 0.001, -5.85, -56 + dz), Vector3(STEP_X - 0.001, -5.15, -56 + dz), Vector3(-1, 0, 0), 0.08, "glow_amber")
 	for c in [c1, c2, c3a, c3b, c3c, exit, branch]:
-		if k.first:
-			var lo: Vector3 = c[0]
-			var hi: Vector3 = c[1]
-			k.g.boxes.append([k.o + Vector3((lo.x + hi.x) / 2.0, lo.y - 0.1, (lo.z + hi.z) / 2.0), Vector3(hi.x - lo.x, 0.2, hi.z - lo.z), k.room_id])
+		var lo: Vector3 = c[0]
+		var hi: Vector3 = c[1]
+		k.rb.map_boxes.append([k.o + Vector3((lo.x + hi.x) / 2.0, lo.y - 0.1, (lo.z + hi.z) / 2.0), Vector3(hi.x - lo.x, 0.2, hi.z - lo.z), k.room_id])
 	k.lamp(Vector3(-19.0, -4.2, -56.0), Color(0.45, 0.85, 1.0), 0.8, 8.0, true)                 # the long run behind the pump room
 	# (a) the bolted grate and (c) the grate over the side branch.
 	# (lv_crawl_bombs.gd makes sure a bomb in reach never misses one: see there.)
 	var guard := Node.new()
 	guard.set_script(Bombs)
 	guard.name = "GrateGuard"
-	var g1: Node = T.breakable(k, "grate1", "bomb", GRATE1, Vector3(0.2, 1.1, 1.2))
-	var g2: Node = T.breakable(k, "grate2", "bomb", GRATE2, Vector3(1.2, 1.1, 0.2), "LOCKER GRATE",
+	var g1: Node = Th.breakable(k, "grate1", "bomb", GRATE1, Vector3(0.2, 1.1, 1.2))
+	var g2: Node = Th.breakable(k, "grate2", "bomb", GRATE2, Vector3(1.2, 1.1, 0.2), "LOCKER GRATE",
 		"Light grate over a side branch, hung on two bolts and one wire. It has been taken down and put back many times. A ball bomb will do it faster.")
 	if g1:
 		g1.name = "Grate1"
@@ -221,13 +220,13 @@ static func build(rb: RefCounted) -> void:
 	k.box(board + Vector3(0, -0.5, -0.1), Vector3(0.5, 0.05, 0.22), "trim", false)              # a bracket for a shelf
 	k.box(board + Vector3(0.0, -0.46, -0.12), Vector3(0.12, 0.02, 0.12), "plate", false)        # jar lid
 	k.anchor("prop", board, Vector3(0, 0, -1), "small hidden painted board on a nail (the picture is in lore crawl_niche: greybox shows a blank board); under it a tallow candle stub in a jar lid and a pinch of incense resin on a bolt head")
-	var flame: Node3D = T.glint(k, board + Vector3(0.0, -0.36, -0.12), Color(1.0, 0.72, 0.35, 0.95), 0.16)
+	var flame: Node3D = Th.glint(k, board + Vector3(0.0, -0.36, -0.12), Color(1.0, 0.72, 0.35, 0.95), 0.16)
 	flame.name = "NicheCandle"
 	Util.part(flame, Vector3(0, -0.06, 0), Vector3(0.04, 0.07, 0.04), Kit.mat("scraped"))
 	Util.light(flame, Vector3(0, 0.1, -0.5), Color(1.0, 0.68, 0.36), 1.0, 4.5)
-	T.spot(k, board + Vector3(0, -0.05, -0.2), "crawl_niche")
-	T.crate(k, Vector3(-11.85, HIGH, -52.1))
-	T.crate(k, Vector3(-11.85, HIGH, -53.4))
+	Th.spot(k, board + Vector3(0, -0.05, -0.2), "crawl_niche")
+	Th.crate(k, Vector3(-11.85, HIGH, -52.1))
+	Th.crate(k, Vector3(-11.85, HIGH, -53.4))
 
 	# ================= the stair hall (to DL4) =================
 	k.sec("hall")
@@ -278,8 +277,8 @@ static func build(rb: RefCounted) -> void:
 	k.box(Vector3(-32.3, 1.5, -59), Vector3(0.3, 0.16, 3.6), "rib", false)
 	k.box(Vector3(-32.3, 3.6, -59), Vector3(0.3, 0.16, 3.6), "rib", false)
 	k.strip(Vector3(-32.12, 2.6, -60.2), Vector3(-32.12, 2.6, -57.8), Vector3(1, 0, 0), 0.12, "glow_amber")
-	T.checkpoint(k, Vector3(-11.5, -3.5, -59), Vector3(4, 3, 4), Vector3(-11.5, -4.9, -59))
-	T.checkpoint(k, Vector3(-24, 1.5, -59), Vector3(7, 3, 4), Vector3(-24, 0.1, -59.3))
+	Th.checkpoint(k, Vector3(-11.5, -3.5, -59), Vector3(4, 3, 4), Vector3(-11.5, -4.9, -59))
+	Th.checkpoint(k, Vector3(-24, 1.5, -59), Vector3(7, 3, 4), Vector3(-24, 0.1, -59.3))
 	if esc:
-		T.fire(k, Vector3(-30.5, 0, -58.6), 1.0, false)
+		Th.fire(k, Vector3(-30.5, 0, -58.6), 1.0, false)
 	k.finish()

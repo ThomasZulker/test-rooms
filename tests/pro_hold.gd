@@ -36,7 +36,7 @@ func y_is(y: float, tol := 0.35) -> bool:
 	return absf(pl.global_position.y - (o.y + y)) < tol
 
 func locked(id: String) -> bool:
-	return g.doors[id].locked
+	return door(id).locked
 
 func by_kind(script_name: String) -> Array:
 	return fight.foes().filter(func(f): return str(f.get_script().resource_path).get_file() == script_name)
@@ -61,7 +61,7 @@ func _ready() -> void:
 	var lore := {}
 	for n in get_tree().get_nodes_in_group("scannable"):
 		var lid: Variant = n.get("lore_id")
-		if g.rooms[HOLD].is_ancestor_of(n) and lid is String and lid != "":
+		if room(HOLD).is_ancestor_of(n) and lid is String and lid != "":
 			lore[lid] = n
 	for id in ["hold_manifest", "hold_fauna", "hold_open_crate", "reliquary_crate"]:
 		check(lore.has(id), "scan '%s' is in the room" % id)
@@ -122,13 +122,13 @@ func _ready() -> void:
 	check(g.flag("lv_hold_trap") and fight.fighting and fight.wave == 1, "stepping on the trigger sets lv_hold_trap and starts wave 1")
 	check(sees(lore["hold_open_crate"]), "the opened crate's scan point is in sight from the trigger")
 	check(locked("DL2") and locked("DL3"), "fighting, in the pit: both doors are held")
-	g.doors["DL2"].hit(1, "pulse")
-	g.doors["DL3"].hit(1, "pulse")
+	door("DL2").hit(1, "pulse")
+	door("DL3").hit(1, "pulse")
 	await frames(5)
-	check(not g.doors["DL2"].is_open and not g.doors["DL3"].is_open, "a shot opens neither door during the lockdown")
+	check(not door("DL2").is_open and not door("DL3").is_open, "a shot opens neither door during the lockdown")
 	check(fight.foes().is_empty(), "the mites are announced first (nothing alive in the first frames)")
 	await secs(0.8)
-	check(by_kind("crawler3d.gd").size() == 4, "wave 1: four ash mites (%d)" % by_kind("crawler3d.gd").size())
+	check(by_kind("scuttler.gd").size() == 4, "wave 1: four ash mites (%d)" % by_kind("scuttler.gd").size())
 	check(spawn_player >= 6.0, "mites start 6 m or more from the player (nearest %.1f)" % spawn_player)
 	# Out of the pit: free to go. Back in: held again.
 	put(at(-12, 0.1, -30), PI / 2)
@@ -148,18 +148,18 @@ func _ready() -> void:
 	await secs(4.0)
 	check(ever_door >= 8.0, "mites chasing you under DL2 keep 8 m from both doors (nearest %.2f)" % ever_door)
 	check(pl.energy == e0, "and cannot reach you there")
-	var mites := by_kind("crawler3d.gd")
+	var mites := by_kind("scuttler.gd")
 	check(mites.all(func(m): return fight.in_pit(m.global_position - o) and m.global_position.y < o.y - 5.0), "all mites are still on the pit floor")
 	kill(mites.slice(0, 2))
 	await frames(10)
 	check(fight.wave == 1, "two mites left: still wave 1")
 	kill(mites.slice(2, 3))
 	await frames(10)
-	check(fight.wave == 2 and by_kind("target3d.gd").size() == 3, "one mite left: wave 2, three thurifers (%d)" % by_kind("target3d.gd").size())
+	check(fight.wave == 2 and by_kind("drone.gd").size() == 3, "one mite left: wave 2, three thurifers (%d)" % by_kind("drone.gd").size())
 	check(spawn_player >= 6.0, "thurifers start 6 m or more from the player (nearest %.1f)" % spawn_player)
 	kill(mites)
 	await secs(2.5)
-	var cens := by_kind("target3d.gd")
+	var cens := by_kind("drone.gd")
 	var low := cens.filter(func(t): return t.global_position.y < o.y - 4.0)
 	check(cens.size() == 3 and low.size() == 2, "the thurifers have come down: two low circuits, one high (%d low)" % low.size())
 	check(cens.all(func(t): return Vector2(t.global_position.x - o.x + 23.3, t.global_position.z - o.z + 30.0).length() < 5.0), "their circuits stay over the pit, round the opened crate")
@@ -168,24 +168,24 @@ func _ready() -> void:
 	# Real fire: lock on to whichever thurifer is in clear sight and shoot it down.
 	var shot_down := false
 	for attempt in 12:
-		var vis := by_kind("target3d.gd").filter(func(t): return sees(t))
-		if by_kind("target3d.gd").size() < 3:
+		var vis := by_kind("drone.gd").filter(func(t): return sees(t))
+		if by_kind("drone.gd").size() < 3:
 			shot_down = true
 			break
 		if vis.is_empty():
 			await frames(20)
 			continue
 		await shoot(vis[0], "fire", 4)
-	check(shot_down, "lock on (LT) and beam fire bring a thurifer down (%d left)" % by_kind("target3d.gd").size())
+	check(shot_down, "lock on (LT) and beam fire bring a thurifer down (%d left)" % by_kind("drone.gd").size())
 	# Wave 3 with the player on the east side: the west sentry is the far one.
 	put(at(-16.2, PIT + 0.1, -31.5), PI / 2)
 	check(fight.wave == 2, "two thurifers left: still wave 2")
-	kill(by_kind("target3d.gd").slice(0, by_kind("target3d.gd").size() - 1))
+	kill(by_kind("drone.gd").slice(0, by_kind("drone.gd").size() - 1))
 	await frames(5)
-	check(fight.wave == 3 and by_kind("turret3d.gd").is_empty(), "one thurifer left: wave 3 is announced")
+	check(fight.wave == 3 and by_kind("bulwark.gd").is_empty(), "one thurifer left: wave 3 is announced")
 	await secs(0.8)
-	kill(by_kind("target3d.gd"))
-	var guns := by_kind("turret3d.gd")
+	kill(by_kind("drone.gd"))
+	var guns := by_kind("bulwark.gd")
 	check(guns.size() == 1, "wave 3: one deck sentry")
 	var gun: Node = guns[0] if guns.size() == 1 else null
 	if gun != null:
@@ -210,10 +210,10 @@ func _ready() -> void:
 	check(ever_door >= 8.0, "no foe ever came within 8 m of a door (nearest %.2f)" % ever_door)
 	put(at(-21, PIT + 0.1, -43.5), 0.0)
 	await frames(10)
-	face(g.doors["DL3"].aim_pos())
+	face(door("DL3").aim_pos())
 	await tap("fire", 2)
 	await frames(30)
-	check(g.doors["DL3"].is_open, "DL3 opens to a shot")
+	check(door("DL3").is_open, "DL3 opens to a shot")
 	fight = null
 	g.queue_free()
 	await frames(5)
@@ -228,7 +228,7 @@ func _ready() -> void:
 	check(not locked("DL2") and not locked("DL3"), "and no door is held (player in the pit)")
 	put(o + P.PT.hold_pit + Vector3(0, 0.1, 0), PI / 2)
 	await secs(0.9)
-	check(fight.fighting and fight.wave == 1 and by_kind("crawler3d.gd").size() == 4, "on the trigger: the fight starts again from wave 1, four mites")
+	check(fight.fighting and fight.wave == 1 and by_kind("scuttler.gd").size() == 4, "on the trigger: the fight starts again from wave 1, four mites")
 	check(locked("DL2") and locked("DL3"), "and the lockdown holds again")
 	var f2: Node = fight
 	fight = null
@@ -254,7 +254,7 @@ func _ready() -> void:
 	await start(HOLD, {"lv_power": true, "lv_hold_trap": true, "lv_hold_clear": true, "lv_escape": true})
 	standard_checks(HOLD)
 	fight = node(HOLD, "HoldFight")
-	check(not get_tree().get_nodes_in_group("scannable").filter(func(n): return g.rooms[HOLD].is_ancestor_of(n) and n.get("max_hp") != null).size() > 0, "alarm: no foes")
+	check(not get_tree().get_nodes_in_group("scannable").filter(func(n): return room(HOLD).is_ancestor_of(n) and n.get("max_hp") != null).size() > 0, "alarm: no foes")
 	put(o + P.PT.hold_gantry + Vector3(0, 0.1, 0), PI)
 	await frames(10)
 	check(await walk_path([at(-12.4, 0, -16.5), at(-26.6, 0, -16.5), at(-26.6, 0, -19.8), at(-16, 0, -20.0), at(-12.4, 0, -20.2), at(-12.4, 0, -41.0), at(-14.5, 0, -44.2), at(-21, 0, -44.2)], 0.7, 14.0), "alarm: walk from DL2 down the stairs and through the arcade to DL3")

@@ -20,7 +20,7 @@ extends RefCounted
 ##   broken chains swinging, wreckage on the ring to go round or hop over.
 
 const Kit := preload("res://scripts/prologue/kit.gd")
-const T := preload("res://scripts/prologue/things.gd")
+const Th := preload("res://scripts/prologue/things.gd")
 const P := preload("res://scripts/prologue/pro_rooms.gd")
 const Thurible := preload("res://scripts/prologue/thurible.gd")
 const Fx := preload("res://scripts/prologue/lv_reactor_fx.gd")
@@ -247,7 +247,7 @@ static func build(rb: RefCounted) -> void:
 	var wd := turn(WATCH_DEG)
 	k.obox(pol(6.5, WATCH_DEG, 0.55), wd, Vector3(0.7, 1.1, 0.3), "trim", true)
 	k.obox(pol(6.56, WATCH_DEG, 1.2), wd * Basis(Vector3.RIGHT, 0.5 * (1.0 if (wd * Vector3(0, 0, 1)).dot(out(WATCH_DEG)) > 0.0 else -1.0)), Vector3(0.8, 0.06, 0.5), core_tag)
-	T.spot(k, pol(6.8, WATCH_DEG, 1.36), "reactor_core")
+	Th.spot(k, pol(6.8, WATCH_DEG, 1.36), "reactor_core")
 
 	# ---- lights ----
 	k.lamp(C + UP * -3.5, Color(1.0, 0.42, 0.12) if esc else Color(0.3, 0.95, 0.85), 2.6 if esc else 2.2, 22)      # the core, from below
@@ -259,13 +259,13 @@ static func build(rb: RefCounted) -> void:
 	k.lamp(Vector3(-11.5, 4.5, -100), Color(0.5, 0.75, 1.0), 0.9, 10, true)                                        # the watch
 
 	# ---- things ----
-	T.checkpoint(k, Vector3(0, 1.5, -87.3), Vector3(7.0, 3.0, 4.2), P.PT.reactor_entry)
-	T.station(k, STATION, 0.0, "arms")
+	Th.checkpoint(k, Vector3(0, 1.5, -87.3), Vector3(7.0, 3.0, 4.2), P.PT.reactor_entry)
+	Th.station(k, STATION, 0.0, "arms")
 	for p: Vector3 in CRATES:
-		T.crate(k, p)
+		Th.crate(k, p)
 	if not esc:
 		for deg: float in CRATE_DEG:
-			T.crate(k, pol(13.55, deg))
+			Th.crate(k, pol(13.55, deg))
 	if not gone:
 		var boss := Node3D.new()
 		boss.set_script(Thurible)
@@ -298,7 +298,7 @@ static func _aftermath(k, esc: bool) -> void:
 	if not esc:
 		return
 	# The well, burning.
-	var fire: Node3D = T.dyn(k, "WellFire", C + UP * -1.6)
+	var fire: Node3D = Th.dyn(k, "WellFire", C + UP * -1.6)
 	var pts := PackedVector3Array()
 	for i in 12:
 		pts.append(Vector3(cos(i * 2.4) * (0.8 + 0.34 * i), 0, sin(i * 2.4) * (0.8 + 0.34 * i)))
@@ -324,4 +324,4 @@ static func _aftermath(k, esc: bool) -> void:
 	k.anchor("sparks", pol(14.0, 315.0, 7.0), -out(315.0), "burst conduit on the flying arch")
 	k.anchor("steam", pol(13.5, 140.0, 0.2), UP, "coolant venting from the floor seam")
 	for f: Array in [[12.4, 118.0, 1.2, true], [8.4, 250.0, 1.0, true], [13.0, 338.0, 1.0, false], [9.0, 20.0, 0.8, false], [13.2, 232.0, 0.9, false]]:
-		T.fire(k, pol(f[0], f[1]), f[2], f[3])
+		Th.fire(k, pol(f[0], f[1]), f[2], f[3])

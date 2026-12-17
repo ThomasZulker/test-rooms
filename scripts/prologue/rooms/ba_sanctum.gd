@@ -18,7 +18,7 @@ extends RefCounted
 ## "Circle1".."Circle12", "NightLouvres".
 
 const Kit := preload("res://scripts/prologue/kit.gd")
-const T := preload("res://scripts/prologue/things.gd")
+const Th := preload("res://scripts/prologue/things.gd")
 const P := preload("res://scripts/prologue/pro_rooms.gd")
 const M := preload("res://scripts/prologue/ba_parts.gd")
 const Ritual := preload("res://scripts/prologue/ritual.gd")
@@ -107,10 +107,10 @@ static func build(rb: RefCounted) -> void:
 		var d := 15.0 + 30.0 * i
 		var p := M.pol(A, d, CIRCLE_R, FLOOR)
 		var to := Vector3(A.x, 0, A.z) - Vector3(p.x, 0, p.z)
-		circle.append(T.actor(k, p, atan2(-to.x, -to.z), "reader", "Circle%d" % (i + 1)))
+		circle.append(Th.actor(k, p, atan2(-to.x, -to.z), "reader", "Circle%d" % (i + 1)))
 		k.anchor("prop", p, to.normalized(), "worn place in the old floor: one of twelve where someone has stood, for far longer than the Order has been here")
-	var sere: Node3D = T.actor(k, Vector3(0, FLOOR + 0.6, -57), PI, "sere", "Sere", "", "", "sere")
-	var cade: Node3D = T.actor(k, Vector3(-8.5, FLOOR, -46), -PI / 2, "cade", "CadeBound")
+	var sere: Node3D = Th.actor(k, Vector3(0, FLOOR + 0.6, -57), PI, "sere", "Sere", "", "", "sere")
+	var cade: Node3D = Th.actor(k, Vector3(-8.5, FLOOR, -46), -PI / 2, "cade", "CadeBound")
 	cade.kneel(true)
 
 	# ---- the ritual ----
@@ -122,10 +122,10 @@ static func build(rb: RefCounted) -> void:
 	rit.actors = {"sere": sere, "cade": cade, "circle": circle}
 
 	# ---- scans from the balcony ----
-	T.spot(k, Vector3(CIRCLE_R, FLOOR + 2.7, -46), "sanctum_circle", "", "", "Iconoclast Logs")
-	T.spot(k, Vector3(0, FLOOR + 3.0, -46), "sanctum_fire")
-	T.spot(k, Vector3(0, LIP + 0.25, -46 + 9.3), "last_word")
-	T.checkpoint(k, Vector3(0, BAL + 1.6, -25.5), Vector3(13, 3.2, 5), P.PT.sanctum_balcony + Vector3(0, 0.1, 0))
+	Th.spot(k, Vector3(CIRCLE_R, FLOOR + 2.7, -46), "sanctum_circle", "", "", "Iconoclast Logs")
+	Th.spot(k, Vector3(0, FLOOR + 3.0, -46), "sanctum_fire")
+	Th.spot(k, Vector3(0, LIP + 0.25, -46 + 9.3), "last_word")
+	Th.checkpoint(k, Vector3(0, BAL + 1.6, -25.5), Vector3(13, 3.2, 5), P.PT.sanctum_balcony + Vector3(0, 0.1, 0))
 	var hold := Node.new()
 	hold.set_script(Hold)
 	hold.name = "BalconyHold"
@@ -228,7 +228,7 @@ static func _drum(k) -> void:
 	M.ledge(k, A, 0, 360, RW - 1.0, RW + 0.4, 6.4, 0.7, "iron", "iron", false)
 	k.anchor("prop", Vector3(0, 7.3, -46), Vector3.DOWN, "yoke: iron beams across the top of the shaft; the Last Word hangs from them")
 	# Louvres high in the drum: the night outside, and the only cold light.
-	var n: Node3D = T.dyn(k, "NightLouvres", A)
+	var n: Node3D = Th.dyn(k, "NightLouvres", A)
 	var night := StandardMaterial3D.new()
 	night.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	night.albedo_color = Color(0.1, 0.16, 0.34)
@@ -334,7 +334,7 @@ static func _chutes(k) -> void:
 
 # ---------------- the Last Word ----------------
 static func _bell(k) -> void:
-	var bell: Node3D = T.dyn(k, "Bell", Vector3(0, BELL_TOP, -46))
+	var bell: Node3D = Th.dyn(k, "Bell", Vector3(0, BELL_TOP, -46))
 	var up := Basis(Vector3.RIGHT, -PI / 2)
 	var h := BELL_TOP - LIP                                     # 30.5 m from the yoke to the lip
 	var out := [Vector2(8.2, 0.0), Vector2(9.0, 0.0), Vector2(9.08, 0.45), Vector2(8.85, 1.3), Vector2(8.95, 1.45), Vector2(8.95, 1.7), Vector2(8.6, 1.85),

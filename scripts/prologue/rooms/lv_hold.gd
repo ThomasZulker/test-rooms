@@ -20,7 +20,7 @@ extends RefCounted
 ## The ambush itself is scripts/prologue/lv_hold_fight.gd (node "HoldFight").
 
 const Kit := preload("res://scripts/prologue/kit.gd")
-const T := preload("res://scripts/prologue/things.gd")
+const Th := preload("res://scripts/prologue/things.gd")
 const P := preload("res://scripts/prologue/pro_rooms.gd")
 const Fight := preload("res://scripts/prologue/lv_hold_fight.gd")
 
@@ -235,7 +235,7 @@ static func _lights(k, esc: bool) -> void:
 	k.lamp(Vector3(-20, 0.6, -19.4), cold, 1.5, 14.0, true)                          # stairs and the aft lane
 	k.lamp(Vector3(-19, 2.2, -37.6), pale, 1.6, 12.0, true)                          # the step row
 	# The lamp's shaft and bloom (scripted, so the art pass leaves them).
-	var n: Node3D = T.dyn(k, "WorkLamp", Vector3(-20.9, -2.75, -30.6))
+	var n: Node3D = Th.dyn(k, "WorkLamp", Vector3(-20.9, -2.75, -30.6))
 	var col := Color(1.0, 0.92, 0.72, 0.45) if not esc else Color(1.0, 0.25, 0.15, 0.45)
 	BeamFX.sprite(n, Color(col.r, col.g, col.b, 0.9), 1.3)
 	var st := SurfaceTool.new()
@@ -258,34 +258,34 @@ static func _lights(k, esc: bool) -> void:
 # ---------------- things ----------------
 static func _things(k, g: Node, esc: bool) -> void:
 	# Scans.
-	T.log_terminal(k, Vector3(-10.7, 0, -23.6), -PI / 2, "hold_manifest")
-	T.log_terminal(k, Vector3(-10.7, PIT, -31.4), -PI / 2, "hold_fauna")
-	T.spot(k, CRATE + Vector3(1.5, 1.5, -0.4), "hold_open_crate")
+	Th.log_terminal(k, Vector3(-10.7, 0, -23.6), -PI / 2, "hold_manifest")
+	Th.log_terminal(k, Vector3(-10.7, PIT, -31.4), -PI / 2, "hold_fauna")
+	Th.spot(k, CRATE + Vector3(1.5, 1.5, -0.4), "hold_open_crate")
 	# A sealed crate at eye level beside the gantry (the top of the red 3-stack).
 	k.sec("fwd")
 	k.box(Vector3(-13.98, 1.3, -39.5), Vector3(0.06, 0.5, 0.7), "brass", false)
 	k.box(Vector3(-13.94, 1.3, -39.5), Vector3(0.03, 0.08, 0.4), "glow_red", false)
-	T.spot(k, Vector3(-13.8, 1.3, -39.5), "reliquary_crate")
+	Th.spot(k, Vector3(-13.8, 1.3, -39.5), "reliquary_crate")
 	k.anchor("prop", Vector3(-13.95, 1.3, -39.5), Vector3(1, 0, 0), "Order seal and weight tag on the crate end, vent slots above it")
 	# Checkpoints: the gantry by the hatch; the pit, under the gantry (reached
 	# from the foot of the steps too), out of the middle of the fight.
-	T.checkpoint(k, Vector3(-12, 1.5, -30), Vector3(4, 3, 8), P.PT.hold_gantry + Vector3(0, 0.1, 0))
+	Th.checkpoint(k, Vector3(-12, 1.5, -30), Vector3(4, 3, 8), P.PT.hold_gantry + Vector3(0, 0.1, 0))
 	var pit_at := Vector3(-11.8, PIT + 0.1, -29.0)
-	T.checkpoint(k, Vector3(-12, PIT + 1.5, -30), Vector3(3.6, 3, 8), pit_at)
-	T.checkpoint(k, Vector3(-18.5, PIT + 1.5, -34.2), Vector3(7, 3, 2.6), pit_at)
+	Th.checkpoint(k, Vector3(-12, PIT + 1.5, -30), Vector3(3.6, 3, 8), pit_at)
+	Th.checkpoint(k, Vector3(-18.5, PIT + 1.5, -34.2), Vector3(7, 3, 2.6), pit_at)
 	# Missiles for the sentry: on the south side of the arena.
-	T.station(k, Vector3(-20.6, PIT, -24.4), PI, "arms")
+	Th.station(k, Vector3(-20.6, PIT, -24.4), PI, "arms")
 	if esc:
-		T.fire(k, Vector3(-16.0, PIT, -33.4), 1.5, true)      # by the fallen load
-		T.fire(k, Vector3(-20.6, PIT, -27.6), 1.2, true)
-		T.fire(k, Vector3(-27.6, PIT, -42.6), 1.1, true)      # the forecourt, port side
+		Th.fire(k, Vector3(-16.0, PIT, -33.4), 1.5, true)      # by the fallen load
+		Th.fire(k, Vector3(-20.6, PIT, -27.6), 1.2, true)
+		Th.fire(k, Vector3(-27.6, PIT, -42.6), 1.1, true)      # the forecourt, port side
 	else:
 		for p in [Vector3(-17.4, -0.8, -37.6), Vector3(-18.6, -0.8, -37.6), Vector3(-24.4, -3.4, -37.5),      # on the steps
 				Vector3(-11.0, 0, -21.6), Vector3(-10.9, 0, -20.4),                                           # gantry
 				Vector3(-10.8, PIT, -27.4), Vector3(-10.8, PIT, -26.2),                                       # under the gantry
 				Vector3(-30.9, PIT, -45.6), Vector3(-30.6, PIT, -46.5),                                       # forecourt, port corner
 				Vector3(-18.2, PIT, -21.2), Vector3(-17.0, PIT, -21.2), Vector3(-28.9, PIT, -28.0)]:
-			T.crate(k, p)
+			Th.crate(k, p)
 
 	# The ambush (not in the alarm state: by then the hold is empty of them).
 	var f := Node3D.new()
@@ -301,7 +301,7 @@ static func _things(k, g: Node, esc: bool) -> void:
 		var top: Vector3 = h[0] + Vector3(0, 1.17, 0)
 		var lid: Node3D = null
 		if not opened:
-			lid = T.dyn(k, "HatchLid%d" % i, top)
+			lid = Th.dyn(k, "HatchLid%d" % i, top)
 			Util.part(lid, Vector3.ZERO, Vector3(1.36, 0.14, 1.36), Kit.mat("cargo_red"))
 			Util.part(lid, Vector3(0, 0.08, 0), Vector3(0.4, 0.03, 0.4), Kit.mat("brass"))
 		f.hatches.append({"crate": top, "at": h[1], "dir": h[2], "beat": h[3], "lid": lid})
@@ -319,7 +319,7 @@ static func _things(k, g: Node, esc: bool) -> void:
 ## A deck sentry with its shutter down (scripted node: the fight removes it
 ## when the real one wakes in its place).
 static func _standby_sentry(k, node_name: String, p: Vector3, yaw: float) -> Node3D:
-	var n: Node3D = T.dyn(k, node_name, p)
+	var n: Node3D = Th.dyn(k, node_name, p)
 	n.rotation.y = yaw
 	Util.part(n, Vector3(0, 0.3, 0), Vector3(1.4, 0.6, 1.4), Kit.mat("trim"))
 	Util.part(n, Vector3(0, 0.82, 0), Vector3(1.2, 0.5, 1.2), Kit.mat("iron"))
@@ -332,6 +332,6 @@ static func _standby_sentry(k, node_name: String, p: Vector3, yaw: float) -> Nod
 	cs.position = Vector3(0, 0.55, 0)
 	body.add_child(cs)
 	n.add_child(body)
-	var s: Node = T.spot(k, p + Vector3(0, 0.85, 0), "", "DECK SENTRY, STANDBY", "Crusader deck sentry gun, shutter down. Set to standby in this hold at the handler's request. It will wake for the bridge and for no one else.", "Crusader Records")
+	var s: Node = Th.spot(k, p + Vector3(0, 0.85, 0), "", "DECK SENTRY, STANDBY", "Crusader deck sentry gun, shutter down. Set to standby in this hold at the handler's request. It will wake for the bridge and for no one else.", "Crusader Records")
 	s.reparent(n)
 	return n

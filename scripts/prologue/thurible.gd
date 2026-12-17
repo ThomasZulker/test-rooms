@@ -636,8 +636,8 @@ func in_arena(p: Node3D) -> bool:
 	return (p.global_position - _door_at).dot(into.normalized()) > ARENA_IN
 
 func _lock_door(on: bool) -> void:
-	if g != null and is_instance_valid(g) and g.doors.has(DOOR) and is_instance_valid(g.doors[DOOR]):
-		g.doors[DOOR].locked = on
+	if g != null and is_instance_valid(g) and g.world.doors.has(DOOR) and is_instance_valid(g.world.doors[DOOR]):
+		g.world.doors[DOOR].locked = on
 
 func _exit_tree() -> void:
 	_lock_door(false)

@@ -46,8 +46,7 @@ static func keepers(k, fog := Color(0.05, 0.03, 0.025), density := 0.012, ambien
 	k.root.add_child(deep)
 
 static func _map(k, c: Vector3, s: Vector3) -> void:
-	if k.first:
-		k.g.boxes.append([k.o + c, s, k.room_id])
+	k.rb.map_boxes.append([k.o + c, s, k.room_id])
 
 ## Stone ledge against a round wall: a flat annular sector, top at y, from
 ## angle d0 to d1 between radii r0 (inner edge) and r1 (the wall). Solid.

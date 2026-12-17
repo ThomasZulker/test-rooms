@@ -23,7 +23,7 @@ func _ready() -> void:
 	await get_tree().create_timer(1.0).timeout
 	pl.cutscene = true
 	g.hud.visible = false
-	rit = g.rooms["ba_sanctum"].get_node("Ritual")
+	rit = room("ba_sanctum").get_node("Ritual")
 	var o: Vector3 = P.BASTION
 	var bal: Vector3 = o + P.PT.sanctum_balcony + Vector3(0, 0.1, 0)
 	var eye: Vector3 = bal + Vector3(0, 1.6, 0)

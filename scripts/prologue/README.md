@@ -67,10 +67,10 @@ level floor in front of every door and nothing that blocks a shot at it. Dress d
    at (the screen, the face), 1.2 to 2.0 m above the floor for terminals.
 3. **Nothing attacks you in a doorway.** No enemy starts, patrols or is leashed within 8 m of a
    door, and ambushes start only when the player is well inside (8 m or more from any door).
-4. **Never run dry.** Wherever missiles are required, an arms locker (`T.station`) stands within
+4. **Never run dry.** Wherever missiles are required, an arms locker (`Th.station`) stands within
    reach of the thing that needs them.
 5. **Falls are cheap.** A fall below `kill_y` puts the player back at `player.spawn`; place a
-   `T.checkpoint` on each side of every gap.
+   `Th.checkpoint` on each side of every gap.
 
 ## Rooms must not be boxes
 
@@ -92,8 +92,8 @@ The art pass replaces every static surface with hand-built models at the same pa
   later; keep to about 8 per room. Lights for fires and effects: at most 3 more.
 - Leave `k.anchor(kind, pos, dir, note)` wherever something hand-made should go. Kinds: light,
   prop, vista, steam, sparks, screen, banner, emblem_scraped, emblem_painted_over, window, arch.
-- Anything that moves, appears, disappears or animates goes under a scripted node (`T.dyn`,
-  `T.glint`, `T.fire`, actors, enemies): the art pass hides every mesh that has no scripted node
+- Anything that moves, appears, disappears or animates goes under a scripted node (`Th.dyn`,
+  `Th.glint`, `Th.fire`, actors, enemies): the art pass hides every mesh that has no scripted node
   between it and the room root.
 - Collision: boxes where a box fits; `collide = true` on tris and quads otherwise. Keep walls
   closed (nothing the ball can slip behind) and no sliver triangles on floors.
@@ -102,7 +102,7 @@ The art pass replaces every static surface with hand-built models at the same pa
 
 Once `lv_escape` is set every ship room is rebuilt with `k.alarm == true`: ship lamps
 (`k.lamp(..., true)`) and `k.glow_tag()` strips turn red, and the room should show damage: fires
-(`T.fire`), fallen things to go round or over, sparks. Every room must build and be fully
+(`Th.fire`), fallen things to go round or over, sparks. Every room must build and be fully
 walkable in both states, and no door may become unreachable.
 
 ## Player numbers (engine, unchanged for now)

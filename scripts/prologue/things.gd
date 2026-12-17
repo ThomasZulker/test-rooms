@@ -73,8 +73,38 @@ static func checkpoint(k, c: Vector3, size: Vector3, at: Vector3, on_enter := Ca
 	k.root.add_child(a)
 	return a
 
-static func crate(k, p: Vector3) -> void:
-	k.rb.crate(k.o + p)
+static func crate(k, p: Vector3) -> Node:
+	return ent(k, "crate", {"pos": k.o + p})
+
+## An engine entity (an Ent type name or a script path), placed the way the
+## kit places everything: in the tree at once, so the room can go on wiring it
+## up. props as for RoomBuilder.spawn, positions in WORLD space; "key" makes
+## it stay used up ("<room>:<key>"). Returns null if it is already used up.
+static func ent(k, type, props := {}) -> Node:
+	var n := Ent.make(type)
+	if n == null:
+		return null
+	if props.has("key"):
+		var pk: String = k.room_id + ":" + str(props.key)
+		if "persist_key" in n:
+			n.persist_key = pk
+		if State.is_taken(pk) and n.get("ONCE") == true:
+			n.free()
+			return null
+	for key: String in props:
+		match key:
+			"key":
+				pass
+			"pos":
+				n.position = props[key]
+			"yaw":
+				n.rotation.y = props[key]
+			_:
+				n.set(key, props[key])
+	if "room_id" in n:
+		n.room_id = k.room_id
+	k.root.add_child(n)
+	return n
 
 ## Space outside: stars, the planet toward planet_dir. Burns during the escape.
 static func space(k, planet_dir: Vector3) -> Node3D:
@@ -103,9 +133,6 @@ static func gunship(k, p: Vector3) -> Node3D:
 		cs.position = b[0]
 		body.add_child(cs)
 	n.add_child(body)
-	# Until the room has its art (which adds the model itself), show the model here.
-	if not ResourceLoader.exists("res://assets/rooms/%s.glb" % k.room_id) and ResourceLoader.exists("res://assets/props/gunship.glb"):
-		n.add_child(ArtDress.gunship())
 	return n
 
 # ---------------- stations, actors ----------------
@@ -139,99 +166,50 @@ static func actor(k, p: Vector3, yaw: float, look: String, node_name: String, sc
 	k.root.add_child(a)
 	return a
 
-# ---------------- enemies (the existing ones, under their prologue names) ----------------
+# ---------------- enemies (the engine's kinds, under their prologue names) ----------------
 ## RULE: keep every enemy's home and beat at least 8 m from any door.
-## Each returns the enemy node; give it meta or a group if the room counts kills.
+## Each returns the enemy node (engine/enemies/enemy.gd: hp, dead, home, ...).
 
-## Ash mite: ground vermin, patrols home +/- dir * dist, charges when close.
+## Ash mite (engine kind "scuttler"): ground vermin, patrols home +/- dir * dist, charges when close.
 static func mite(k, home: Vector3, dir: Vector3, dist: float) -> Node:
-	var e := CharacterBody3D.new()
-	e.set_script(preload("res://scripts/crawler3d.gd"))
-	e.home = k.o + home
-	e.position = k.o + home
-	e.patrol_dir = dir.normalized()
-	e.patrol_dist = dist
-	e.scan_name = "ASH MITE"
-	e.scan_text = "Kiln vermin from the planet below, carried aboard in the Order's sealed crates. It eats ash and is drawn to heat. It keeps to a short beat, charges anything warm that comes near, and will not leave solid ground. Soft-bodied: any beam will do."
-	k.root.add_child(e)
-	return e
+	return ent(k, "scuttler", {"pos": k.o + home, "home": k.o + home, "patrol_dir": dir.normalized(), "patrol_dist": dist, "scan_name": "ASH MITE",
+		"scan_text": "Kiln vermin from the planet below, carried aboard in the Order's sealed crates. It eats ash and is drawn to heat. It keeps to a short beat, charges anything warm that comes near, and will not leave solid ground. Soft-bodied: any beam will do."})
 
-## Thurifer: the Order's censer engine. Circles c at radius r, rams.
+## Thurifer (engine kind "drone"): the Order's censer engine. Circles c at
+## radius r (speed in radians a second, phase = where on the circle it starts), rams.
 static func thurifer(k, c: Vector3, r: float, speed: float, phase := 0.0) -> Node:
-	var t := StaticBody3D.new()
-	t.set_script(preload("res://scripts/target3d.gd"))
-	t.center = k.o + c
-	t.radius = r
-	t.speed = speed
-	t.phase = phase
-	t.position = k.o + c
-	t.scan_name = "THURIFER"
-	t.scan_text = "Censer engine of the Order: a brass vessel on a gimbal drive, sent ahead of the Readers to cleanse the air. It swings a fixed circuit and rams whatever enters it. Thin shell: three beam hits will break it."
-	k.root.add_child(t)
-	return t
+	return ent(k, "drone", {"pos": k.o + c + Vector3(cos(phase), 0, sin(phase)) * r, "center": k.o + c, "radius": r, "speed": speed, "phase": phase, "scan_name": "THURIFER",
+		"scan_text": "Censer engine of the Order: a brass vessel on a gimbal drive, sent ahead of the Readers to cleanse the air. It swings a fixed circuit and rams whatever enters it. Thin shell: three beam hits will break it."})
 
-## Sentry gun: armoured, only missiles hurt it (two).
+## Sentry gun (engine kind "bulwark"): armoured, only missiles hurt it (two).
 static func sentry(k, p: Vector3) -> Node:
-	var e := StaticBody3D.new()
-	e.set_script(preload("res://scripts/turret3d.gd"))
-	e.position = k.o + p
-	e.scan_name = "DECK SENTRY"
-	e.scan_text = "Crusader deck sentry gun. Its friend-or-foe table was rewritten from the chapel terminal eleven hours ago: it now fires on anything that is not the Order. The armoured shutter turns beam fire. Two missiles will break it."
-	k.root.add_child(e)
-	return e
+	return ent(k, "bulwark", {"pos": k.o + p, "scan_name": "DECK SENTRY",
+		"scan_text": "Crusader deck sentry gun. Its friend-or-foe table was rewritten from the chapel terminal eleven hours ago: it now fires on anything that is not the Order. The armoured shutter turns beam fire. Two missiles will break it."})
 
-## Reader: a chaplain of the Order with a censer-staff. Shoots, sidesteps.
+## Reader (engine kind "warden"): a soldier-chaplain of the Order. Fires bursts, sidesteps, shoves.
 static func reader(k, home: Vector3) -> Node:
-	var e := CharacterBody3D.new()
-	e.set_script(preload("res://scripts/chaplain3d.gd"))
-	e.home = k.o + home
-	e.scan_name = "READER"
-	e.scan_text = "Reader of the Order of the Plain Word, serving aboard as ship's chaplain. The censer-staff throws burning bolts and flares before each one. Readers step aside between shots: lock on and strafe."
-	k.root.add_child(e)
-	return e
+	return ent(k, "warden", {"pos": k.o + home, "home": k.o + home, "scan_name": "READER",
+		"scan_text": "Reader of the Order of the Plain Word, serving aboard as ship's chaplain, in the Order's plain copy of a hunter's armour. The bolt-caster glows before each burst of three. Readers step aside while you hold a lock: strafe, and answer between bursts."})
 
 # ---------------- hazards, anchors, breakables ----------------
 ## Superheated air (harmless with thermal plating, power "varia").
-static func heat(k, c: Vector3, size: Vector3) -> Node:
-	var h := Area3D.new()
-	h.set_script(preload("res://scripts/prologue/heat.gd"))
-	h.size = size
-	h.position = k.o + c
-	k.root.add_child(h)
-	return h
+static func heat(k, c: Vector3, size: Vector3, dps := 5.0) -> Node:
+	return ent(k, "hazard", {"pos": k.o + c, "size": size, "kind": "heat", "dps": dps})
 
 ## Grapple anchor: lock on (LT) in mid-air within 16 m to swing from it.
 static func grapple(k, p: Vector3) -> Node:
-	var gp := StaticBody3D.new()
-	gp.set_script(preload("res://scripts/grapple3d.gd"))
-	gp.position = k.o + p
+	var gp := ent(k, "grapple", {"pos": k.o + p})
+	gp.scan_name = "CARGO ANCHOR"
 	gp.scan_text = "Magnetic cargo anchor. Lock on in mid-air to latch the grapple line and swing."
-	k.root.add_child(gp)
 	return gp
 
 ## A panel that only a bomb ("bomb") or a missile ("missile") breaks; it stays
-## broken (g.taken["<room>:<key>"]). c = centre, s = size.
+## broken ("<room>:<key>" in State). c = centre, s = size. null once broken.
 static func breakable(k, key: String, need: String, c: Vector3, s: Vector3, name := "", text := "") -> Node:
-	var full: String = k.room_id + ":" + key
-	if k.g.taken.has(full):
+	var b := ent(k, "breakable", {"key": key, "need": need, "pos": k.o + c, "size": s,
+		"color": Color(0.36, 0.4, 0.44) if need == "bomb" else Color(0.5, 0.2, 0.16)})
+	if b == null:
 		return null
-	var b := StaticBody3D.new()
-	b.set_script(preload("res://scripts/breakable3d.gd"))
-	b.need = need
-	b.position = k.o + c
-	b.on_gone = func(): k.g.taken[full] = true
-	var mi := MeshInstance3D.new()
-	var bm := BoxMesh.new()
-	bm.size = s
-	mi.mesh = bm
-	mi.material_override = Kit.mat("grate" if need == "bomb" else "cargo_red")
-	b.add_child(mi)
-	var cs := CollisionShape3D.new()
-	var sh := BoxShape3D.new()
-	sh.size = s
-	cs.shape = sh
-	b.add_child(cs)
-	k.root.add_child(b)
 	b.scan_name = name if name != "" else ("DUCT GRATE" if need == "bomb" else "SEIZED SHUTTER")
 	b.scan_text = text if text != "" else ("Light service grate, bolted from the far side. Beam fire passes through the mesh. A ball bomb set against it will blow the bolts." if need == "bomb"
 		else "Blast shutter, drive seized. Beam fire will not move it. The concussion of a missile will break it out of its track.")

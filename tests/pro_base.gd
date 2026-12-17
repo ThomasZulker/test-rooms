@@ -20,22 +20,46 @@ var pl: Node           # the player
 var fails := 0
 var checks := 0
 var max_frames := 20000
+var wall_limit := 420.0     # seconds: a test that breaks before finish() still ends
 
 ## Start the game in a room. flags: story flags already set. No director runs:
 ## the player has every power (set pl.powers yourself to test without one).
 func start(room_id: String, flags := {}) -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
+	if g == null:
+		get_tree().create_timer(wall_limit, true, false, true).timeout.connect(func():
+			print("FAIL  watchdog: the test did not finish in %d s (a script error stops a test dead)" % int(wall_limit))
+			fails += 1
+			finish())
 	Controls.using_pad = true
 	ArtDress.enabled = false
-	g = load("res://room3d.tscn").instantiate()
-	g.current = room_id
-	for f in flags:
-		g.flags[f] = flags[f]
+	SaveGame.path = "user://test_save.json"      # never touch the real save
+	if g:
+		g.queue_free()
+		await frames(3)
+	RoomDB.roots.assign(["res://world"])
+	RoomDB.rescan()
+	var box: AABB = P.info(room_id).space[0] if P.has(room_id) else AABB()
+	Game.boot = {"room": room_id, "pos": box.get_center()}
+	g = load("res://game.tscn").instantiate()
 	add_child(g)
 	pl = g.player
-	var box: AABB = P.info(room_id).space[0] if P.has(room_id) else AABB()
+	var any := false
+	for f in flags:
+		if flags[f]:
+			State.flags[f] = true
+			any = true
+	if any:
+		g.world.start(room_id)                   # build it again, now in that state
 	put(box.get_center())
 	await frames(3)
+
+## The root node of a loaded room (null if it is not loaded).
+func room(room_id: String) -> Node3D:
+	return g.world.room_root(room_id)
+
+func door(id: String) -> Node:
+	return g.world.doors.get(id)
 
 func frames(n: int) -> void:
 	for i in n:
@@ -54,6 +78,7 @@ func put(p: Vector3, yaw := INF) -> void:
 	pl.global_position = p
 	pl.velocity = Vector3.ZERO
 	pl.spawn = p
+	g.check = {"room": g.world.current, "pos": p, "yaw": pl.yaw}
 	if yaw != INF:
 		pl.yaw = yaw
 		pl.pitch = 0.0
@@ -218,14 +243,14 @@ func scan(obj: Node) -> void:
 ## Nodes directly under a loaded room that have a property (e.g. "hp", "lore_id").
 func kids(room_id: String, prop: String) -> Array:
 	var out := []
-	if g.rooms.has(room_id):
-		for c in g.rooms[room_id].get_children():
+	if room(room_id):
+		for c in room(room_id).get_children():
 			if c.get(prop) != null:
 				out.append(c)
 	return out
 
 func node(room_id: String, node_name: String) -> Node:
-	return g.rooms[room_id].get_node_or_null(node_name) if g.rooms.has(room_id) else null
+	return room(room_id).get_node_or_null(node_name) if room(room_id) else null
 
 ## Height of the floor under a world point (ray down from it), or -INF.
 func floor_y(p: Vector3) -> float:
@@ -254,7 +279,7 @@ func check(ok: bool, what: String) -> bool:
 ##  - every door of the room has a clear 1.5 m of floor in front of it on this
 ##    room's side (you can stand there and shoot it).
 func standard_checks(room_id: String, low_ok := []) -> void:
-	var root: Node = g.rooms[room_id]
+	var root: Node = room(room_id)
 	for n in get_tree().get_nodes_in_group("scannable"):
 		if not root.is_ancestor_of(n) or n.get("scan_name") in low_ok:
 			continue
@@ -267,8 +292,8 @@ func standard_checks(room_id: String, low_ok := []) -> void:
 	for d in P.DOORS:
 		if d.a != room_id and d.b != room_id:
 			continue
-		for n in root.get_children():
-			if n.get("hp") != null and n.get("home") != null:
+		for n in get_tree().get_nodes_in_group("enemies"):
+			if root.is_ancestor_of(n):
 				check(n.global_position.distance_to(d.pos) >= 8.0, "enemy '%s' starts %.1f m from door %s (min 8)" % [n.get("scan_name"), n.global_position.distance_to(d.pos), d.id])
 		var into := Vector3.ZERO      # unit vector from the door into this room
 		var c: Vector3 = P.info(room_id).space[0].get_center()
@@ -288,4 +313,5 @@ func finish() -> void:
 	release_all()
 	var nm := str(get_script().resource_path).get_file().get_basename()
 	print(("PASS %s (%d checks)" % [nm, checks]) if fails == 0 else ("FAIL %s (%d of %d checks failed)" % [nm, fails, checks]))
+	print("%s TEST DONE: %d passed, %d failed" % [nm.to_upper(), checks - fails, fails])      # the line tools/run_tests.sh looks for
 	get_tree().quit(1 if fails > 0 else 0)

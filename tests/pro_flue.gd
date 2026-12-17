@@ -44,7 +44,7 @@ func _ready() -> void:
 	await start("ba_flue")
 	var o: Vector3 = P.BASTION
 	standard_checks("ba_flue")
-	var room: Node = g.rooms["ba_flue"]
+	var room: Node = room("ba_flue")
 	check(room.get_node_or_null("Hearer1") != null and room.get_node_or_null("Hearer2") != null, "two Hearers at the feed gallery")
 	check(get_tree().get_nodes_in_group("lockable").filter(func(n): return n.has_method("grapple_point")).size() == 1, "exactly one grapple anchor")
 
@@ -73,7 +73,7 @@ func _ready() -> void:
 	check(ok and at_door(), "walk and drop from the vent landing to the door (at %s)" % str((pl.global_position - o).snapped(Vector3(0.1, 0.1, 0.1))))
 	print("  time: top landing to the door on foot, %.1f s" % took)
 	check(took < 60.0, "the plain descent takes under a minute for a bot that never stops (%.1f s)" % took)
-	var door: Node = g.doors["DB1"]
+	var door: Node = door("DB1")
 	face(door.aim_pos())
 	await frames(5)
 	await tap("fire", 2)

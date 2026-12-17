@@ -15,7 +15,7 @@ extends RefCounted
 ## still burns. Local frame: P.SHIP. Floor y 0.
 
 const Kit := preload("res://scripts/prologue/kit.gd")
-const T := preload("res://scripts/prologue/things.gd")
+const Th := preload("res://scripts/prologue/things.gd")
 const P := preload("res://scripts/prologue/pro_rooms.gd")
 
 const PIER_Z := [-77.2, -70.8, -64.4]          # arcade piers stand at x = -5 and x = 5
@@ -119,7 +119,7 @@ static func build(rb: RefCounted) -> void:
 	k.box(Vector3(0, 8.5, -82.8), Vector3(2.1, 3.7, 0.05), "banner", false)
 	k.anchor("emblem_scraped", Vector3(0, 8.7, -82.95), Vector3(0, 0, 1), "the Lit Door over the hatch, chiselled flat: only its outline is left")
 	k.anchor("banner", Vector3(0, 8.5, -82.8), Vector3(0, 0, 1), "banner of the Order: plain red cloth, no device, hung over the scraped emblem")
-	T.spot(k, Vector3(3.9, 1.95, -82.35), "chapel_stripped")
+	Th.spot(k, Vector3(3.9, 1.95, -82.35), "chapel_stripped")
 
 	# ================= aft: the great bulkhead to the nave, shut =================
 	k.sec("aft")
@@ -172,23 +172,23 @@ static func build(rb: RefCounted) -> void:
 	k.column(STAND, 0.15, 0.98, 6, "trim", true)
 	k.box(STAND + Vector3(0, 0.03, 0), Vector3(0.42, 0.06, 0.42), "trim", false)
 	k.box(STAND + Vector3(0, 1.0, 0), Vector3(0.46, 0.04, 0.38), "trim", false)
-	var candle: Node3D = T.glint(k, STAND + Vector3(0.15, 1.15, 0.1), Color(1.0, 0.74, 0.36, 0.95), 0.2)
+	var candle: Node3D = Th.glint(k, STAND + Vector3(0.15, 1.15, 0.1), Color(1.0, 0.74, 0.36, 0.95), 0.2)
 	candle.name = "Candle"
 	Util.part(candle, Vector3(0, -0.08, 0), Vector3(0.05, 0.11, 0.05), Kit.mat("scraped"))
 	Util.light(candle, Vector3(0, 0.2, 0.5), Color(1.0, 0.66, 0.34), 2.0, 7.5)
 	if not gone:
-		var brand: Node3D = T.dyn(k, "Brand", STAND + Vector3(0, 1.02, -0.06))
+		var brand: Node3D = Th.dyn(k, "Brand", STAND + Vector3(0, 1.02, -0.06))
 		var slab := Util.part(brand, Vector3(0, 0.12, 0), Vector3(0.2, 0.24, 0.03), Kit.mat("brick"))
 		slab.rotation.x = -0.28
 		Util.part(brand, Vector3(0, 0.05, -0.06), Vector3(0.06, 0.1, 0.06), Kit.mat("trim"))            # what it leans on
-		var s: Node = T.spot(k, STAND + Vector3(0, 1.2, 0.12), "brand_tablet")
+		var s: Node = Th.spot(k, STAND + Vector3(0, 1.2, 0.12), "brand_tablet")
 		s.reparent(brand)
 		k.anchor("prop", STAND + Vector3(0, 1.02, -0.06), Vector3(0, 0, 1), "the burned tablet (lore brand_tablet): greybox is a plain clay slab, the painting is the artist's; node Brand")
-		var cade: Node3D = T.actor(k, P.PT.chapel_cade, 0.0, "cade", "Cade", "", "", "cade")
+		var cade: Node3D = Th.actor(k, P.PT.chapel_cade, 0.0, "cade", "Cade", "", "", "cade")
 		cade.kneel(true)
 	# Where he has been living: the starboard aisle, by the chapel terminal.
 	k.sec("star")
-	T.log_terminal(k, Vector3(6.98, 0, -79.0), -PI / 2, "cade_testimony", true)
+	Th.log_terminal(k, Vector3(6.98, 0, -79.0), -PI / 2, "cade_testimony", true)
 	k.box(Vector3(6.4, 0.06, -75.4), Vector3(0.8, 0.12, 1.9), "cargo_navy", false)
 	k.box(Vector3(6.4, 0.16, -76.2), Vector3(0.7, 0.2, 0.32), "cargo_grey", false)
 	k.lathe("iron", Vector3(5.75, 0, -76.3), [Vector2(0.0, 0.0), Vector2(0.09, 0.0), Vector2(0.11, 0.16), Vector2(0.0, 0.16)], 8)
@@ -197,7 +197,7 @@ static func build(rb: RefCounted) -> void:
 	var st: Vector3 = P.PT.chapel_station
 	k.box(Vector3(6.5, 1.8, st.z), Vector3(1.0, 3.6, 2.7), "wall")
 	k.arch(Vector3(5.98, 0, st.z), Vector3(-1, 0, 0), 2.6, 2.3, 1.3, 0.2, 0.16)
-	T.station(k, st, -PI / 2, "muster")
+	Th.station(k, st, -PI / 2, "muster")
 	# DL5: the way in from the wound.
 	k.sec("port")
 	k.arch(Vector3(-6.8, 0, -74), Vector3(1, 0, 0), 6.6, 2.9, 3.4, 0.45, 0.4, "rib", false)
@@ -211,11 +211,11 @@ static func build(rb: RefCounted) -> void:
 	k.lamp(Vector3(5.9, 4.2, -69.5), COLD, 0.6, 7.0, true)                                # starboard aisle
 
 	# ================= checkpoints, alarm =================
-	T.checkpoint(k, Vector3(-5.8, 1.5, -74), Vector3(2.4, 3, 5), Vector3(-6.0, 0.1, -74))
-	var cp: Node = T.checkpoint(k, Vector3(0, 1.5, -80.6), Vector3(6, 3, 3.6), Vector3(0, 0.1, -80))
+	Th.checkpoint(k, Vector3(-5.8, 1.5, -74), Vector3(2.4, 3, 5), Vector3(-6.0, 0.1, -74))
+	var cp: Node = Th.checkpoint(k, Vector3(0, 1.5, -80.6), Vector3(6, 3, 3.6), Vector3(0, 0.1, -80))
 	cp.yaw = 0.0                                                                           # facing DL6
 	if esc:
-		T.fire(k, Vector3(-3.3, 0, -65.6), 1.3, true)
-		T.fire(k, Vector3(5.9, 0, -72.2), 1.0, false)
+		Th.fire(k, Vector3(-3.3, 0, -65.6), 1.3, true)
+		Th.fire(k, Vector3(5.9, 0, -72.2), 1.0, false)
 		k.obox(Vector3(4.2, 0.03, -71.0), Basis(Vector3.UP, 0.5), Vector3(0.6, 0.04, 2.8), "banner")     # a banner, down
 	k.finish()

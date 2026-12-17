@@ -22,7 +22,7 @@ func _ready() -> void:
 	g.hud.visible = false
 	pl = g.player
 	pl.cutscene = true
-	b = g.rooms["lv_reactor"].get_node("Thurible")
+	b = room("lv_reactor").get_node("Thurible")
 	var o: Vector3 = P.SHIP
 	cam_at = o + Vector3(1.5, 0.1, -88.5)
 	hold()
