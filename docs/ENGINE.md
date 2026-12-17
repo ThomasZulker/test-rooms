@@ -18,7 +18,8 @@ engine/            the runtime
   player/          Player, Targeting, shot, bomb
   entities/        Ent (registry), Hit, door, and every placeable thing
   enemies/         enemy base, AI, the enemy kinds
-  ui/              hud, pause, map, menu
+  ui/              hud (hud_visor, hud_plain: its two looks), pause, map, menu,
+                   ui_kit (palette, button hints, the look setting)
 world/<area>/<room>.gd   content: one file per room
 scripts/           shared helpers (Util, Looks, Props, BeamFX, MeshGen, Arm3D,
                    BallModel, Shrine, LoreDB, Controls, Perf) and
@@ -39,6 +40,12 @@ Game.boot = {"room": "lv_bay", "pos": Vector3(...), "yaw": 0.0,
              "powers": {"grapple": false},  # overrides of the default kit
              "director": "res://scripts/prologue/director.gd"}
 ```
+
+The title screen (`menu.tscn`, `engine/ui/menu.gd`) does exactly that:
+Continue (only with a save) `{"load": true}`, New Game (only when
+`res://scripts/prologue/boot.gd` exists) that script's `boot()`, Test hub `{}`.
+Its build tag is the first line of `res://build.txt` when the file is in the
+build (the export preset includes it); nothing is shown without it.
 
 A director is a plain `Node` script. It is added under the game (pausable); if
 it has a `game` variable it is set. It drives the scripted parts of an act
@@ -263,12 +270,100 @@ grapple, varia, deep` (Deep Suit: normal movement under water), `double_jump`.
 
 ## HUD API (`Game.inst.hud`)
 
-`message(text)` (3 s line), `tip` (String, stays until cleared),
-`radio(speaker, text, seconds)`, `timer` (seconds, < 0 hidden) and
-`timer_label`, `hurt()`, `drain()`, `warn(text)` (a warning line that shows
-while it keeps being called each frame, e.g. "HEAT DAMAGE"),
-`show_scan(title, body)`, `hide_scan()`.
-Lock and scan markers are drawn at `player.tpos(target)` (= `aim_pos()`).
+`engine/ui/hud.gd` (class `Hud`) owns every value, timer and queue of the HUD.
+Callers never need to know which look is drawing.
+
+| call | what it does |
+|---|---|
+| `message(text)` | A line for 3 s (room names, pickups). A different line posted while one is up waits its turn (each gets at least 1 s, at most 3 wait, the oldest is dropped); the same line again just stays up. `msg` is the line posted last, `msg_shown` the one on screen. A line too long for one row is set in two. |
+| `tip = "..."` | Lesson line. Stays until set to `""`. |
+| `radio(speaker, text, seconds := 4.0)` | Comms box. Calls queue, each line gets its own seconds. A line too long for the box is shown a page at a time within those seconds. `clear_radio()` drops the line showing and the ones waiting. |
+| `start_timer(seconds, label := "", on_zero := Callable())` | Countdown that the HUD runs down itself (not while paused). At zero it stays on screen at zero and `on_zero` is called once. `stop_timer()` hides it and forgets the callback. |
+| `timer`, `timer_label` | The countdown in seconds (`< 0` hidden). A script with its own clock may write `timer` every frame instead of using `start_timer`. |
+| `warn(text)` | Warning line ("HEAT DAMAGE") while it is called every frame; it holds 0.12 s after the last call, then fades in 0.3 s. |
+| `hurt()`, `drain()` | Hit flash; the heat / acid pulse at the screen edge. |
+| `alarm = true` | The visor's rim sweeps amber (also while the countdown is up, or the room's `alarm_flag` is set). |
+| `show_scan(title, body, category := "", is_new := false)`, `hide_scan()` | The scan result. `Game.scan_complete` calls it; without a category it is looked up in the logbook by title. `scan_title == ""` means closed. |
+| `set_look("visor" or "plain")` | Which look draws (next section). Normally only `UiKit` calls it. |
+
+Read-outs follow the player by themselves: energy (`e_total`, `e_full`,
+`e_cur`), missiles (`m_cur`, `m_max`), beam (`beam_i`), visor, ball form, lock
+and scan marks. Lock and scan marks are drawn at `player.tpos(target)`
+(= `aim_pos()`), and only for `player.locked()` / `player.hovered()`, which
+are never freed objects.
+
+Power names on screen come from `Player.POWER_NAMES` (through `message()`);
+the HUD's own labels are `BALL FORM`, `SCAN VISOR`, `COMBAT VISOR`, beam names
+from `Player.BEAMS`. No text is smaller than 16 px at 1280x720.
+
+## HUD looks
+
+The HUD has two looks, both driven by the same `hud.gd` state:
+
+- **visor**: the art team's helmet. `engine/ui/hud_visor.gd` draws it with
+  `HudSkin` (`scripts/art/hud_skin.gd`).
+- **plain**: flat read-outs drawn in `hud.gd` itself from `UiKit.palette()`
+  (`engine/ui/hud_plain.gd` holds the colours).
+
+**How the look is chosen and stored.** `UiKit.hud_plain()` is the player's
+choice, kept in the options file (`Controls.settings_file`,
+`user://settings.cfg`), section `video`, key `hud_plain` (default false = the
+visor). The title entry "Visor: Full / Plain" and the Options row call
+`UiKit.choose_hud_plain(on)`, which saves it and switches the running HUD with
+`hud.set_look()`. A new HUD reads it in `_ready`. Switching is free: the helmet
+layer is built the first time it is wanted and then only shown or hidden.
+
+**Fallback.** `UiKit.art()` returns the `HudSkin` script only when it and
+every file in `UiKit.ART_FILES` (atlas, glass, panels, rim pieces, the two
+fonts, the two shaders) and `hud_atlas.json` are there. When it returns null,
+`set_look("visor")` gives the plain look, `hud_visor.gd` is never loaded, the
+visor choice disappears from the title and from Options, and pause, map and
+title use `HudPlain`'s colours and the default font. Nothing outside
+`engine/ui` names `HudSkin` or `hud_visor.gd`.
+
+**What `hud_visor.gd` needs from `HudSkin`.** Nodes: `glass()` (the one
+full-screen shader pass), `frame()` (the rim, with `LedA` / `LedB`),
+`element_material()`. Glass uniforms: `damage`, `low_energy`, `scan`, `charge`,
+`alarm`, `beam_color`; element uniform: `flicker`. Placement: `begin()`,
+`end()`, `on_arc()`, `left_anchor()`. Pieces: `sprite()`, `text()`,
+`text_width()`, `font()`, `line()`, `smoke()`, `draw_panel()`, `draw_chip()`,
+`draw_gauge()`. Whole read-outs: `draw_energy`, `draw_missiles`, `draw_beam`,
+`draw_timer`, `draw_warning`, `draw_message`, `draw_area_name`, `draw_tip`,
+`draw_mode`, `draw_radar_frame`, `draw_reticle`, `draw_scan_marker`,
+`draw_scan_target`, `draw_scan_panel`. Colours and sizes: `NORMAL`, `TEXT`,
+`GOLD`, `WARN`, `DANGER`, `SCAN`, `SHADOW`, `PX_*`, `TANK`, `ENERGY_SEGS`,
+`SEG_PITCH`, `BOTTOM`. Drawn in `hud_visor.gd` from the skin's sprites and
+colours because the skin has no helper (or ours does more): comms box (dark
+plate, pages, time left, lines waiting), range flag beside the lock brackets,
+lock brackets and scan zone corners, bombs, radar blips, two-line tips and
+messages. The element shader turns anything with alpha over 0.8 white, so
+dark plates stay under that.
+
+**How the visor look draws.** The helmet layer has four parts (`energy`,
+`weapons`, `fixtures`, `panels`); each keeps its picture until
+`hud_visor.gd refresh()` sees that a value it shows has changed or is
+animating. Marks on the world (reticle, lock, scan points) are drawn every
+frame by `draw_world()`. Text is laid out when it changes, not per frame.
+
+**Adding a HUD element, in both looks.**
+
+1. State in `hud.gd`: a variable (and an API call if other code sets it),
+   counted down or filled in `_tick()`. Document it in the table above.
+2. Plain look: a `_draw_<thing>()` in `hud.gd`, called from `_paint()`, using
+   the `c_*` colours, `f_*` fonts and `z_*` sizes. Cache measured text against
+   the string (see `_draw_message`) and clear the cache in `_relayout()`.
+3. Visor look: draw it in the paint function of the part it belongs to
+   (`_paint_fixtures` if it changes rarely, `_paint_panels` if it comes and
+   goes), and add what it shows to that part's keys in `refresh()` (or to
+   `live` while it animates), or it will not be painted again.
+4. Add it to `tests/ui_shots.gd` (a picture in both looks) and its state to
+   `tests/ui.gd`. Look at the pictures: `tools/run_tests.sh ui_shots` only
+   checks that they drew.
+
+Cost of the visor look, measured by `tests/ui_shots.gd` (real renderer, part
+`cost`, printed as `HUD COST` lines): about 0.2 to 0.7 ms of script a frame and
+40 to 100 canvas draw calls, depending on how much is on screen; one
+full-screen shader pass (the glass), two while a scan result is up.
 
 ## Cutscenes
 
@@ -305,7 +400,8 @@ game when it is paused (scan results). Tested by `tests/cutscene.gd`.
 All feel values are variables on `T` with a source tag in the comment:
 `[P2]` Prime 2's tuning tables, `[P1]` Prime 1 code, `[TOM]` asked for or
 approved by Tom, `[PICK]` Claude's choice. `T.TUNABLE` lists the ones on the
-pause menu's Tuning page (saved to `user://tweaks.cfg`; tests ignore it).
+pause menu's Tuning page (saved to `T.file`, `user://tweaks.cfg`; tests run on
+the defaults and write to their own file).
 
 ## Tests
 
@@ -325,7 +421,20 @@ loads every script of `engine/`, `world/`, `scripts/`, `tests/lib` and
 `RoomDB.validate()`: a new script that does not compile fails there first. The exit code is
 non-zero if any check failed. Run one with
 `godot --headless res://tests/<name>.tscn`, all with `tools/run_tests.sh`.
-Tests never touch the real save or tuning file.
+
+Tests never touch the player's files. `TestBase._ready` points the three
+places that write to disk at test files and starts from the defaults:
+`SaveGame.path` (`user://test_save.json`), `T.file` (`user://test_tweaks.cfg`)
+and `Controls.settings_file` (`user://test_settings.cfg`, which also holds
+UiKit's HUD look; `Controls.load_settings()` and `UiKit.reload_settings()`
+read it again). Code that saves must go through those three, never a path of
+its own.
+
+`tests/ui_shots.gd` renders every HUD and menu state to `/tmp/ui_shots`
+(`plain/` and `noart/` beside the visor pictures) when run with a real
+renderer: `DISPLAY=:99 godot --rendering-driver opengl3
+res://tests/ui_shots.tscn -- visor plain noart`. Headless it only checks that
+each state draws.
 
 ## Tools
 

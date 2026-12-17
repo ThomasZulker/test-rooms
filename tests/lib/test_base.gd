@@ -5,6 +5,8 @@ extends Node
 ## Run all:   tools/run_tests.sh
 ## The process exit code is 0 only when every check passed.
 
+const UiKit := preload("res://engine/ui/ui_kit.gd")
+
 var game: Game
 var passed := 0
 var failed := 0
@@ -14,7 +16,16 @@ func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	Controls.using_pad = true
 	ArtDress.enabled = false
-	SaveGame.path = "user://test_save.json"   # never touch the real save
+	# Never touch the player's own files: the save, the tuning and the options
+	# all go to test files, and each test starts from the defaults.
+	SaveGame.path = "user://test_save.json"
+	T.file = "user://test_tweaks.cfg"
+	Controls.settings_file = "user://test_settings.cfg"
+	for f: String in [T.file, Controls.settings_file]:
+		if FileAccess.file_exists(f):
+			DirAccess.remove_absolute(ProjectSettings.globalize_path(f))
+	Controls.load_settings()
+	UiKit.reload_settings()
 	test_name = get_script().resource_path.get_file().get_basename().to_upper()
 	await get_tree().process_frame
 	await run()
