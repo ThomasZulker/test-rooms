@@ -69,6 +69,8 @@ func _ready() -> void:
 	# No sun shadow: in the Compatibility renderer a shadowed light draws the
 	# scene again for its shadow map and adds a lighting pass per object.
 	sun.shadow_enabled = false
+	# Baked room art sits on visual layer 2 and carries its own light: the sun skips it.
+	sun.light_cull_mask = sun.light_cull_mask & ~(1 << (ArtDress.BAKED_LAYER - 1))
 	add_child(sun)
 	fx = Node3D.new()
 	fx.name = "Loose"
