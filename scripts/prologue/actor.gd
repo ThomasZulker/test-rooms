@@ -49,7 +49,7 @@ func _ready() -> void:
 	if LoreDB.has(lore_id):
 		scan_name = LoreDB.entry(lore_id).title.to_upper()
 		scan_text = LoreDB.entry(lore_id).text
-	if scannable and scan_name != "":
+	if scannable and scan_name != "" and scan_text != "":
 		add_to_group("scannable")
 	var L: Dictionary = LOOKS.get(look, LOOKS.reader)
 	model = Node3D.new()

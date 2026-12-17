@@ -123,13 +123,16 @@ static func station(k, p: Vector3, yaw: float, kind := "arms") -> Node:
 	return s
 
 ## A robed figure for scenes (scripts/prologue/actor.gd). yaw 0 = faces -z.
-static func actor(k, p: Vector3, yaw: float, look: String, node_name: String, scan_name := "", scan_text := "") -> Node3D:
+## Scannable if it has a scan_name + scan_text, or a lore_id (scripts/prologue/lore.gd).
+## The node has face(p), walk_to(p) -> Tween, put(p, look_at_p), kneel(on).
+static func actor(k, p: Vector3, yaw: float, look: String, node_name: String, scan_name := "", scan_text := "", lore_id := "") -> Node3D:
 	var a := Node3D.new()
 	a.set_script(Actor)
 	a.look = look
 	a.name = node_name
 	a.scan_name = scan_name
 	a.scan_text = scan_text
+	a.lore_id = lore_id
 	a.position = k.o + p
 	a.rotation.y = yaw
 	k.root.add_child(a)
