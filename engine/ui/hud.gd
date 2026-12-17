@@ -946,7 +946,7 @@ func _draw_energy() -> void:
 		draw_rect(Rect2(bx + bw * i / 10.0 - 1.0, by, 2.0, bh), c_gap)
 	if low:
 		if blink:
-			_txt(f_label, Vector2(bx, M + 26), "ENERGY LOW", z_label, c_danger)
+			_txt(f_label, Vector2(bx + 6.0, M + 25), "LOW", z_label, c_danger)      # reads on from the ENERGY label
 		return
 	if total > 0:
 		var step := minf(18.0, (bw + 5.0) / total)
