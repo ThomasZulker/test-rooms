@@ -1,0 +1,27 @@
+{
+ "name": "console",
+ "fx": [],
+ "stats": {
+  "Body": {
+   "main_tris": 526,
+   "decal_tris": 0,
+   "mats": {
+    "cr_trim": 526
+   }
+  },
+  "Screen": {
+   "main_tris": 4,
+   "decal_tris": 0,
+   "mats": {
+    "glow_73ccff": 4
+   }
+  }
+ },
+ "nodes": [
+  "Body",
+  "Screen"
+ ],
+ "screen_y": 1.45,
+ "faces": "+z",
+ "wall": false
+}
