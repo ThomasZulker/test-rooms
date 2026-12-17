@@ -70,11 +70,11 @@ func _init() -> void:
 
 func _look() -> void:
 	add_capsule(0.45, 1.9, Vector3(0, 0.95, 0))
-	part(EnemyLook.mesh("warden_plate", _plate), EnemyLook.mat("warden_plate", Color(0.42, 0.36, 0.22), 0.5, 0.55))
+	part(EnemyLook.mesh("warden_plate", _plate), EnemyLook.mat("warden_plate", Color(0.42, 0.36, 0.22), 0.25, 0.55))
 	part(EnemyLook.mesh("warden_under", _under), EnemyLook.mat("warden_under", Color(0.13, 0.13, 0.15), 0.2, 0.7))
 	part(EnemyLook.mesh("warden_visor", _visor), EnemyLook.glow("warden_visor", Color(0.7, 1.0, 0.3), 2.5), Vector3.ZERO, null, false)
 	_arm = joint("ArmR", Vector3(0.42, 1.4, 0))
-	part(EnemyLook.mesh("warden_caster", _caster), EnemyLook.mat("warden_plate", Color(0.42, 0.36, 0.22), 0.5, 0.55), Vector3.ZERO, _arm)
+	part(EnemyLook.mesh("warden_caster", _caster), EnemyLook.mat("warden_plate", Color(0.42, 0.36, 0.22), 0.25, 0.55), Vector3.ZERO, _arm)
 	var muzzle := joint("Muzzle", Vector3(0, -0.1, -0.72), _arm)
 	part(EnemyLook.mesh("warden_muzzle", _muzzle), own_glow(Color(0.5, 0.25, 0.05), Color(1.0, 0.85, 0.45)), Vector3.ZERO, muzzle, false)
 
