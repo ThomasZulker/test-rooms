@@ -521,8 +521,11 @@ func walk(want: Vector3, delta: float, accel := 20.0) -> void:
 		if _edge_t <= 0.0 or dir.dot(_edge_dir) < 0.8:
 			_edge_t = EDGE_EVERY
 			_edge_dir = dir
-			var from := global_position + dir * 0.9
-			_edge_ok = not ray(from, from + Vector3(0, -foot_h - 0.6, 0)).is_empty()
+			# From 0.4 m above the soles to 0.6 m below them. It must start above
+			# the floor: a ray that starts on or in a surface does not hit it
+			# (a kind whose origin is at its soles never found the floor).
+			var from := global_position + dir * 0.9 + Vector3(0, 0.4 - foot_h, 0)
+			_edge_ok = not ray(from, from + Vector3(0, -1.0, 0)).is_empty()
 		if not _edge_ok:
 			want = Vector3.ZERO
 			blocked = true

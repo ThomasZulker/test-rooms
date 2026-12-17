@@ -389,15 +389,22 @@ func warden() -> void:
 # ---------------------------------------------------------------- lurker
 func lurker() -> void:
 	# Hidden: sealed, no lock, no damage. Only the Scan Visor picks it out.
-	stand(Vector3(0, 0.05, 6), Vector3(0, 0.1, -4))
+	stand(Vector3(0, 0.05, 5), Vector3(0, 0.1, -4))
 	var l := spawn("lurker", Vector3(0, 0, -4))
 	await seconds(0.5)
-	check(l.state == &"hidden" and not l.exposed, "lurker: waits hidden while the hunter is 10 m away")
+	check(l.state == &"hidden" and not l.exposed, "lurker: waits hidden while the hunter is 9 m away")
+	# Look straight at the cap and hold the view there (out of a cutscene the
+	# pitch levels itself, and the cap on the floor leaves the scan box).
+	p.cutscene = true
+	stand(Vector3(0, 0.05, 5), l.aim_pos())
+	await frames(3)
+	check(l.aim_pos().y > 0.0 and l.aim_pos().y < 0.2, "lurker: hidden, its aim point is on the part of the cap above the floor (y %.2f)" % l.aim_pos().y)
 	check(not l.is_lockable() and Targeting.pick(p, false) == null, "lurker: hidden, the Combat Visor cannot lock on to it")
 	p.visor = "scan"
 	await frames(2)
 	check(l.is_lockable() and Targeting.pick(p, true) == l, "lurker: the Scan Visor still finds it")
 	p.visor = "combat"
+	p.cutscene = false
 	var leaked := []
 	for k: String in ALL_HITS:
 		if zap(l, 3, k) != 0 or zap(l, 4, k, true) != 0:
@@ -456,6 +463,13 @@ func swarm() -> void:
 	await frames(2)
 	stand(Vector3(0, 0.05, 4), s.aim_pos())
 	await targetable("swarm", s)
+	# The flock notes its nearest member as it flies, and it does nothing in a
+	# cutscene: let it fly a moment (blind, so it keeps circling) before asking.
+	s.sense_range = 0.0
+	p.cutscene = false
+	await frames(4)
+	p.cutscene = true
+	check(s.state == &"circle", "swarm: blind, it keeps circling")
 	var nearest := INF
 	for i in s.n:
 		nearest = minf(nearest, s.member_pos(i).distance_to(p.body_center()))
