@@ -1104,12 +1104,12 @@ func _draw_message(c: Vector2) -> bool:
 
 # ---- warning line (heat, acid): shows while warn() keeps being called
 func _draw_warn(c: Vector2, y: float) -> void:
-	var a := warn_alpha() * (0.7 + 0.3 * sin(spin * 9.0))
+	var a := warn_alpha() * (0.85 + 0.15 * sin(spin * 9.0))
 	var col := Color(c_danger, a)
 	if warn_text != _warn_seen:
 		_warn_seen = warn_text
-		_warn_w = f_label.get_string_size(warn_text, HORIZONTAL_ALIGNMENT_LEFT, -1, z_small).x
-	_txt_o(f_label, Vector2(40, y), warn_text, z_small, col, HORIZONTAL_ALIGNMENT_CENTER, size.x - 80)
+		_warn_w = f_label.get_string_size(warn_text, HORIZONTAL_ALIGNMENT_LEFT, -1, z_text).x
+	_txt_o(f_label, Vector2(40, y), warn_text, z_text, col, HORIZONTAL_ALIGNMENT_CENTER, size.x - 80)
 	var hw := _warn_w * 0.5 + 26.0
 	for sx: float in [-1.0, 1.0]:
 		var p := Vector2(c.x + sx * hw, y - 6.0)
@@ -1135,9 +1135,10 @@ func _draw_tip(c: Vector2, bottom: float) -> float:
 func _draw_radio(c: Vector2, bottom: float) -> void:
 	var w := minf(size.x - 440.0, 760.0)
 	var line := f_body.get_height(z_text)
-	var fit := clampi(int((bottom - (c.y + 76.0) - 50.0) / line), 1, 3)
+	# Two lines a page at least (one reads badly); three while the box stays clear of the reticle.
+	var fit := clampi(int((bottom - (c.y + 76.0) - 46.0) / line), 2, 3)
 	var page := radio_page(f_body, z_text, w - 56.0, fit)
-	var h := (radio_page_lines() * line + 50.0) * _radio_k
+	var h := (radio_page_lines() * line + 46.0) * _radio_k
 	var r := Rect2(c.x - w * 0.5, bottom - h, w, h)
 	draw_style_box(_box_radio, r)
 	if _radio_k < 1.0:
@@ -1149,7 +1150,7 @@ func _draw_radio(c: Vector2, bottom: float) -> void:
 		var bh := 4.0 + 8.0 * absf(sin(spin * (5.0 + i * 1.7) + i))
 		draw_rect(Rect2(x + i * 5.0, r.position.y + 25.0 - bh, 3.0, bh), c_accent)
 	_txt(f_label, Vector2(x + 28.0, r.position.y + 25.0), radio_speaker, z_label, c_accent)
-	draw_multiline_string(f_body, Vector2(x, r.position.y + 36.0 + f_body.get_ascent(z_text)), page, HORIZONTAL_ALIGNMENT_LEFT, w - 56.0, z_text, fit, c_text)
+	draw_multiline_string(f_body, Vector2(x, r.position.y + 33.0 + f_body.get_ascent(z_text)), page, HORIZONTAL_ALIGNMENT_LEFT, w - 56.0, z_text, fit, c_text)
 	# Time left, and a mark for each page or line still to come.
 	draw_rect(Rect2(x, r.end.y - 6.0, (w - 56.0) * radio_left(), 2.0), Color(c_accent, 0.6))
 	for i in mini(radio_waiting(), 6):

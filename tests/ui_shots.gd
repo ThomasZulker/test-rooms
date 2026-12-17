@@ -402,19 +402,33 @@ func cost() -> void:
 	press("lock")
 	hud.tip = "Hold LT to lock on to the target, then press A to fire."
 	hud.radio("TRANSPORT CONTROL", "Hunter, the reactor is past saving. You have five minutes to reach the docking bay.", 600.0)
-	hud.timer = 272.4
+	hud.start_timer(272.4, "REACTOR CRITICAL")
 	await seconds(0.5)
 	await measure("every panel", func():
 		hud.warn("HEAT DAMAGE")
 		hud.drain()
 		if hud.msg_t < 1.0:
 			hud.message("MISSILE EXPANSION  (capacity +5)"))
+	var passes := _full_screen_shaders(hud, hud.size)
+	print("HUD COST  full-screen shader passes: %d (the glass). The dim behind a scan result goes through the element shader: a second one while it is up." % passes)
+	check(passes <= 1, "cost: one full-screen shader pass")
 	release("lock")
 	foe.queue_free()
-	hud.timer = -1.0
+	hud.stop_timer()
 	hud.tip = ""
 	hud.clear_radio()
 	await seconds(3.2)
+
+## Canvas items under n that run their own shader over (nearly) the whole screen.
+func _full_screen_shaders(n: Node, screen: Vector2) -> int:
+	var c := 0
+	var ctl := n as Control
+	if ctl and ctl.is_visible_in_tree() and ctl.material is ShaderMaterial and not ctl.use_parent_material \
+			and (ctl is ColorRect or ctl is TextureRect) and ctl.size.x >= screen.x * 0.9 and ctl.size.y >= screen.y * 0.9:
+		c += 1
+	for k in n.get_children():
+		c += _full_screen_shaders(k, screen)
+	return c
 
 func _draw_calls() -> Vector2i:
 	await RenderingServer.frame_post_draw

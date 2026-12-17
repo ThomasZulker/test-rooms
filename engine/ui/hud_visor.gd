@@ -33,6 +33,7 @@ extends Control
 
 const RADIO_PX := 22
 const RADIO_Y := -212.0        # top of the comms header, from the bottom arc
+const RADIO_LIFT := 30.0       # how much higher it sits over a lesson of two lines
 const PLATE := Color(0.012, 0.05, 0.07, 0.76)   # backing plate (under 0.8, so the element shader leaves it dark)
 const RADAR_RANGE := 34.0      # metres from the player to the top of the radar arch
 const CORNER_ROT := [0.0, PI * 0.5, PI, -PI * 0.5]   # the corner piece turned for Hud.CORNERS: top left, top right, bottom right, bottom left
@@ -551,7 +552,8 @@ func _paint_panels(ci: CanvasItem) -> void:
 	if hud.msg_t > 0.0 and hud.msg_shown != "":
 		_message(ci, sz, warn > 0.0 or hud.timer >= 0.0)
 	if hud._radio_k > 0.0 and hud.radio_text != "":
-		_radio(ci, sz, t, 3 - (_tip_lines(sz) if hud.tip != "" else 0))
+		var tip_rows := _tip_lines(sz) if hud.tip != "" else 0
+		_radio(ci, sz, t, 3 if tip_rows == 0 else 2, RADIO_LIFT if tip_rows == 2 else 0.0)
 	if hud.scan_title != "":
 		_scan_panel(ci, sz)
 
@@ -683,9 +685,10 @@ func _tip(ci: CanvasItem, sz: Vector2) -> void:
 
 # ---- comms: speaker plate and up to three lines on a dark plate, above the
 # lesson line. A longer line is shown a page at a time (fewer lines a page
-# while a lesson line is up, so the two never meet). The rule beside the name
-# burns down with the time left; a mark stands for each page or line to come.
-func _radio(ci: CanvasItem, sz: Vector2, t: float, fit: int) -> void:
+# while a lesson line is up, and the box a row higher over a lesson of two
+# lines, so the two never meet). The rule beside the name burns down with the
+# time left; a mark stands for each page or line to come.
+func _radio(ci: CanvasItem, sz: Vector2, t: float, fit: int, lift: float) -> void:
 	var w := minf(sz.x * 0.58, 760.0)
 	var mono := HudSkin.font("mono")
 	var page := hud.radio_page(mono, RADIO_PX, w - 36.0, fit)
@@ -700,7 +703,7 @@ func _radio(ci: CanvasItem, sz: Vector2, t: float, fit: int) -> void:
 		_radio_para.add_string(page, mono, RADIO_PX)
 	var a := hud._radio_k
 	var gold := Color(HudSkin.GOLD, a)
-	var o := Vector2(-w * 0.5, RADIO_Y)
+	var o := Vector2(-w * 0.5, RADIO_Y - lift)
 	var text_at := o + Vector2(36.0, 31.0)
 	HudSkin.begin(ci, HudSkin.on_arc(sz, HudSkin.BOTTOM, 0.0))
 	var plate := Rect2(o.x - 14.0, o.y - 10.0, w + 28.0, 41.0 + _radio_para.get_size().y + 10.0)
