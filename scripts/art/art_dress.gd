@@ -41,8 +41,53 @@ static func lightmap_for(room_id: String, alarm: bool) -> String:
 		return p
 	return "res://assets/rooms/%s_lm.png" % room_id
 
+## v2 art (tools/art2, scripts/art/art2.gd): assets/art2/rooms/<room>[_alarm].glb.
+## The alarm state is its own model (rooms change shape when the ship goes down).
+static func dress2(room_id: String, room_root: Node3D, alarm: bool) -> bool:
+	var name := room_id + "_alarm" if alarm and Art2.has_room(room_id + "_alarm") else room_id
+	var st := statics(room_root)
+	# Scripted placeholders (ships) keep their stand-in until a prop model exists.
+	var keep: Array[Node] = []
+	for nn: String in Art2.PROP_NODES:
+		var holder := room_root.get_node_or_null(nn)
+		if holder and not Art2.has_prop(Art2.PROP_NODES[nn]):
+			keep.append(holder)
+	for mi: MeshInstance3D in st.meshes:
+		var kept := false
+		for h in keep:
+			kept = kept or h.is_ancestor_of(mi)
+		mi.visible = kept
+	for l: Light3D in st.lights:
+		l.light_cull_mask &= ~(1 << (BAKED_LAYER - 1))
+	var art := Art2.load_room(name)
+	room_root.add_child(art)
+	for nn: String in Art2.PROP_NODES:
+		var holder := room_root.get_node_or_null(nn)
+		if holder and Art2.has_prop(Art2.PROP_NODES[nn]):
+			holder.add_child(Art2.load_prop(Art2.PROP_NODES[nn]))
+	Fx2.spawn(room_root, Art2.sidecar(name), alarm)
+	_prewarm_room2.call_deferred(room_root)
+	return true
+
+static func _prewarm_room2(room_root: Node3D) -> void:
+	if not is_instance_valid(room_root) or not room_root.is_inside_tree():
+		return
+	var baked: Array = []
+	var live: Array = []
+	for m: ShaderMaterial in Art2.made:
+		if m.shader and m.shader.resource_path.ends_with("prop.gdshader"):
+			live.append(m)
+		else:
+			baked.append(m)
+	prewarm(room_root.get_tree(), baked, BAKED_LAYER)
+	prewarm(room_root.get_tree(), live, 1)
+
 ## Call after a room is built. Returns true if an art version was applied.
 static func dress(room_id: String, room_root: Node3D, alarm := false) -> bool:
+	if enabled and Art2.has_room(room_id):
+		var game := room_root.get_tree().get_first_node_in_group("game") if room_root.is_inside_tree() else null
+		var esc: bool = alarm or (game != null and game.has_method("flag") and game.flag("lv_escape"))
+		return dress2(room_id, room_root, esc)
 	var p := "res://assets/rooms/%s.glb" % room_id
 	if not enabled or not ResourceLoader.exists(p):
 		return false

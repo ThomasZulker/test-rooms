@@ -538,3 +538,38 @@ class Kit:
 
     def stats(self):
         return dict(main_tris=self.main.tri_count(), decal_tris=self.decal.tri_count(), mats={m: len(f) for m, f in self.main.F.items()})
+
+
+# ---------------------------------------------------------------------- decal atlas by name
+_DECALS = {}
+
+
+def decal_rect(name, theme="crusader", prefix="cr"):
+    """UV rect (u0, v0, u1, v1) and size in metres (w, h) of a named decal in
+    assets/art2/<theme>/<prefix>_decal.json (made by tools/art2/tex_decals.py).
+    Returns None if the atlas or the name does not exist yet."""
+    key = (theme, prefix)
+    if key not in _DECALS:
+        p = os.path.join(ROOT, "assets", "art2", theme, prefix + "_decal.json")
+        _DECALS[key] = json.load(open(p))["decals"] if os.path.exists(p) else {}
+    return _DECALS[key].get(name)
+
+
+def _decal_named(self, name, centre, normal, up=UP, w=None, h=None, col=(1, 1, 1, 1), lift=0.004):
+    """Place a named decal. w / h default to the decal's authored size in metres
+    (give one to scale uniformly). Silently skipped if the atlas lacks the name."""
+    d = decal_rect(name, self.theme, self.prefix)
+    if d is None:
+        return False
+    dw, dh = d["m"]
+    if w is None and h is None:
+        w, h = dw, dh
+    elif h is None:
+        h = w * dh / dw
+    elif w is None:
+        w = h * dw / dh
+    self.decal(centre, normal, up, w, h, tuple(d["uv"]), col=col, lift=lift)
+    return True
+
+
+Kit.decal_named = _decal_named
