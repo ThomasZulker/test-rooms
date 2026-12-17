@@ -1,7 +1,7 @@
 extends Node
 ## Screenshots of the prologue's scenes as the director plays them.
 ##   xvfb-run -a godot --path . --rendering-driver opengl3 res://tools/pro_scene_shots.tscn -- \
-##       --out=/tmp/sc --scene=intro|chapel|boss|orbit|ritual|wake [--art] [--times=1,3,5,8]
+##       --out=/tmp/sc --scene=intro|chapel|boss|escape|orbit|ritual|wake [--art] [--times=1,3,5,8]
 ## A frame is saved at each of --times (seconds after the scene's trigger).
 ## "ritual" fires at the fire when the prompt comes up, so late times show the fall.
 const Director := preload("res://scripts/prologue/director.gd")
@@ -30,6 +30,7 @@ func _ready() -> void:
 		"intro": ["lv_bay", {}, P.pt("lv_bay", "bay_start"), PI],
 		"chapel": ["lv_chapel", {"lv_bay_open": true, "lv_power": true, "lv_hold_clear": true}, P.SHIP + Vector3(-2.8, 0.1, -76.0), -PI / 2],
 		"boss": ["lv_reactor", {"lv_met": true, "lv_taken": true}, P.SHIP + Vector3(0, 0.1, -89.6), 0.0],
+		"escape": ["lv_reactor", {"lv_met": true, "lv_taken": true, "lv_boss_dead": true}, P.SHIP + Vector3(10.5, 0.1, -100.0), PI / 2],
 		"orbit": ["lv_bay", {"lv_boss_dead": true, "lv_escape": true, "lv_taken": true}, P.pt("lv_bay", "bay_board"), PI],
 		"ritual": ["ba_sanctum", {"lv_escape": true}, P.pt("ba_sanctum", "sanctum_balcony") + Vector3(0, 0.1, -1.2), 0.0],
 		"wake": ["pro_wake", {"prologue_done": true}, P.pt("pro_wake", "wake_start"), 0.0],
