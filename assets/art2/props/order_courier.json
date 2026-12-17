@@ -1,0 +1,74 @@
+{
+ "name": "order_courier",
+ "fx": [],
+ "stats": {
+  "Hull": {
+   "main_tris": 4971,
+   "decal_tris": 0,
+   "mats": {
+    "od_trim": 4231,
+    "od_iron": 740
+   }
+  },
+  "Bell": {
+   "main_tris": 604,
+   "decal_tris": 0,
+   "mats": {
+    "od_trim": 604
+   }
+  },
+  "Embers": {
+   "main_tris": 24,
+   "decal_tris": 0,
+   "mats": {
+    "od_trim": 24
+   }
+  },
+  "Hangers": {
+   "main_tris": 320,
+   "decal_tris": 0,
+   "mats": {
+    "od_iron": 96,
+    "od_trim": 224
+   }
+  }
+ },
+ "nodes": [
+  "Hull",
+  "Bell",
+  "Embers",
+  "Hangers"
+ ],
+ "proposal": "Claude proposal",
+ "length_m": 10.2,
+ "bell_at": [
+  0.0,
+  -1.43,
+  1.15
+ ],
+ "lug_eyes": [
+  [
+   0.0,
+   1.7900000000000003,
+   -2.0
+  ],
+  [
+   0.0,
+   1.8300000000000003,
+   2.0
+  ]
+ ],
+ "hang_top_y": 3.8,
+ "ember_at": [
+  [
+   -1.5,
+   0.2,
+   -5.3500000000000005
+  ],
+  [
+   1.5,
+   0.2,
+   -5.3500000000000005
+  ]
+ ]
+}

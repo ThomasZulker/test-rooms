@@ -555,6 +555,171 @@ def band_console():
     return c, dict(dirt=0.5, streaks=0.2, streak_len=12, wear=0.7)
 
 
+
+# ---------------------------------------------------------------- bands appended for the hangar (lv_bay); APPEND-ONLY below
+FONT_STENCIL = "/home/user/dl/fonts/sairastencilone/SairaStencilOne-Regular.ttf"
+
+
+def band_girder():
+    """Plate girder, 0.5 m deep: riveted flanges, web with lightening holes and stiffeners."""
+    c = Canvas(W, 128, seed=140, base=STEEL_D, gloss=0.32)
+    c.P[:] = 1
+    c.U[:] = rgb(BARE)
+    web = c.hband(20, 108)
+    c.emboss(web, -1.6, 4, "cove")
+    steel(c, web, STEEL)
+    for y0, y1 in ((0, 20), (108, 128)):
+        d = c.hband(y0 + 1, y1 - 1)
+        c.emboss(d, 3.2, 5, "round")
+        steel(c, d, STEEL_L)
+        for i in range(W // 32):
+            c.rivet(i * 32 + 16, (y0 + y1) / 2, 3.0, 1.6)
+    for i in range(4):
+        x0 = i * 256
+        st = c.vband(x0 - 7, x0 + 7)
+        st = np.maximum(st, web + 2)
+        c.emboss(st, 3.0, 4, "round")
+        steel(c, st, STEEL_L)
+        for yy in (36, 64, 92):
+            c.rivet(x0, yy, 2.8, 1.5)
+        hole = c.box(x0 + 62, 40, x0 + 194, 88, 24)
+        ring = np.abs(hole) - 5
+        c.emboss(ring, 2.2, 3, "round")
+        c.emboss(hole + 3, -5.0, 3, "flat")
+        c.paint(hole + 3, RECESS, 0.1, coat=0)
+        c.leak(c.box(x0 + 80, 88, x0 + 176, 92), 0.8)
+    return c, dict(dirt=0.8, streaks=0.5, streak_len=26, wear=0.75, dust=0.3)
+
+
+def band_locker():
+    """Locker bank, 2 m tall, eight 0.5 m doors: louvres, brass handle, name plate,
+    stencil number, a small shield badge (the Order has painted most of them out)."""
+    c = Canvas(W, 512, seed=141, base=STEEL_D, gloss=0.3)
+    c.P[:] = 1
+    c.U[:] = rgb(BARE)
+    r = c.rng
+    top = c.hband(0, 12)
+    c.emboss(top, 3.0, 4, "round")
+    steel(c, top, STEEL_L)
+    kick = c.hband(486, 512)
+    c.emboss(kick, 2.0, 3, "flat")
+    c.paint(kick, "#12161c", 0.2, coat=0)
+    for i in range(8):
+        x0 = i * 128
+        tone = float(r.uniform(0.92, 1.08))
+        col = np.clip(rgb("#33475e") * tone, 0, 1)
+        d = c.plate(x0 + 5, 16, x0 + 123, 482, h=2.6, r=5, bevel=3.5, color=col, gloss=0.45, coat=1, under=BARE)
+        c.seam(c.box(x0 + 12, 24, x0 + 116, 474, 4), 2, 0.9)
+        for y0 in (40, 408):
+            for kx in range(5):
+                sl = c.box(x0 + 26, y0 + kx * 11, x0 + 102, y0 + kx * 11 + 6, 2)
+                c.emboss(sl, -2.2, 2, "flat")
+                c.paint(sl, RECESS, 0.12, coat=0)
+            c.leak(c.box(x0 + 28, y0 + 52, x0 + 100, y0 + 55), 0.7)
+        plate = c.box(x0 + 30, 118, x0 + 98, 140, 2)
+        c.emboss(plate, 1.2, 2, "flat")
+        c.paint(plate, IVORY, 0.5, coat=1, under="#59606a")
+        for ln in range(2):
+            c.paint(c.box(x0 + 36, 124 + ln * 7, x0 + 36 + r.uniform(30, 54), 126 + ln * 7, 0.5), "#2a2f38", 0.4)
+        # shield badge
+        bx, by = x0 + 64, 196
+        sh = np.maximum(c.box(bx - 17, by - 22, bx + 17, by + 10, 3), -1e9)
+        tip = np.maximum(np.abs(c.dx(bx)) * 1.25 + (c.Y - (by + 6)) - 22, (by - 22) - c.Y)
+        sh = np.minimum(sh, tip)
+        c.emboss(sh, 1.8, 2.5, "round")
+        brass(c, np.abs(sh + 2.5) - 2.5, BRASS, 0.8)
+        c.paint(sh + 5, OX, 0.45, coat=1, under=BRASS_D)
+        dr = np.maximum(c.box(bx - 4, by - 12, bx + 4, by + 8, 0), -1e9)
+        c.paint(dr, LAMP, 0.6)
+        if i not in (2, 5):            # painted out by the Order: rough white block, drips
+            n = c.noise(1.6, seed=40 + i)
+            blk = c.box(bx - 30 - r.uniform(0, 8), by - 34, bx + 30 + r.uniform(0, 8), by + 38 + r.uniform(0, 10), 5) + (n - 0.5) * 9
+            c.paint(blk, "#e9e7df", 0.25, coat=1, under="#c9c6bb")
+            c.H += 0.5 * c.cover(blk)
+            for _ in range(3):
+                xx = bx + r.uniform(-24, 24)
+                dl = c.seg(xx, by + 36, xx, by + 36 + r.uniform(14, 60), 1.3)
+                c.paint(dl, "#e9e7df", 0.25)
+        # number stencil
+        t = c.text("%02d" % (i + 11), FONT_STENCIL, 30, x0 + 64, 286)
+        c.paint_a(t * 0.85, IVORY, 0.45)
+        # handle + lock
+        hd = c.box(x0 + 100, 232, x0 + 110, 300, 4)
+        c.emboss(hd, 5.0, 4, "round")
+        brass(c, hd, BRASS, 0.85)
+        lk = c.circle(x0 + 105, 318, 6)
+        c.emboss(lk, 2.5, 3, "round")
+        brass(c, lk, BRASS_D, 0.7)
+        for hy in (70, 256, 440):
+            hg = c.box(x0 + 6, hy - 12, x0 + 14, hy + 12, 2)
+            c.emboss(hg, 3.0, 2.5, "round")
+            c.paint(hg, BARE, 0.7, coat=0)
+        if i in (1, 6):
+            c.paint(c.box(x0 + 14, 352, x0 + 114, 368, 1), OX, 0.45, coat=1)
+    return c, dict(dirt=0.7, streaks=0.5, streak_len=60, wear=0.7, scratches=120)
+
+
+def band_chain():
+    """Lamp chain (wrap around a thin rod): alternating flat and edge-on links."""
+    c = Canvas(W, 32, wrap_x=True, wrap_y=True, seed=142, base="#0d0f13", gloss=0.2)
+    per = 32
+    for i in range(W // per):
+        cx = i * per + per / 2
+        if i % 2 == 0:
+            ring = np.abs(c.box(cx - 15, 5, cx + 15, 27, 10)) - 3.2
+        else:
+            ring = c.box(cx - 15, 12.5, cx + 15, 19.5, 3.5)
+        c.emboss(ring, 3.0, 3, "round")
+        c.paint(ring, "#5d5a50", 0.7, coat=0)
+    return c, dict(dirt=0.5, streaks=0.0, wear=0.0, shade=0.3, edge=0.5, dirt_color="#1d2b22")
+
+
+def band_strake():
+    """Hull strake, 0.5 m: overlapping plate edge with heavy bolts, for the well lining and pad rim."""
+    c = Canvas(W, 128, seed=143, base="#1b2028", gloss=0.3)
+    c.P[:] = 1
+    c.U[:] = rgb("#7d8690")
+    lap = c.hband(0, 70)
+    c.emboss(lap, 3.5, 5, "round")
+    c.paint(lap, "#262d37", 0.38, coat=1, under="#7d8690")
+    for i in range(W // 64):
+        c.bolt(i * 64 + 32, 50, 5.5, 2.0)
+    low = c.hband(74, 128)
+    c.paint(low, "#20262f", 0.35, coat=1, under="#7d8690")
+    for i in range(2):
+        c.vline(i * 512 + 200, 3, 1.6)
+        c.vline(i * 512 + 204, 1.5, -0.8)
+    c.L = np.maximum(c.L, 0.9 * c.cover(c.hband(68, 73)))
+    for i in range(W // 128):
+        c.rivet(i * 128 + 64, 104, 3.0, 1.5)
+    return c, dict(dirt=0.9, streaks=0.7, streak_len=40, wear=0.8, dust=0.2)
+
+
+def band_lampstrip():
+    """Service strip light, 0.125 m: frosted tube between steel lips (emissive, tinted by vertex colour)."""
+    c = Canvas(W, 32, seed=144, base=STEEL_D, gloss=0.35)
+    c.P[:] = 1
+    c.U[:] = rgb(BARE)
+    for y0, y1 in ((0, 7), (25, 32)):
+        d = c.hband(y0, y1)
+        c.emboss(d, 2.5, 3, "round")
+        steel(c, d, STEEL_L)
+    tube = c.hband(8, 24)
+    c.emboss(tube, 2.0, 7, "round")
+    c.paint(tube, "#f2f2f2", 0.9, coat=0)
+    c.glow(tube + 1.0, 1.0, 1.5)
+    for i in range(8):
+        d = c.vband(i * 128 - 6, i * 128 + 6)
+        c.emboss(d, 3.0, 2.5, "round")
+        steel(c, d, STEEL)
+        c.E *= 1.0 - c.cover(d)
+    return c, dict(dirt=0.25, streaks=0.0, wear=0.5, shade=0.25)
+
+
+APPENDED_BANDS = [("girder", band_girder), ("locker", band_locker), ("chain", band_chain), ("strake", band_strake),
+                  ("lampstrip", band_lampstrip)]
+
+
 def build_trim():
     ts = TrimSheet(W, 256, pad=8)
     order = [
@@ -581,6 +746,9 @@ def build_trim():
         ("rubber", _plain(137, RUBBER, 0.3, 0.0, scratches=8)),
     ]:
         ts.add(name, c, wrap_v=True, **fin)
+    for name, fn in APPENDED_BANDS:        # append-only: never reorder what is above
+        c, fin = fn()
+        ts.add(name, c, wrap_v=c.wrap_y, **fin)
     maps, meta = ts.build()
     save(os.path.join(OUT, "cr_trim"), maps)
     json.dump(meta, open(os.path.join(OUT, "cr_trim.json"), "w"), indent=1)
@@ -717,8 +885,162 @@ def tile_grate():
 TILES = {"enamel": tile_enamel, "steel": tile_steel, "deck": tile_deck, "vault": tile_vault, "grate": tile_grate}
 
 
+# ---------------------------------------------------------------- tiles appended for the hangar (lv_bay)
+def tile_hull():
+    """Launch-well hull lining: heavy dark strakes, big bolts, weld seams, long grime runs."""
+    c = Canvas(512, 512, True, True, seed=206, base="#11151a", gloss=0.28)
+    c.P[:] = 1
+    c.U[:] = rgb("#7d8690")
+    rows = [(0, 256, 0), (256, 512, 256)]
+    for y0, y1, off in rows:
+        for k in range(1):
+            x0 = off
+            col = np.clip(rgb("#232a33") * c.rng.uniform(0.9, 1.1), 0, 1)
+            c.plate(x0 + 3, y0 + 3, x0 + 509, y1 - 3, h=2.6, r=4, bevel=3.5, color=col, gloss=0.38, coat=1, under="#7d8690")
+            for i in range(8):
+                c.bolt(x0 + 32 + i * 64, y0 + 18, 5.0, 1.9)
+                c.bolt(x0 + 32 + i * 64, y1 - 18, 5.0, 1.9)
+            for yy in (y0 + 80, y0 + 176):
+                c.bolt(x0 + 18, yy, 5.0, 1.9)
+                c.bolt(x0 + 494, yy, 5.0, 1.9)
+            c.leak(c.box(x0 + 6, y1 - 4, x0 + 506, y1 - 1), 0.9)
+            # doubler plate with a lifting eye
+            dx0 = x0 + 150 + int(c.rng.uniform(0, 120))
+            dp = c.plate(dx0, y0 + 70, dx0 + 120, y0 + 190, h=2.0, r=6, bevel=3, color="#2a323d", gloss=0.4, coat=1, under="#7d8690")
+            for bx, by in ((12, 12), (108, 12), (12, 108), (108, 108)):
+                c.rivet(dx0 + bx, y0 + 70 + by, 3.6, 1.8)
+            eye = np.abs(c.circle(dx0 + 60, y0 + 130, 16)) - 5
+            c.emboss(eye, 3.0, 4, "round")
+            c.paint(eye, BARE, 0.7, coat=0)
+    # weld beads across each strake
+    for wy in (128, 384):
+        wv = wy + 5 * np.sin(c.X / 512 * 2 * math.pi * 3 + wy)
+        wd = np.abs(c.Y - wv) - 3.0
+        c.H += np.where(wd < 0, 1.8 * (0.6 + 0.4 * c.noise(1.0, seed=7 + wy)), 0) * c.cover(wd)
+    n = c.noise(2.6, seed=9)
+    c.paint_a(smooth((n - 0.66) / 0.2) * 0.35, "#3b2a1f", 0.2)
+    return c, dict(dirt=0.9, streaks=0.8, streak_len=140, wear=0.7, scratches=60, dust=0.15)
+
+
+def tile_cargo():
+    """Container side: vertical corrugation in neutral paint (tinted per container by vertex colour)."""
+    c = Canvas(512, 512, True, True, seed=207, base="#b4b8bd", gloss=0.42)
+    c.P[:] = 1
+    c.U[:] = rgb("#4a3a30")
+    ph = (c.X % 64.0)
+    tri = np.clip((np.minimum(ph, 64.0 - ph) - 8.0) / 12.0, 0.0, 1.0)      # trapezoid wave, 0.25 m pitch
+    c.H += 5.5 * tri
+    c.C *= (0.93 + 0.07 * tri)[..., None]
+    # dents and forklift scuffs
+    c.H += 2.5 * (c.noise(3.4, seed=3) - 0.5)
+    r = c.rng
+    for _ in range(26):
+        x, y = r.uniform(0, 512), r.uniform(0, 512)
+        s = c.seg(x, y, x + r.uniform(20, 110), y + r.uniform(-3, 3), r.uniform(0.6, 1.6))
+        c.paint(s, "#55504a", 0.55, alpha=r.uniform(0.25, 0.7))
+    for _ in range(14):
+        c.leak(c.circle(r.uniform(0, 512), r.uniform(0, 512), r.uniform(2, 5)), r.uniform(0.5, 1.0))
+    n = c.noise(2.4, seed=5)
+    c.paint_a(smooth((n - 0.7) / 0.16) * 0.5, "#6d4a34", 0.25)
+    return c, dict(dirt=0.7, streaks=0.8, streak_len=110, wear=0.85, scratches=40, shade=0.75, dirt_color="#2a1c14")
+
+
+def tile_pad():
+    """Landing-pad plating: 1 m plates, flush bolts, stud grip, tie-down sockets, scraped bright."""
+    c = Canvas(512, 512, True, True, seed=208, base="#12161b", gloss=0.3)
+    c.P[:] = 1
+    c.U[:] = rgb(BARE)
+    for i in range(2):
+        for j in range(2):
+            x0, y0 = i * 256, j * 256
+            col = np.clip(rgb("#2b323c") * c.rng.uniform(0.9, 1.1), 0, 1)
+            c.plate(x0 + 3, y0 + 3, x0 + 253, y0 + 253, h=2.2, r=10, bevel=4, color=col, gloss=0.42, coat=1, under=BARE, kind="flat")
+            for k in range(4):
+                for bx, by in ((34 + k * 62.6, 14), (34 + k * 62.6, 242), (14, 34 + k * 62.6), (242, 34 + k * 62.6)):
+                    d = c.circle(x0 + bx, y0 + by, 5.0)
+                    c.emboss(d, -1.2, 2, "flat")
+                    c.paint(d, BARE, 0.7, coat=0)
+            # tie-down socket
+            so = c.circle(x0 + 128, y0 + 128, 20)
+            c.emboss(np.abs(so) - 4, 1.6, 3, "round")
+            c.emboss(so + 4, -4.0, 3, "flat")
+            c.paint(so + 4, RECESS, 0.12, coat=0)
+            bar = np.maximum(c.box(x0 + 106, y0 + 124, x0 + 150, y0 + 132, 3), so + 2)
+            c.emboss(bar, 4.0, 3, "round")
+            c.paint(bar, BARE, 0.75, coat=0)
+    # stud grip between the bolt rows
+    gx = (c.X % 16.0) - 8.0
+    gy = (c.Y % 16.0) - 8.0
+    stud = np.hypot(gx, gy) - 2.6
+    inner = None
+    for i in range(2):
+        for j in range(2):
+            di = c.box(i * 256 + 28, j * 256 + 28, i * 256 + 228, j * 256 + 228, 2)
+            di = np.maximum(di, -(c.circle(i * 256 + 128, j * 256 + 128, 30)))
+            inner = di if inner is None else np.minimum(inner, di)
+    stud = np.maximum(stud, inner)
+    c.emboss(stud, 1.5, 2.2, "round")
+    n = c.noise(2.8, seed=4)
+    c.paint_a(smooth((n - 0.6) / 0.25) * 0.4, "#0c0d0f", 0.5)        # oil and scorch
+    return c, dict(dirt=1.0, streaks=0.0, wear=1.0, scratches=160, shade=0.28, light=(-0.3, 0.3, 0.9), grunge=0.22)
+
+
+def tile_panel():
+    """Tall bone-enamel wall panels (two per tile, 1 m x 2 m) with a blind lancet moulding in brass."""
+    c = Canvas(512, 512, True, True, seed=209, base=STEEL_D, gloss=0.3)
+    c.P[:] = 1
+    c.U[:] = rgb("#59606a")
+    for i in range(2):
+        x0 = i * 256
+        fr = c.box(x0 + 2, 2, x0 + 254, 510, 4)
+        c.emboss(fr, 1.5, 3, "flat")
+        steel(c, fr, STEEL)
+        col = np.clip(rgb(IVORY) * (1.0 if i == 0 else 0.95), 0, 1)
+        c.plate(x0 + 14, 14, x0 + 242, 498, h=2.4, r=6, bevel=3.5, color=col, gloss=0.5, coat=1, under="#59606a")
+        for k in range(8):
+            yy = 30 + k * 64.5
+            c.rivet(x0 + 8, yy, 2.6, 1.3)
+            c.rivet(x0 + 248, yy, 2.6, 1.3)
+        a = c.arch(x0 + 128, 330, 150, 150, 132)
+        ring = np.abs(a - 3.0) - 3.5
+        c.emboss(ring, 2.6, 3.2, "round")
+        brass(c, ring)
+        c.emboss(a, -2.2, 3, "flat")
+        c.paint(a, np.clip(rgb(IVORY_D) * 0.96, 0, 1), 0.45, coat=1, under="#59606a")
+        mull = np.maximum(c.box(x0 + 125, 120, x0 + 131, 330, 1), a + 2)
+        c.emboss(mull, 2.2, 2.5, "round")
+        brass(c, mull, BRASS_D, 0.7)
+        tre = c.foil(x0 + 128, 118, 26, 3)
+        tre = np.maximum(tre, a + 6)
+        c.emboss(np.abs(tre) - 2.2, 2.0, 2.2, "round")
+        brass(c, np.abs(tre) - 2.2, BRASS_L, 0.85)
+        c.emboss(tre + 2, -3.0, 2, "flat")
+        c.paint(tre + 2, NIGHT, 0.45, coat=1, under="#2a3348")
+        c.leak(c.box(x0 + 56, 330, x0 + 200, 334), 0.8)
+        if i == 0:      # service hatch under the lancet
+            h = c.box(x0 + 64, 372, x0 + 192, 470, 6)
+            c.seam(h, 3, 1.5)
+            for hx, hy in ((76, 384), (180, 384), (76, 458), (180, 458)):
+                c.bolt(x0 + hx, hy, 4.2, 1.5)
+            hd = c.box(x0 + 112, 414, x0 + 144, 426, 5)
+            c.emboss(hd, 4.0, 4, "round")
+            brass(c, hd, BRASS, 0.8)
+            c.leak(c.box(x0 + 68, 468, x0 + 188, 472), 1.0)
+        else:           # oxblood rank stripe and a row of studs
+            c.paint(c.box(x0 + 40, 392, x0 + 216, 420, 2), OX, 0.45, coat=1)
+            for k in range(6):
+                c.rivet(x0 + 54 + k * 29.6, 450, 4.0, 2.0, BRASS, 0.8)
+    return c, dict(dirt=0.65, streaks=0.55, streak_len=110, wear=0.6, scratches=50)
+
+
+TILES.update({"hull": tile_hull, "cargo": tile_cargo, "pad": tile_pad, "panel": tile_panel})
+
+
 def build_tiles():
+    pick = sys.argv[sys.argv.index("--tiles") + 1].split(",") if "--tiles" in sys.argv else None
     for name, fn in TILES.items():
+        if pick and name not in pick:
+            continue
         c, fin = fn()
         maps = c.finish(**fin)
         save(os.path.join(OUT, "cr_" + name), maps)

@@ -568,8 +568,9 @@ def _decal_named(self, name, centre, normal, up=UP, w=None, h=None, col=(1, 1, 1
         h = w * dh / dw
     elif w is None:
         w = h * dw / dh
-    self.decal(centre, normal, up, w, h, tuple(d["uv"]), col=col, lift=lift)
+    Kit.decal_quad(self, centre, normal, up, w, h, tuple(d["uv"]), col=col, lift=lift)
     return True
 
 
 Kit.decal_named = _decal_named
+Kit.decal_quad = Kit.__dict__["decal"]   # the instance attribute `decal` (the decal Mesh) hides the method `decal`

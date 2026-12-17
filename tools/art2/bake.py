@@ -232,7 +232,7 @@ def _bake(objs, lm_size, samples, name, out_path, blur):
 
 
 def build(kit, name, out_dir=None, size=2048, samples=96, world=(0.012, 0.016, 0.03), world_strength=1.0,
-          emit_strength=0.0, blur=1.1, variants=None, bounces=4, export=True, extra=None):
+          emit_strength=0.0, blur=1.1, variants=None, bounces=4, export=True, extra=None, casters=None):
     out_dir = out_dir or os.path.join(ROOT, "assets", "art2", "rooms")
     os.makedirs(out_dir, exist_ok=True)
     theme_dir = os.path.join(ROOT, "assets", "art2", kit.theme)
@@ -260,6 +260,15 @@ def build(kit, name, out_dir=None, size=2048, samples=96, world=(0.012, 0.016, 0
         d.visible_diffuse = False
         d.visible_glossy = False
         d.visible_transmission = False
+    for i, (cp, cf) in enumerate(casters or []):
+        # Stand-ins for scripted props (ships, doors): they shadow and bounce the
+        # bake, but are neither baked nor exported. (P (n,3) Godot space, F (m,3)).
+        me = bpy.data.meshes.new("caster%d" % i)
+        me.from_pydata(g2b(np.asarray(cp, np.float64)).tolist(), [], np.asarray(cf, np.int64).tolist())
+        cm = bpy.data.materials.new("caster")
+        cm.diffuse_color = (0.12, 0.12, 0.13, 1.0)
+        me.materials.append(cm)
+        bpy.context.scene.collection.objects.link(bpy.data.objects.new("caster%d" % i, me))
     scene.render.engine = "CYCLES"
     scene.cycles.device = "CPU"
     scene.cycles.max_bounces = bounces
