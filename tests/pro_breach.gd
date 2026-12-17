@@ -29,7 +29,10 @@ func _ready() -> void:
 	put(L(Vector3(-24, 0.1, -64.2)), 0.0)
 	await frames(30)
 	check(on(0.0), "start: on ledge A inside DL4")
-	check(await walk_to(L(R.CP_A), 0.6, 4.0), "walk out onto the ledge")
+	var sc := by_lore("breach_charge")
+	check(sc != null and sees(sc), "scan 'breach_charge' is in sight as you come out of DL4")
+	check(await walk_path([L(R.LIP_A - R.DIR1 * 4.3), L(R.CP_A)], 0.6, 6.0), "walk out and up the stairs of the catwalk stub")
+	check(on(R.STAGE_H), "the stub stands %.1f m above the deck" % R.STAGE_H)
 	check(pl.spawn.distance_to(L(R.CP_A)) < 0.5, "ledge A checkpoint took")
 	var anchors := get_tree().get_nodes_in_group("grapple_points")
 	check(anchors.size() == 2, "two cargo anchors (%d)" % anchors.size())
@@ -44,28 +47,29 @@ func _ready() -> void:
 	face(L(R.LIP_B))
 	await frames(3)
 	check(g1 != null and sees(g1), "the first anchor is in sight from ledge A")
-	for id in ["breach_charge", "breach_view"]:
-		var sp := by_lore(id)
-		check(sp != null and sees(sp), "scan '%s' is in sight from ledge A" % id)
+	var sv := by_lore("breach_view")
+	check(sv != null and sees(sv), "scan 'breach_view' is in sight from the catwalk stub")
 	# ---- a fall costs nothing ----
 	var e0: int = pl.energy
-	put(L(R.LIP_A - R.DIR1 * 3.0 + Vector3(0, 0.1, 0)))
+	put(L(R.LAUNCH_A - R.DIR1 * 2.0 + Vector3(0, 0.1, 0)))
 	face(L(R.LIP_B))
 	press("move_forward")
 	await secs(3.5)
 	release("move_forward")
 	await frames(30)
-	check(pl.global_position.distance_to(L(R.CP_A)) < 1.5, "walking off the edge puts you back on ledge A (at %s)" % str(pl.global_position - o))
+	check(pl.global_position.distance_to(L(R.CP_A)) < 1.5, "walking off the end of the stub puts you back on it (at %s)" % str(pl.global_position - o))
 	check(pl.energy == e0, "the fall costs no energy")
-	# ---- swing 1: A -> B ----
-	var r: Dictionary = await swing(L(R.LIP_A - R.DIR1 * 4.0 + Vector3(0, 0.1, 0)), L(R.LIP_B))
-	check(r.latched, "swing 1: the grapple line latches on the first anchor")
-	check(not r.fell and on(0.0) and (pl.global_position - L(R.LIP_B)).dot(R.DIR1) > 0.3, "swing 1: landed on island B (at %s after %.1f s)" % [str(pl.global_position - o), r.t])
+	# ---- swing 1: A -> B (whenever the lock comes: before the jump, just after, late) ----
+	var r: Dictionary = {}
+	for lock_at: float in [0.4, 0.0, 0.1]:
+		r = await swing(L(R.LAUNCH_A - R.DIR1 * 2.2 + Vector3(0, 0.1, 0)), L(R.LIP_B), 1.0, 9.0, lock_at)
+		check(r.latched, "swing 1, lock at %.1f s: the grapple line latches on the first anchor" % lock_at)
+		check(not r.fell and on(0.0) and (pl.global_position - L(R.LIP_B)).dot(R.DIR1) > 0.3, "swing 1, lock at %.1f s: landed on island B (at %s after %.1f s)" % [lock_at, str(pl.global_position - o), r.t])
 	check(await walk_to(L(R.CP_B), 0.7, 4.0), "walk to B's landing pad")
 	check(pl.spawn.distance_to(L(R.CP_B)) < 0.5, "island B checkpoint took")
 	# ---- the superheated stretch ----
 	e0 = pl.energy
-	check(await walk_path([L(Vector3(-37.0, 0, -82.0)), L(R.HEAT_C * Vector3(1, 0, 1)), L(R.CP_B2)], 0.6, 6.0), "walk the venting conduit to B's launch pad")
+	check(await walk_path([L(Vector3(-37.0, 0, -82.0)), L(R.HEAT_C * Vector3(1, 0, 1)), L(Vector3(-37.0, 0, -88.5)), L(Vector3(-34.4, 0, -88.5)), L(R.CP_B2)], 0.6, 8.0), "walk the venting conduit and up onto B's catwalk stub")
 	check(pl.energy == e0, "with thermal plating the heat costs nothing")
 	check(pl.spawn.distance_to(L(R.CP_B2)) < 0.5, "launch pad checkpoint took")
 	pl.powers["varia"] = false
@@ -77,9 +81,10 @@ func _ready() -> void:
 	# ---- swing 2: B -> C ----
 	face(L(R.LIP_C))
 	check(g2 != null, "second anchor present")
-	r = await swing(L(R.LIP_B2 + Vector3(-4.0, 0.1, 0)), L(R.LIP_C))
-	check(r.latched, "swing 2: the grapple line latches on the second anchor")
-	check(not r.fell and on(0.0) and pl.global_position.x - o.x > R.LIP_C.x + 0.3, "swing 2: landed on porch C (at %s after %.1f s)" % [str(pl.global_position - o), r.t])
+	for lock_at: float in [0.4, 0.0, 0.1]:
+		r = await swing(L(R.LAUNCH_B + Vector3(-2.2, 0.1, 0)), L(R.LIP_C), 1.0, 9.0, lock_at)
+		check(r.latched, "swing 2, lock at %.1f s: the grapple line latches on the second anchor" % lock_at)
+		check(not r.fell and on(0.0) and pl.global_position.x - o.x > R.LIP_C.x + 0.3, "swing 2, lock at %.1f s: landed on porch C (at %s after %.1f s)" % [lock_at, str(pl.global_position - o), r.t])
 	check(await walk_to(L(R.CP_C), 0.7, 4.0), "walk onto the porch")
 	check(pl.spawn.distance_to(L(R.CP_C)) < 0.5, "porch C checkpoint took")
 	# ---- the vestibule and DL5 ----
@@ -92,5 +97,5 @@ func _ready() -> void:
 	standard_checks("lv_breach")
 	put(L(R.CP_A))
 	await frames(30)
-	check(on(0.0), "alarm: the room builds and ledge A holds")
+	check(on(R.STAGE_H), "alarm: the room builds and the catwalk stub holds")
 	finish()

@@ -6,6 +6,13 @@ extends RefCounted
 ## frames torn open like ribs, stars to port, and the planet below.
 ## Route: A --swing on G1--> island B (walk the venting plasma conduit: the
 ## suit's plating holds) --swing on G2--> porch C --> vestibule --> DL5.
+## Each swing starts from the stub of a catwalk that stands STAGE_H above the
+## deck you land on: the grapple line latches at the length it has when you
+## leave the floor and only reels in slowly, so from a level start the low
+## point of the swing would dip under the far edge. Measured with the engine's
+## numbers for every timing of the lock (0 to 0.5 s after the jump, short and
+## full jumps, walking off): the swing clears the far edge by 0.4 m or more
+## and tops out 2 m or more past it.
 ## Lessons: the grapple line (lock on in the air, let go on the far side) and
 ## superheated air. A fall costs nothing: checkpoints on A, B and C.
 ## Local frame: P.SHIP. Port = -x, bow = -z. The hull section is an ellipse
@@ -17,16 +24,19 @@ const P := preload("res://scripts/prologue/pro_rooms.gd")
 const Drift := preload("res://scripts/prologue/lv_breach_drift.gd")
 
 # Route points (local). The tests read these.
-const DIR1 := Vector3(-0.5, 0, -0.866)          # the first swing, A -> B
-const LIP_A := Vector3(-27.0, 0, -68.5)         # middle of A's launch edge
-const LIP_B := Vector3(-32.0, 0, -77.34)        # middle of B's edge facing A
-const G1 := Vector3(-29.5, 10.0, -72.9)         # anchor over the A-B gap
-const LIP_B2 := Vector3(-30.0, 0, -89.1)        # B's edge facing C
-const LIP_C := Vector3(-20.0, 0, -89.1)         # C's edge facing B
-const G2 := Vector3(-25.0, 10.0, -89.1)         # anchor over the B-C gap
-const CP_A := Vector3(-24.5, 0.1, -65.6)        # where a fall puts you back: A
+const STAGE_H := 1.6                            # the launch catwalks stand this far above the landing decks
+const DIR1 := Vector3(-0.6344, 0, -0.7731)      # the first swing: from A's deck edge toward the middle of B's landing pad
+const LIP_A := Vector3(-27.0, 0, -68.5)         # middle of A's deck edge, where the catwalk stub crosses it
+const LAUNCH_A := Vector3(-27.89, 1.6, -69.58)  # end of A's catwalk stub (LIP_A + DIR1 * 1.4): jump from here
+const LIP_B := Vector3(-33.52, 0, -76.45)       # where the first swing crosses B's edge, 8.9 m from LAUNCH_A
+const G1 := Vector3(-31.70, 12.4, -74.22)       # anchor: 6 m out from LAUNCH_A, 10.8 m above it
+const LAUNCH_B := Vector3(-28.8, 1.6, -88.5)    # end of B's catwalk stub: jump from here
+const LIP_B2 := Vector3(-30.0, 0, -88.5)        # B's deck edge facing C
+const LIP_C := Vector3(-20.0, 0, -88.5)         # C's edge facing B, 8.8 m from LAUNCH_B
+const G2 := Vector3(-22.8, 12.4, -88.5)         # anchor: 6 m out from LAUNCH_B, 10.8 m above it
+const CP_A := Vector3(-26.6, 1.7, -68.0)         # where a fall puts you back: on A's catwalk stub
 const CP_B := Vector3(-36.0, 0.1, -79.4)        # B, landing pad
-const CP_B2 := Vector3(-37.0, 0.1, -89.2)       # B, launch pad (past the heat)
+const CP_B2 := Vector3(-30.8, 1.7, -88.5)        # B, on the catwalk stub (past the heat)
 const CP_C := Vector3(-15.0, 0.1, -86.0)        # C
 const HEAT_C := Vector3(-37.0, 1.6, -84.7)      # superheated air: centre, size
 const HEAT_S := Vector3(6.0, 3.2, 5.0)
@@ -94,6 +104,24 @@ static func _fringe(k, x0: float, z: float, y0: float, y1: float, rng: RandomNum
 			k.tri(tag, Vector3(x0, y, z), Vector3(x0, y + h, z), tip, Vector3(0, 0, nz))
 		y += h
 
+## A catwalk stub: stairs from foot up to top, then a level run to its open
+## end (the launch edge). Rails on the left (l) and right (r) side, 1 = yes.
+static func _stub(k, foot: Vector3, top: Vector3, end: Vector3, l: float, r: float) -> void:
+	var w := 2.4
+	k.stairs(foot, top, w, "grate")
+	k.ramp(top, end, w, "grate", 0.2)
+	var f := (end - top).normalized()
+	var side := f.cross(Vector3.UP).normalized()
+	for sx: float in [-1.0, 1.0]:
+		if (sx < 0.0 and l > 0.0) or (sx > 0.0 and r > 0.0):
+			var off: Vector3 = side * (sx * (w / 2.0 - 0.05))
+			k.rail(foot + off, top + off)
+			k.rail(top + off, end + off)
+		k.obox((top + end) / 2.0 + side * (sx * (w / 2.0 - 0.1)) + Vector3(0, -0.32, 0), Basis.looking_at(f, Vector3.UP), Vector3(0.16, 0.36, (end - top).length()), "trim")
+	k.obox(top + Vector3(0, -top.y / 2.0 - 0.2, 0) + f * 0.3, Basis.looking_at(f, Vector3.UP), Vector3(w - 0.4, top.y - 0.4, 0.2), "rib", true)
+	k.strip(top + f * 0.2, end - f * 0.25, Vector3.UP, 0.18)
+	k.obox(end - f * 0.06 + Vector3(0, 0.02, 0), Basis.looking_at(f, Vector3.UP), Vector3(w, 0.05, 0.12), "glow_amber")
+
 static func build(rb: RefCounted) -> void:
 	var k := Kit.new(rb, P.SHIP)
 	var esc: bool = k.alarm
@@ -108,14 +136,14 @@ static func build(rb: RefCounted) -> void:
 	_fringe(k, -33.25, -62.5, -12.0, 15.0, rng)
 	k.portal(Vector3(-24, 0, -63.0), Vector3(0, 0, -1))
 	k.anchor("emblem_scraped", Vector3(-24, 9.4, -62.95), Vector3(0, 0, -1), "the Lit Door over the crawlway hatch, scorched")
-	# Guide strip to the launch edge, and what is left of the catwalk that crossed here.
-	k.strip(Vector3(-25.2, 0, -65.4), LIP_A - DIR1 * 0.5, Vector3.UP, 0.18)
+	# What is left of the catwalk that crossed the compartment: stairs up to a
+	# stub that juts out over the hole. You launch from its end.
+	_stub(k, LIP_A - DIR1 * 4.0, LIP_A - DIR1 * 1.2 + Vector3(0, STAGE_H, 0), LAUNCH_A, 1.0, 1.0)
+	k.strip(Vector3(-24.2, 0, -64.4), LIP_A - DIR1 * 4.1, Vector3.UP, 0.18)
 	k.rail(Vector3(-24.7, 0, -69.65), Vector3(-21.05, 0, -69.2))
 	k.rail(Vector3(-20.9, 0, -69.15), Vector3(-17.4, 0, -67.5))
-	for sx: float in [-1.0, 1.0]:                                                     # bent rail ends either side of the lip
-		var side := Vector3(0.866, 0, -0.5) * (sx * 2.4)
-		k.obox(LIP_A + side + DIR1 * 0.5 + Vector3(0, 0.55, 0), Basis.looking_at(DIR1 + Vector3(0, -0.55, 0), Vector3.UP), Vector3(0.07, 0.07, 1.7), "trim")
-		k.obox(LIP_A + side + Vector3(0, 0.5, 0), Basis(), Vector3(0.08, 1.0, 0.08), "trim")
+	k.rail(Vector3(-29.1, 0, -67.3), Vector3(-28.2, 0, -67.82))                         # the deck edge either side of the stub
+	k.rail(Vector3(-25.75, 0, -69.22), Vector3(-24.9, 0, -69.7))
 	# stringers and risers on the aft bulkhead
 	k.box(Vector3(-25.0, 8.9, -63.15), Vector3(16.4, 0.35, 0.3), "trim", false)
 	k.box(Vector3(-25.0, 12.6, -63.15), Vector3(16.4, 0.35, 0.3), "trim", false)
@@ -202,7 +230,12 @@ static func build(rb: RefCounted) -> void:
 	for sx: float in [-1.0, 1.0]:
 		k.strip(Vector3(-37.0 + sx * 2.9, 0.03, -82.1), Vector3(-37.0 + sx * 2.9, 0.03, -87.3), Vector3.UP, 0.14, "glow_fire")
 	k.strip(Vector3(-35.4, 0, -79.0), Vector3(-36.6, 0, -81.7), Vector3.UP, 0.16)       # guide strips: land, walk the vent, turn to C
-	k.strip(Vector3(-36.0, 0, -89.1), LIP_B2 + Vector3(-0.5, 0, 0), Vector3.UP, 0.16)
+	k.strip(Vector3(-37.0, 0, -88.5), Vector3(-34.2, 0, -88.5), Vector3.UP, 0.16)
+	# The other end of the same catwalk, hard against the pump housing.
+	_stub(k, Vector3(-34.0, 0, LAUNCH_B.z), Vector3(-31.2, STAGE_H, LAUNCH_B.z), LAUNCH_B, 1.0, 0.0)
+	k.rail(Vector3(-30.05, STAGE_H, LAUNCH_B.z + 1.15), LAUNCH_B + Vector3(0, 0, 1.15))  # the housing is the rail on that side, up to here
+	k.rail(Vector3(-34.0, 0, -90.9), Vector3(-30.05, 0, -90.9))                          # no way round the stub to the deck edge
+	k.rail(Vector3(-30.05, 0, -90.9), Vector3(-30.05, 0, -89.75))
 	k.rail(Vector3(-43.9, 0, -80.2), Vector3(-43.9, 0, -82.1))
 	k.rail(Vector3(-43.9, 0, -87.4), Vector3(-43.9, 0, -88.9))
 	k.rail(Vector3(-41.9, 0, -90.9), Vector3(-34.0, 0, -90.9))
@@ -224,10 +257,10 @@ static func build(rb: RefCounted) -> void:
 	k.box(Vector3(-21.0, -4.0, -90.85), Vector3(25.8, 0.35, 0.3), "trim", false)
 	for z: float in [-81.0, -85.5, -90.3]:
 		k.box(Vector3(-15.5, -1.0, z), Vector3(13.0 if z < -84 else 9.0, 0.8, 0.5), "rib", false)
-	k.strip(LIP_C + Vector3(0.6, 0, 0), Vector3(-16.0, 0, -89.1), Vector3.UP, 0.16)
+	k.strip(LIP_C + Vector3(0.6, 0, 0), Vector3(-16.0, 0, LIP_C.z), Vector3.UP, 0.16)
 	k.strip(Vector3(-13.0, 0, -86.5), Vector3(-13.0, 0, -80.6), Vector3.UP, 0.16)
 	k.rail(Vector3(-19.9, 0, -80.1), Vector3(-17.4, 0, -80.1))
-	k.container(Vector3(-11.0, 0, -88.9), PI / 2, "grey", 1, 3.6)
+	k.container(Vector3(-10.4, 0, -83.8), 0.0, "grey", 1, 3.6)                          # out of the line of the swing
 	_shards(k, Vector3(-20, 0, -90.9), Vector3(-20, 0, -87.2), 3, rng, "grate")
 	_shards(k, Vector3(-20, 0, -86.8), Vector3(-20, 0, -80.2), 4, rng)
 
@@ -299,17 +332,18 @@ static func build(rb: RefCounted) -> void:
 		k.obox((_ell(deg, -62.2, 0.985) + _ell(deg, -91.8, 0.985)) / 2.0, Basis(), Vector3(0.35, 0.35, 29.6), "trim")
 	k.obox((_ell(190.0, -62.2, 0.985) + _ell(190.0, -91.8, 0.985)) / 2.0, Basis(), Vector3(0.4, 0.4, 29.6), "trim")
 	# The overhead cargo rails the anchors hang from (clear of everything: no collision).
-	k.box(Vector3(G1.x, 11.3, -70.6), Vector3(0.5, 0.5, 16.4), "trim", false)
+	var top1 := ECY + EB * sqrt(1.0 - pow((G1.x - ECX) / EA, 2.0)) - 0.4
+	k.box(Vector3(G1.x, G1.y + 1.3, -70.6), Vector3(0.5, 0.5, 16.4), "trim", false)
 	for z: float in [-63.5, -68.5, -73.5, -78.5]:
-		k.box(Vector3(G1.x, 13.4, z), Vector3(0.18, 3.9, 0.18), "trim", false)
-	k.box(Vector3(G1.x, 10.75, G1.z), Vector3(0.22, 0.7, 0.22), "rib", false)
-	k.box(Vector3(G1.x, 11.0, G1.z), Vector3(0.9, 0.3, 1.1), "rib", false)
-	k.box(Vector3(-22.6, 11.3, G2.z), Vector3(22.0, 0.5, 0.5), "trim", false)
+		k.box(Vector3(G1.x, (G1.y + 1.5 + top1) / 2.0, z), Vector3(0.18, maxf(top1 - G1.y - 1.5, 0.1), 0.18), "trim", false)
+	k.box(Vector3(G1.x, G1.y + 0.75, G1.z), Vector3(0.22, 0.7, 0.22), "rib", false)
+	k.box(Vector3(G1.x, G1.y + 1.0, G1.z), Vector3(0.9, 0.3, 1.1), "rib", false)
+	k.box(Vector3(-22.6, G2.y + 1.3, G2.z), Vector3(22.0, 0.5, 0.5), "trim", false)
 	for x: float in [-31.0, -24.0, -17.0, -12.0]:
 		var top := ECY + EB * sqrt(1.0 - pow((x - ECX) / EA, 2.0)) - 0.4
-		k.box(Vector3(x, (11.5 + top) / 2.0, G2.z), Vector3(0.18, top - 11.5, 0.18), "trim", false)
-	k.box(Vector3(G2.x, 10.75, G2.z), Vector3(0.22, 0.7, 0.22), "rib", false)
-	k.box(Vector3(G2.x, 11.0, G2.z), Vector3(1.1, 0.3, 0.9), "rib", false)
+		k.box(Vector3(x, (G2.y + 1.5 + top) / 2.0, G2.z), Vector3(0.18, maxf(top - G2.y - 1.5, 0.1), 0.18), "trim", false)
+	k.box(Vector3(G2.x, G2.y + 0.75, G2.z), Vector3(0.22, 0.7, 0.22), "rib", false)
+	k.box(Vector3(G2.x, G2.y + 1.0, G2.z), Vector3(1.1, 0.3, 0.9), "rib", false)
 	# Cables: the island hangs from the frame ends; loose ones trail into the hole.
 	k.pipe(_ell(71.0, -73.5), Vector3(-41.0, 0.0, -76.6), 0.05)
 	k.pipe(_ell(55.0, -83.5), Vector3(-41.2, 4.2, -84.0), 0.05)
@@ -317,7 +351,7 @@ static func build(rb: RefCounted) -> void:
 	k.pipe(_ell(30.0, -78.5), Vector3(-33.0, 4.2, -82.6), 0.05)
 	k.pipe(_ell(38.0, -68.5), _ell(38.0, -68.5) + Vector3(-1.2, -7.5, 0.8), 0.04)
 	k.pipe(_ell(62.0, -63.5), _ell(62.0, -63.5) + Vector3(0.6, -9.0, -1.0), 0.04)
-	k.pipe(Vector3(-20.5, 11.3, G2.z), Vector3(-21.5, 5.2, G2.z - 0.6), 0.04)
+	k.pipe(Vector3(-20.5, G2.y + 1.3, G2.z), Vector3(-21.5, 5.2, G2.z - 0.6), 0.04)
 
 	# ---------------- the hole: field, space, what keeps you in ----------------
 	for q in 6:                                                                       # the emergency field: faint panes far out across the hole
@@ -375,9 +409,9 @@ static func build(rb: RefCounted) -> void:
 	BeamFX.emitter(vent, Vector3.ZERO, PackedVector3Array([Vector3(-0.9, 0, 0), Vector3(0.9, 0, 0), Vector3(-0.5, -0.2, 0.2), Vector3(0.5, -0.2, -0.2), Vector3(0, -0.3, 0)]),
 		"spark", 48, 0.75, Vector3(0, -4.2, 0), Vector2(0.5, 1.3), PackedColorArray([Color(0.85, 0.95, 1.0, 1.0), Color(1.0, 0.6, 0.18, 0.9), Color(0.5, 0.1, 0.02, 0.0)]))
 	BeamFX.sprite(vent, Color(1.0, 0.55, 0.2, 0.55), 2.6)
-	Th.checkpoint(k, Vector3(-24, 1.6, -66.05), Vector3(13, 3.2, 6.7), CP_A)       # starts inside the hatch: the room change comes first
+	Th.checkpoint(k, Vector3(-24, 2.2, -66.05), Vector3(13, 4.4, 6.7), CP_A)       # starts inside the hatch: the room change comes first
 	Th.checkpoint(k, Vector3(-37, 1.6, -78.8), Vector3(13.5, 3.2, 6.4), CP_B)
-	Th.checkpoint(k, Vector3(-37, 1.6, -89.2), Vector3(13.5, 3.2, 3.4), CP_B2)
+	Th.checkpoint(k, Vector3(-36.2, 2.2, -89.2), Vector3(15.5, 4.4, 3.4), CP_B2)
 	Th.checkpoint(k, Vector3(-14.5, 1.6, -85.6), Vector3(10.5, 3.2, 10.5), CP_C)
 	Th.spot(k, SPOT_CHARGE, "breach_charge")
 	Th.spot(k, SPOT_VIEW, "breach_view")
@@ -389,7 +423,7 @@ static func build(rb: RefCounted) -> void:
 	else:
 		Th.fire(k, Vector3(-29.3, 0, -63.6), 1.2, true)
 		Th.fire(k, Vector3(-42.4, 0, -79.2), 1.2, true)
-		Th.fire(k, Vector3(-10.6, 0, -82.0), 1.2, true)
+		Th.fire(k, Vector3(-10.8, 0, -89.6), 1.2, true)
 		Th.fire(k, Vector3(-15.6, 0, -69.4), 0.9)
 		Th.fire(k, Vector3(-42.6, 0, -89.6), 0.9)
 		Th.fire(k, Vector3(-18.0, 0, -66.9), 0.8)

@@ -163,7 +163,7 @@ func jump_toward(p: Vector3, hold_s := 0.3, run_s := 0.25) -> void:
 ## at `far` (the middle of the far edge, world), jump where the floor ends,
 ## lock on (LT) in the air, hold until `past` metres beyond the far edge and
 ## still moving that way, let go, land. Returns {latched, fell, pos, t}.
-func swing(from: Vector3, far: Vector3, past := 1.0, timeout := 9.0) -> Dictionary:
+func swing(from: Vector3, far: Vector3, past := 1.0, timeout := 9.0, lock_at := 0.1) -> Dictionary:
 	put(from)
 	face(far)
 	await frames(12)
@@ -187,7 +187,7 @@ func swing(from: Vector3, far: Vector3, past := 1.0, timeout := 9.0) -> Dictiona
 		t += 1.0 / 60.0
 		if t >= 0.3:
 			release("jump")
-		if t >= 0.1 and not let_go:
+		if t >= lock_at and not let_go:
 			press("lock")
 		if pl.grappling:
 			latched = true
