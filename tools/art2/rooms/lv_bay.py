@@ -612,7 +612,7 @@ def lantern(x, z, y_top, y_lamp, power=150.0, scale=1.0, color=None):
         px, pz = x + math.cos(a) * 0.285 * s, z + math.sin(a) * 0.285 * s
         box((px, y_lamp + 0.11 * s, pz), (0.03 * s, 0.46 * s, 0.03 * s), "brass", skip=("+y", "-y"))
     lc = (1.0, 0.16, 0.08) if ALARM and color is None else (1.0, 0.66, 0.36)
-    k.light((x, y_lamp + 0.1 * s, z), color=lc, energy=power * (0.55 if ALARM and color is None else 1.0), size=0.3 * s)
+    k.light((x, y_lamp + 0.1 * s, z), color=lc, energy=power * (0.3 if ALARM and color is None else 1.0), size=0.3 * s)
     k.anchor("halo", (x, y_lamp + 0.1 * s, z), (0, -1, 0), color=list(col), size=1.5 * s)
 
 
@@ -629,7 +629,7 @@ def bracket_lamp(fr, a, y, reach=0.5, power=55.0, color=None):
     glow_lathe(lc, [(0.1, 0.0), (0.14, 0.06), (0.14, 0.22)], col, n=6)
     lathe(lc, [(0.0, -0.12), (0.04, -0.08), (0.1, -0.02), (0.1, 0.0)], [{"band": "brass"}, {"band": "rib_brass"}, {"band": "brass"}], n=6)
     bc = (1.0, 0.16, 0.08) if ALARM and color is None else ((1.0, 0.66, 0.36) if color is None else color)
-    k.light(lc + UP * 0.08 + fr.n * 0.05, color=bc, energy=power * (0.6 if ALARM and color is None else 1.0), size=0.16)
+    k.light(lc + UP * 0.08 + fr.n * 0.05, color=bc, energy=power * (0.4 if ALARM and color is None else 1.0), size=0.16)
     k.anchor("halo", lc + UP * 0.1, fr.n, color=list(col), size=0.8)
 
 
@@ -1288,11 +1288,15 @@ def lights():
         # the well is dim, never black: cold spill under the pad and along the lining
         for x in (-10.2, 10.2):
             for z in (18.5, 26.0, 33.5):
-                L((x, -1.7, z), color=(0.50, 0.82, 0.88), energy=75.0, size=0.6)
+                L((x, -1.5, z), color=(0.50, 0.82, 0.88), energy=480.0, size=0.6)
     else:
         for x in (-6.0, 6.0):
-            L((x, 6.0, 43.5), color=(1.0, 0.5, 0.2), energy=2600.0, kind="area", size=12.0, direction=(0, -0.05, -1), spot=140.0)
-        L((0.0, 9.5, 42.5), color=(1.0, 0.55, 0.24), energy=4600.0, kind="area", size=9.0, direction=(0, -0.42, -1), spot=75.0)
+            L((x, 6.0, 43.5), color=(1.0, 0.64, 0.38), energy=1500.0, kind="area", size=12.0, direction=(0, -0.05, -1), spot=140.0)
+        L((0.0, 9.5, 42.5), color=(1.0, 0.68, 0.42), energy=2700.0, kind="area", size=9.0, direction=(0, -0.42, -1), spot=75.0)
+        # battery lights in the well stay cold: the one colour the fire does not own
+        for x in (-10.2, 10.2):
+            for z in (18.5, 33.5):
+                L((x, -1.5, z), color=(0.62, 0.84, 1.0), energy=260.0, size=0.6)
     # warm lanterns over the inner deck (hung from the second rib) and bracket lamps on the piers
     for sx in (-1, 1):
         lantern(sx * 3.4, rib_z(1), vault_y(3.4) - 0.5, 4.6, power=700.0, scale=1.25)
