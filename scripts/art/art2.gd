@@ -59,6 +59,18 @@ static func _apply(n: Node, lm: Texture2D, layer: int) -> void:
 			var mname: String = src.resource_name if src else "cr_steel"
 			mi.set_surface_override_material(i, material(mname, lm))
 
+static var _params := {}
+
+## Optional per-material shader parameters: assets/art2/<theme>/<prefix>_materials.json
+##   {"hn_hull": {"metal": 0.6, "sheen": 0.8, "tint": [1, 0.9, 0.8, 1]}}
+static func theme_params(mname: String) -> Dictionary:
+	var tdir := theme_dir(mname)
+	if not _params.has(tdir):
+		var f := FileAccess.open(tdir + mname.get_slice("_", 0) + "_materials.json", FileAccess.READ)
+		var d = JSON.parse_string(f.get_as_text()) if f else null
+		_params[tdir] = d if d is Dictionary else {}
+	return _params[tdir].get(mname, {})
+
 static func theme_dir(mname: String) -> String:
 	return DIR + String(THEMES.get(mname.get_slice("_", 0), "crusader")) + "/"
 
@@ -87,6 +99,12 @@ static func material(mname: String, lm: Texture2D) -> Material:
 		m.set_shader_parameter("env_tex", load(tdir + mname.get_slice("_", 0) + "_env.png"))
 		if lm:
 			m.set_shader_parameter("light_tex", lm)
+		var extra := theme_params(mname)
+		for k: String in extra:
+			var v = extra[k]
+			if v is Array:
+				v = Color(v[0], v[1], v[2], v[3] if v.size() > 3 else 1.0)
+			m.set_shader_parameter(k, v)
 	_mats[key] = m
 	made.append(m)
 	return m
