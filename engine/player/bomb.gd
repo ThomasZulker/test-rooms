@@ -28,19 +28,14 @@ func _process(delta: float) -> void:
 func _explode() -> void:
 	Perf.note("bomb")
 	Util.flash(get_parent(), global_position, Color(1.0, 0.75, 0.3), 3.2, 0.35)
-	var q := PhysicsShapeQueryParameters3D.new()
-	var sh := SphereShape3D.new()
-	sh.radius = 1.6
-	q.shape = sh
-	q.transform = Transform3D(Basis(), global_position)
-	for r in get_world_3d().direct_space_state.intersect_shape(q, 16):
-		var c: Object = r.collider
-		if c.has_method("hit"):
-			c.hit(2, "bomb")
+	var skip: Array[RID] = []
+	if player:
+		skip.append(player.get_rid())
+	Hit.blast(get_world_3d(), global_position, 1.6, 2, "bomb", player, skip)
 	if player and player.morphed:
 		# Only a bomb going off under the ball launches it. A bomb level with the
 		# ball's centre or above it does not push it up.
-		var ball := player.global_position + Vector3(0, 0.4, 0)
+		var ball: Vector3 = player.global_position + Vector3(0, T.ball_radius, 0)
 		var below := ball.y - global_position.y
 		var flat := Vector2(ball.x - global_position.x, ball.z - global_position.z).length()
 		if below > 0.05 and below < 1.5 and flat < 1.2:

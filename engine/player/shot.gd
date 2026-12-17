@@ -11,6 +11,8 @@ var turn := 6.0
 var color := Color(1.0, 0.85, 0.3)
 var fx_size := 0.6
 var exclude: Array[RID] = []
+var charged := false
+var source: Node = null
 
 var _halo: MeshInstance3D
 var _sparks: Array[MeshInstance3D] = []
@@ -72,7 +74,8 @@ func _physics_process(delta: float) -> void:
 		queue_free()
 		return
 	if homing and is_instance_valid(homing) and homing.is_lockable():
-		var want := (homing.global_position - global_position).normalized()
+		var aim: Vector3 = homing.aim_pos() if homing.has_method("aim_pos") else homing.global_position
+		var want := (aim - global_position).normalized()
 		dir = dir.slerp(want, minf(1.0, turn * delta)).normalized()
 	var from := global_position
 	var to := from + dir * speed * delta
@@ -80,11 +83,15 @@ func _physics_process(delta: float) -> void:
 	q.exclude = exclude
 	var hit := get_world_3d().direct_space_state.intersect_ray(q)
 	if hit:
-		if hit.collider.has_method("hit"):
-			hit.collider.hit(dmg, kind)
+		Hit.deal(hit.collider, dmg, kind, hit.position, dir, charged, source)
 		BeamFX.impact(get_parent(), hit.position, hit.normal, color, fx_size)
 		if kind == "missile":
 			Util.flash(get_parent(), hit.position, color, fx_size)
+			# Splash: things next to the impact take a lighter hit (Prime missiles have a blast radius).
+			var skip: Array[RID] = exclude.duplicate()
+			if hit.collider is CollisionObject3D:
+				skip.append(hit.collider.get_rid())
+			Hit.blast(get_world_3d(), hit.position, 1.6, 1, "missile", source, skip)
 		queue_free()
 		return
 	global_position = to

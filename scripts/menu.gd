@@ -29,10 +29,8 @@ func _ready() -> void:
 	sub.add_theme_color_override("font_color", Color(0.7, 0.75, 0.8))
 	box.add_child(sub)
 	if SaveGame.exists():
-		_button(box, "Continue", "res://room3d.tscn", func(): load("res://scripts/room3d.gd").load_save = true)
-	_button(box, "Prologue (new game)", "res://room3d.tscn", func(): load("res://scripts/room3d.gd").start_prologue = true)
-	_button(box, "Test rooms (full kit)", "res://room3d.tscn")
-	_button(box, "Art showcase: Sandfall Ruins", "res://showcase.tscn")
+		_button(box, "Continue", "res://game.tscn", func(): Game.boot = {"load": true})
+	_button(box, "Test hub (full kit)", "res://game.tscn", func(): Game.boot = {})
 	var inv := Button.new()
 	inv.custom_minimum_size = Vector2(0, 52)
 	inv.add_theme_font_size_override("font_size", 20)

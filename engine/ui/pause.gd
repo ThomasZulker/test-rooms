@@ -16,6 +16,7 @@ func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	visible = false
+	game = Game.inst
 
 func open() -> void:
 	page = "main"

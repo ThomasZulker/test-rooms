@@ -4,7 +4,6 @@ extends Control
 ## Brighter = higher. Shows the player, breakable doors (items stay hidden).
 
 const TEAL := Color(0.45, 0.95, 0.9)
-var room: Node
 var font: Font
 
 func _ready() -> void:
@@ -20,8 +19,9 @@ func _process(_d: float) -> void:
 
 func _draw() -> void:
 	draw_rect(Rect2(Vector2.ZERO, size), Color(0.01, 0.03, 0.05, 0.92))
-	var area: String = room.Rooms.area(room.current)
-	var list: Array = room.boxes.filter(func(b): return b.size() < 3 or room.Rooms.area(b[2]) == area)
+	var room := Game.inst
+	var area: String = RoomDB.area(room.current)
+	var list: Array = State.map_boxes.filter(func(b): return b.size() < 3 or RoomDB.area(b[2]) == area)
 	if list.is_empty():
 		return
 	var lo := Vector2(INF, INF)
@@ -45,8 +45,8 @@ func _draw() -> void:
 		var r := Rect2(to_map.call(c - s / 2.0), Vector2(s.x, s.z) * k)
 		draw_rect(r, Color(0.2 * shade, 0.75 * shade, 0.8 * shade))
 		draw_rect(r, Color(TEAL, 0.5), false, 1.0)
-	for d in room.Rooms.DOORS:
-		if room.visited.has(d.a) or room.visited.has(d.b):
+	for d: Dictionary in RoomDB.doors.values():
+		if (State.visited.has(d.a) and RoomDB.area(d.a) == area) or (State.visited.has(d.b) and RoomDB.area(d.b) == area):
 			var dc := Color(1.0, 0.5, 0.15) if d.kind == "missile" else Color(0.3, 0.65, 1.0)
 			var ext := Vector2(0.6, 3.0) if d.axis == "x" else Vector2(3.0, 0.6)
 			draw_rect(Rect2(to_map.call(d.pos) - ext * k / 2.0, ext * k), dc)

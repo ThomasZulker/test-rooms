@@ -54,22 +54,22 @@ func _draw_scan(c: Vector2, cam: Camera3D) -> void:
 		if player.tpos(n).distance_to(cam.global_position) > 30.0:
 			continue
 		var p := cam.unproject_position(player.tpos(n))
-		var known: bool = get_tree().get_first_node_in_group("game").scanned.has(n.scan_name)
+		var known: bool = State.scanned.has(n.scan_name)
 		var col := Color(1.0, 0.25, 0.2) if n.has_method("scan_done") else ORANGE
 		if known:
 			col = Color(col, 0.45)
 		var d := 7.0
 		draw_colored_polygon(PackedVector2Array([p + Vector2(0, -d), p + Vector2(d, 0), p + Vector2(0, d), p + Vector2(-d, 0)]), col)
-	var tgt: Node3D = player.lock_target if player.lock_target else player.hover_target
+	var tgt: Node3D = player.locked() if player.locked() else player.hovered()
 	if tgt and is_instance_valid(tgt) and not cam.is_position_behind(player.tpos(tgt)):
 		var p := cam.unproject_position(player.tpos(tgt))
 		var s := 30.0
-		var bc := SCAN_BLUE if player.lock_target else Color(SCAN_BLUE, 0.5)
+		var bc := SCAN_BLUE if player.locked() else Color(SCAN_BLUE, 0.5)
 		for k in [Vector2(-1, -1), Vector2(1, -1), Vector2(-1, 1), Vector2(1, 1)]:
 			var o: Vector2 = p + k * s
 			draw_line(o, o - Vector2(k.x * 10, 0), bc, 2.0)
 			draw_line(o, o - Vector2(0, k.y * 10), bc, 2.0)
-		if player.lock_target:
+		if player.locked():
 			var pr: float = player.scan_progress()
 			draw_rect(Rect2(p.x - 40, p.y + s + 10, 80, 6), Color(SCAN_BLUE, 0.25))
 			draw_rect(Rect2(p.x - 40, p.y + s + 10, 80 * pr, 6), SCAN_BLUE)
@@ -133,13 +133,13 @@ func _draw() -> void:
 		draw_arc(c, 10, 0, TAU, 24, Color(TEAL, 0.8), 1.5)
 		draw_circle(c, 2, TEAL)
 		if player.charge > 0.05:
-			draw_arc(c, 18, -PI / 2, -PI / 2 + TAU * player.charge / player.CHARGE_TIME, 32, Color(0.6, 1.0, 1.0), 3.0)
+			draw_arc(c, 18, -PI / 2, -PI / 2 + TAU * player.charge / T.charge_time, 32, Color(0.6, 1.0, 1.0), 3.0)
 		# Lock-on reticle.
-		var lt = player.lock_target if is_instance_valid(player.lock_target) else null
-		var tgt = lt if lt else (player.hover_target if is_instance_valid(player.hover_target) else null)
+		var lt = player.locked() if is_instance_valid(player.locked()) else null
+		var tgt = lt if lt else (player.hovered() if is_instance_valid(player.hovered()) else null)
 		if tgt and not cam.is_position_behind(player.tpos(tgt)):
 			var p := cam.unproject_position(player.tpos(tgt))
-			if player.lock_target:
+			if player.locked():
 				var r := 34.0
 				for i in 4:
 					var a := spin * 2.0 + i * PI / 2

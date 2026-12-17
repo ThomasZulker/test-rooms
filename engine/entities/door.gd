@@ -19,7 +19,6 @@ const CY := 1.52    # iris centre height: its bottom point sits 2 cm above the f
 const SIDES := 16   # corners at every 22.5 deg, so the diagonals (petal seams) land on corners
 const OPEN_SLIDE := 1.3
 
-var game: Node
 var id := ""
 var a := ""
 var b := ""
@@ -27,6 +26,7 @@ var axis := "x"     # the wall plane is x = const ("x") or z = const ("z")
 var kind := "beam"
 var lock := ""        # story flag that must be set before it opens ("" = never locked)
 var locked := false   # held shut by a script (lockdowns)
+var pending := false  # shot, waiting for the room behind it to finish loading
 var is_open := false
 var open_t := 0.0
 var scannable := true    # off: no scan marker, cannot be scanned
@@ -301,18 +301,21 @@ func aim_pos() -> Vector3:
 func is_lockable() -> bool:
 	return not is_open
 
+func is_locked() -> bool:
+	return locked or (lock != "" and not State.flag(lock))
+
 func hit(_d: int, k: String) -> void:
-	if is_open or k == "bomb":
+	if is_open or pending or k == "bomb":
 		return
-	if locked or (lock != "" and not game.flag(lock)):
+	if is_locked():
 		Util.flash(get_parent(), aim_pos(), Color(1.0, 0.2, 0.15), 0.7, 0.2)
-		if game.player and game.player.hud:
-			game.player.hud.message("DOOR LOCKED")
+		if Game.inst and Game.inst.hud:
+			Game.inst.hud.message("DOOR LOCKED")
 		return
 	if kind == "missile" and k != "missile":
 		Util.flash(get_parent(), aim_pos(), Color(0.6, 0.6, 0.6), 0.5, 0.15)
 		return
-	game.open_door(self)
+	Game.inst.world.request_open(self)
 
 func open_now() -> void:
 	is_open = true
@@ -333,10 +336,12 @@ func close_now() -> void:
 
 func _physics_process(delta: float) -> void:
 	if not is_open:
-		core_m.emission_energy_multiplier = 2.5 + 0.8 * sin(Time.get_ticks_msec() * 0.004)
+		# Waiting on the next room: a quick flicker, like a hatch thinking about it.
+		var rate := 0.03 if pending else 0.004
+		core_m.emission_energy_multiplier = 2.5 + (1.6 if pending else 0.8) * sin(Time.get_ticks_msec() * rate)
 		return
 	open_t += delta
-	var pl: Node3D = game.player
+	var pl: Node3D = Game.inst.player
 	if open_t > 2.0 and pl.global_position.distance_to(global_position + Vector3(0, 1.0, 0)) > 5.0:
 		close_now()
-		game.door_closed(self)
+		Game.inst.world.door_closed(self)
