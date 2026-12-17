@@ -192,7 +192,10 @@ func tour() -> void:
 	check(p.is_on_floor(), "the shaft's exit ledge is where it was")
 	check(await open("D3"), "D3 opens")
 	check(await walk_in("chasm", Vector3(-38, 21.2, -30)), "in the chasm")
+	# A hatch stays open while you stand within 5 m of it: step to the far corner of the ledge.
+	put(Vector3(-36, 21.2, -34))
 	await seconds(2.4)
+	check(not w.doors["D3"].is_open, "D3 shuts once you are 5 m away")
 	check(not w.rooms.has("passage"), "the passage is freed " + loaded())
 	# The pit returns you to where you came in.
 	put(Vector3(-5, 16, -30))
