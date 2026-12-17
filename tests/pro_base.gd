@@ -134,6 +134,50 @@ func jump_toward(p: Vector3, hold_s := 0.3, run_s := 0.25) -> void:
 	release("move_forward")
 	await frames(2)
 
+## Ball form on / off (Y). Needs head room to stand up again.
+func morph(on := true) -> void:
+	if pl.morphed != on:
+		await tap("morph", 2)
+		await frames(20)
+
+## In ball form: roll (real physics) at a world point until within r of it.
+func roll_to(p: Vector3, r := 0.5, timeout := 10.0) -> bool:
+	var n := int(timeout * 60.0)
+	while n > 0:
+		n -= 1
+		var d: Vector3 = p - pl.global_position
+		if Vector2(d.x, d.z).length() < r:
+			release("move_forward")
+			await frames(2)
+			return true
+		pl.ball_yaw = atan2(-d.x, -d.z)
+		press("move_forward")
+		await frames(1)
+	release("move_forward")
+	return false
+
+func roll_path(pts: Array, r := 0.5, timeout := 10.0) -> bool:
+	for p: Vector3 in pts:
+		if not await roll_to(p, r, timeout):
+			print("    (ball stopped at %s on the way to %s)" % [str(pl.global_position), str(p)])
+			return false
+	return true
+
+## In ball form: lay a bomb where the ball is and wait for it to go off
+## (stay still on it and it throws the ball up about 1.2 m: a bomb jump).
+func bomb(wait_s := 1.6) -> void:
+	await ball_stop()
+	await tap("fire", 2)
+	await secs(wait_s)
+
+## Wait until the ball has rolled to a stop (it coasts a couple of metres).
+func ball_stop() -> void:
+	release_all()
+	var n := 180
+	while n > 0 and Vector2(pl.velocity.x, pl.velocity.z).length() > 0.1:
+		n -= 1
+		await frames(1)
+
 ## Lock on to a target (LT) and fire at it, the way a player does. Face it
 ## first. Returns false if the lock did not take (out of sight or range).
 func shoot(obj: Node, action := "fire", shots := 1) -> bool:

@@ -78,4 +78,25 @@ func _ready() -> void:
 	await frames(5)
 	check(await walk_to(Vector3(4, 200, 8.5), 0.5), "climb the kit stairs")
 	check(pl.global_position.y > 201.5, "at the top of the stairs (y %.2f)" % (pl.global_position.y - 200.0))
+	# Ball form: roll, bomb jump, stand up (enemies away first).
+	for e in [m, th, se, rd]:
+		e.queue_free()
+	pl.hurt_t = 0.0
+	put(Vector3(-4, 200.1, 2), 0.0)
+	await frames(10)
+	await morph(true)
+	check(pl.morphed, "ball form on")
+	check(await roll_to(Vector3(-4, 200, 7), 0.5, 6.0), "ball rolls to a point")
+	var y0: float = pl.global_position.y
+	var top := y0
+	await ball_stop()
+	y0 = pl.global_position.y
+	top = y0
+	tap("fire", 2)
+	for i in 110:
+		await frames(1)
+		top = maxf(top, pl.global_position.y)
+	check(top - y0 > 0.8, "bomb jump lifts the ball (%.2f m)" % (top - y0))
+	await morph(false)
+	check(not pl.morphed, "stands up again")
 	finish()
