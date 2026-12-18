@@ -16,6 +16,7 @@ import numpy as np
 
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..")
 UP = np.array([0.0, 1.0, 0.0])
+THEMES = {"cr": "crusader", "hn": "hunter", "od": "order"}     # material prefix -> texture folder
 
 
 def v3(*a):
@@ -106,6 +107,7 @@ class Kit:
         self.bands = meta["bands"]
         self.u_m = meta["u_metres"]
         self.trim = prefix + "_trim"
+        self.suffix = ""     # "@bus" while circuit(True): lamps that belong to the room's switched circuit
         self.main, self.decal = Mesh(), Mesh()
         self.lights = []     # dicts for bake.py: kind, pos, color, energy, size, dir, spot
         self.fx = []         # anchors passed through to Godot (json): kind, pos, dir, params
@@ -116,10 +118,41 @@ class Kit:
     def m(self, name):
         """Material name: 'enamel' -> 'cr_enamel'; names with ':' or '_' prefix pass through."""
         if name == "trim":
-            return self.trim
-        if name.startswith(("glow", "decal", "glass", "fx", self.prefix + "_")):
+            return self.trim + self.suffix
+        if "@" in name:
             return name
-        return self.prefix + "_" + name
+        if name.startswith("decal"):
+            return name
+        if name.startswith(("glow", "glass", "fx") + tuple(p + "_" for p in THEMES)):
+            return name + self.suffix            # already a full name (another theme's material: {"mat": "od_whitewash"})
+        return self.prefix + "_" + name + self.suffix
+
+    def sheet(self, name, prefix=None, alias=None):
+        """Add another trim sheet next to the theme's own.
+        A room's own sheet: k.sheet("nave") loads assets/art2/<theme>/<prefix>_nave.json
+        + _albedo/_normal/_mask.png (a painter.TrimSheet, 1024 px wide, made by the
+        room's tools/art2/tex_nave.py with roomtex.save_sheet). Its bands are then used
+        like any band under the name "nave:<band>" ({"band": "nave:shroud"}).
+        Another faction's sheet: k.sheet("trim", prefix="od", alias="od") gives the
+        Order's bands as "od:ceramic", "od:text"... (their crates in a Crusader hold).
+        Each sheet in use is one more material, so one more draw call."""
+        prefix = prefix or self.prefix
+        meta = json.load(open(os.path.join(ROOT, "assets", "art2", THEMES[prefix], "%s_%s.json" % (prefix, name))))
+        assert abs(meta["u_metres"] - self.u_m) < 1e-6, "sheets must be as wide as the theme's trim sheet"
+        for b, d in meta["bands"].items():
+            self.bands["%s:%s" % (alias or name, b)] = dict(d, sheet="%s_%s" % (prefix, name))
+
+    def _band_mat(self, band):
+        return self.bands[band].get("sheet", "trim")
+
+    def circuit(self, on=True):
+        """Lamps on the room's switched circuit (a nave's main bus, say). Geometry
+        emitted between circuit(True) and circuit(False) gets "@bus" materials: its
+        glow and its texture's lamp texels follow the circuit's level in the game
+        (Art2.set_zone), dark when the circuit is dead. Use it for lamp glass and
+        lit fittings only: every "@bus" material is one more draw call. Lights added
+        in between are tagged layer="bus": bake them as the "bus" layer (bake.py)."""
+        self.suffix = "@bus" if on else ""
 
     def _col(self, col):
         c = self.tint if col is None else col
@@ -183,7 +216,7 @@ class Kit:
             va, vb = self.band_v(spec["band"], *spec.get("v", (0.0, 1.0)))
             us = spec.get("us", 1.0) / self.u_m
             UV = [(u0, vb), (u0 + L * us, vb), (u0 + L * us, va), (u0, va)]
-            mat = "trim"
+            mat = self._band_mat(spec["band"])
         else:
             s = spec.get("vs", 0.5)
             o = spec.get("o", (0.0, 0.0))
@@ -215,7 +248,8 @@ class Kit:
             if prev_depth is not None and abs(prev_depth - depth) > 1e-4:
                 q0, q1 = a + n * prev_depth + UP * y, b + n * prev_depth + UP * y
                 mid = (p0 + p1 + q0 + q1) / 4.0
-                self.quad(p0, p1, q1, q0, {"band": lip}, u0=u0, face_to=mid + UP * (1.0 if depth > prev_depth else -1.0))
+                # a course that stands further out than the one below shows its underside; one set back shows the ledge top
+                self.quad(p0, p1, q1, q0, {"band": lip}, u0=u0, face_to=mid + UP * (-1.0 if depth > prev_depth else 1.0))
             prev_depth = depth
             y += h
         if cap and prev_depth:
@@ -394,7 +428,7 @@ class Kit:
             if "band" in spec:
                 va, vb = self.band_v(spec["band"], *spec.get("v", (0.0, 1.0)))
                 usc = spec.get("us", us) / self.u_m
-                mat = "trim"
+                mat = self._band_mat(spec["band"])
                 v_a, v_b = va, vb
             else:
                 s = spec.get("vs", 0.5)
@@ -418,7 +452,7 @@ class Kit:
                 cen = ring.mean(0)
                 Pc = np.vstack([ring, cen])
                 ip = 0 if j == 0 else nseg - 1
-                self.emit(Pc, self.tile_uv(Pc, T[ip], 0.5) * 0 + np.array(self._band_mid(caps)), [(i, (i + 1) % nn, nn) for i in range(nn)], "trim", face_to=cen + T[ip] * sgn, col=col, target=target)
+                self.emit(Pc, self.tile_uv(Pc, T[ip], 0.5) * 0 + np.array(self._band_mid(caps)), [(i, (i + 1) % nn, nn) for i in range(nn)], self._band_mat(caps), face_to=cen + T[ip] * sgn, col=col, target=target)
         return float(cum[-1])
 
     def _band_mid(self, name):
@@ -483,7 +517,7 @@ class Kit:
             wlen = float(np.linalg.norm(seg_d[k]))
             if "band" in spec:
                 va, vb = self.band_v(spec["band"], *spec.get("v", (0.0, 1.0)))
-                mat = "trim"
+                mat = self._band_mat(spec["band"])
                 uspan = spec.get("u_span", u_span)
             else:
                 s = spec.get("vs", 0.5)
@@ -529,11 +563,17 @@ class Kit:
         UV = [(u0, v1), (u1, v1), (u1, v0), (u0, v0)]
         self.emit(P, UV, [(0, 1, 2, 3)], mat, N=[n] * 4, col=col, target=self.decal)
 
-    def light(self, pos, color=(1.0, 0.8, 0.55), energy=100.0, size=0.2, kind="point", direction=None, spot=60.0, blend=0.5):
+    def light(self, pos, color=(1.0, 0.8, 0.55), energy=100.0, size=0.2, kind="point", direction=None, spot=60.0, blend=0.5, layer=None):
+        """A light for the bake. layer: None = the room's own lightmap; "bus" = the
+        switched circuit's layer (the default while circuit(True) is on)."""
+        if layer is None and self.suffix:
+            layer = self.suffix[1:]
         self.lights.append(dict(kind=kind, pos=list(map(float, pos)), color=list(color), energy=float(energy), size=float(size),
-                                dir=list(map(float, direction)) if direction is not None else None, spot=float(spot), blend=float(blend)))
+                                dir=list(map(float, direction)) if direction is not None else None, spot=float(spot), blend=float(blend), layer=layer))
 
     def anchor(self, kind, pos, direction=(0, 0, -1), **params):
+        """An effect anchor for Fx2. zone=i ties it to zone i of the room's circuit
+        (halo, blink, dust, lamp, shaft: they follow that zone's level)."""
         self.fx.append(dict(kind=kind, pos=list(map(float, pos)), dir=list(map(float, direction)), **params))
 
     def stats(self):
@@ -547,12 +587,15 @@ _DECALS = {}
 def decal_rect(name, theme="crusader", prefix="cr"):
     """UV rect (u0, v0, u1, v1) and size in metres (w, h) of a named decal in
     assets/art2/<theme>/<prefix>_decal.json (made by tools/art2/tex_decals.py).
+    "<set>:<name>" looks in a room's own atlas, <prefix>_decal_<set>.json / .png
+    (same json layout, any square size; drawn with material decal_<prefix>_<set>).
     Returns None if the atlas or the name does not exist yet."""
-    key = (theme, prefix)
+    dset, _, dname = name.rpartition(":")
+    key = (theme, prefix, dset)
     if key not in _DECALS:
-        p = os.path.join(ROOT, "assets", "art2", theme, prefix + "_decal.json")
+        p = os.path.join(ROOT, "assets", "art2", theme, prefix + "_decal" + ("_" + dset if dset else "") + ".json")
         _DECALS[key] = json.load(open(p))["decals"] if os.path.exists(p) else {}
-    return _DECALS[key].get(name)
+    return _DECALS[key].get(dname)
 
 
 def _decal_named(self, name, centre, normal, up=UP, w=None, h=None, col=(1, 1, 1, 1), lift=0.004):
@@ -568,7 +611,9 @@ def _decal_named(self, name, centre, normal, up=UP, w=None, h=None, col=(1, 1, 1
         h = w * dh / dw
     elif w is None:
         w = h * dw / dh
-    Kit.decal_quad(self, centre, normal, up, w, h, tuple(d["uv"]), col=col, lift=lift)
+    dset = name.rpartition(":")[0]
+    Kit.decal_quad(self, centre, normal, up, w, h, tuple(d["uv"]), col=col, lift=lift,
+                   mat="decal_%s_%s" % (self.prefix, dset) if dset else "decal")
     return True
 
 

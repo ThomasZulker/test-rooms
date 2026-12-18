@@ -11,6 +11,7 @@ var clocked: Array = []        # per-room materials that need the clock (air fie
 var flickers: Array = []       # {l: light, e: energy, f: amount, s: seed}
 var flashes: Array = []        # {l, s: emitter seed, p: period, e: energy}   (sparks)
 var beacons: Array = []        # {l, ph: phase, p: period, e: energy}
+var zones := {}                # zone -> {inst: [[MultiMesh, index, colour]], lights: [{l, e, d}], nodes: [shaft meshes]}  (Fx2.set_zone)
 var _cull_t := 0.0
 var _lights: Array[Light3D] = []
 

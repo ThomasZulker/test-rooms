@@ -6,6 +6,7 @@ nodes with pivots, no lightmap; ambient occlusion is baked into vertex colour.
         {"name": "Hull", "kit": hull},                                  # geometry in prop space (Godot coords, metres)
         {"name": "Ramp", "kit": ramp, "pivot": (0, 0.9, 3.6)},           # node origin = hinge point
         {"name": "Gear", "kit": gear, "parent": "Hull"},
+        {"name": "Glow", "kit": glass, "parent": "Hull", "ao": False},   # unshaded lamp glass: skip the AO bake
     ], fx=[{"kind": "engine", "pos": [...], ...}])
 writes assets/art2/props/<name>.glb and <name>.json. Godot: Art2.load_prop(name).
 Material names follow the room rules (<theme>_<texture>, glow_<hex>_<energy>).
@@ -88,8 +89,9 @@ def export_prop(name, parts, out_dir=None, ao=True, ao_samples=48, ao_strength=0
             scene.collection.objects.link(gp)
         scene.render.bake.target = "VERTEX_COLORS"
         t0 = time.time()
+        no_ao = {p["name"] for p in parts if p.get("ao") is False}     # unshaded parts (lamp glass): no AO in their colour
         for nm, ob in objs.items():
-            if nm.endswith("_decals"):
+            if nm.endswith("_decals") or nm in no_ao:
                 continue
             me = ob.data
             for m in me.materials:

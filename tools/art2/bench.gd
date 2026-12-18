@@ -13,7 +13,7 @@ const POINTS := {
 	"lv_bay": [Vector3(-400, 1.7, 31.3), Vector3(-400, 1.7, 8.0), Vector3(-392, -3.4, 22.0), Vector3(-400, 1.7, 16.0)],
 }
 const PROPS := {
-	"lv_bay": [["gunship", Vector3(-400, 0, 26), 0.0], ["order_courier", Vector3(-407.2, 7.3, 28.5), 0.12]],
+	"lv_bay": [["gunship", Vector3(-400, 0, 26), 0.0], ["order_courier", Vector3(-407.2, 7.3, 28.5), 0.12], ["door_cr", Vector3(-400, 0, 0), 0.0]],
 }
 const VARIANTS := ["base", "msaa_off", "scale_075", "glow_off", "fx_off"]
 
@@ -63,6 +63,8 @@ func _ready() -> void:
 				n.position = p[1]
 				n.rotation.y = p[2]
 				holder.add_child(n)
+				if n.has_method("sync"):       # a door: shut, lit on the camera's side as in the game
+					n.sync(false, false, false)
 		ArtEnv.apply(_env, null, base, alarm)
 		var pts: Array = POINTS.get(base, [Vector3(0, 1.7, 0)])
 		for v: String in VARIANTS:

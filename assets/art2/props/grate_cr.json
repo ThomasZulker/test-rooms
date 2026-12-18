@@ -1,0 +1,133 @@
+{
+ "name": "grate_cr",
+ "fx": [],
+ "stats": {
+  "Body": {
+   "main_tris": 484,
+   "decal_tris": 0,
+   "mats": {
+    "cr_trim": 484
+   }
+  },
+  "Shard1": {
+   "main_tris": 180,
+   "decal_tris": 0,
+   "mats": {
+    "cr_trim": 180
+   }
+  },
+  "Shard2": {
+   "main_tris": 180,
+   "decal_tris": 0,
+   "mats": {
+    "cr_trim": 180
+   }
+  },
+  "Shard3": {
+   "main_tris": 8,
+   "decal_tris": 0,
+   "mats": {
+    "cr_trim": 8
+   }
+  },
+  "Shard4": {
+   "main_tris": 8,
+   "decal_tris": 0,
+   "mats": {
+    "cr_trim": 8
+   }
+  },
+  "Shard5": {
+   "main_tris": 36,
+   "decal_tris": 0,
+   "mats": {
+    "cr_trim": 36
+   }
+  },
+  "Shard6": {
+   "main_tris": 36,
+   "decal_tris": 0,
+   "mats": {
+    "cr_trim": 36
+   }
+  },
+  "Shard7": {
+   "main_tris": 36,
+   "decal_tris": 0,
+   "mats": {
+    "cr_trim": 36
+   }
+  }
+ },
+ "nodes": [
+  "Body",
+  "Shard1",
+  "Shard2",
+  "Shard3",
+  "Shard4",
+  "Shard5",
+  "Shard6",
+  "Shard7"
+ ],
+ "width": 1.2,
+ "height": 1.1,
+ "thick": 0.07,
+ "shards": [
+  [
+   0.0,
+   0.505,
+   0.0,
+   0.0,
+   0.857,
+   0.514
+  ],
+  [
+   0.0,
+   -0.505,
+   0.0,
+   0.0,
+   0.351,
+   -0.936
+  ],
+  [
+   -0.555,
+   0.0,
+   0.0,
+   -0.88,
+   0.176,
+   0.44
+  ],
+  [
+   0.555,
+   0.0,
+   0.0,
+   0.88,
+   0.176,
+   -0.44
+  ],
+  [
+   -0.34,
+   0.0,
+   0.0,
+   -0.421,
+   0.337,
+   -0.842
+  ],
+  [
+   0.0,
+   0.0,
+   0.0,
+   0.0,
+   0.371,
+   0.928
+  ],
+  [
+   0.34,
+   0.0,
+   0.0,
+   0.421,
+   0.337,
+   -0.842
+  ]
+ ]
+}

@@ -1,22 +1,44 @@
-# Hooks for other threads' files
+# How the art meets other threads' files
 
-The art thread does not edit files it does not own. These patches are the few lines the owning
-thread needs so that scripted objects load their v2 models (all guarded: without the art files
-the old look stays).
+The art thread does not edit files it does not own. Wherever it can, the art finds the game's
+objects by itself and dresses them without a line changed in their files; the few places where
+the owner has to call something are listed here, each as a patch (all guarded: without the art
+files the old look stays).
 
-`prologue_8dccd65.patch` (against the prologue branch at 8dccd65; apply with `git apply`):
+## What needs no hook at all
+
+`ArtDress.dress(id, root, alarm)` is called by the engine's room builder for every room once it
+is built (`engine/world/room_builder.gd`). It
+
+- loads `assets/art2/rooms/<id>[_alarm].glb`, hides the unscripted greybox meshes, takes the
+  room's lights off the baked surfaces, starts the room's effects (`Fx2`), and hangs the gunship
+  and courier models under the nodes named `Gunship` and `OrderShuttle`;
+- then calls `ArtEnts.dress(root)` (scripts/art/art_ents.gd), in every room, dressed or not:
+
+| Object (its script) | Model | Notes |
+|---|---|---|
+| supply crate (`engine/entities/crate.gd`, look "crate") | `crate` / `crate_small` | scaled to the crate's `size`; when the crate breaks its panels fly off (the model watches the crate leave the tree with `broken` set) |
+| bomb grate (`engine/entities/breakable.gd`, need "bomb", thin) | `grate_cr` | scaled to `size`, turned to the thin axis; breaks into rails and bars the same way |
+| wall locker (`scripts/prologue/station.gd`) | `locker_cr` | `kind` arms / aid / muster picks the stock in the niche and the lamp colour |
+| sleeping sentry (`scripts/prologue/dyn.gd` node named `SentryStandby*`) | `sentry_cr`, standby pose | collision and scan point stay |
+
+  The object's generated meshes are hidden, never freed; collision, scan data and logic are not
+  touched. With `ArtDress.enabled` false (every test) none of this runs.
+- Enemies: `assets/art2/enemies/<kind>.tscn` is picked up by the engine by itself
+  (docs/ENEMIES.md, "Art models"). Each scene is a root with `scripts/art/enemies/enemy_art.gd`
+  and a `prop` name; the model is a prop built by `tools/art2/enemies/<name>.py`.
+  Optional for the engine: call `art.set_hurt(k)` (0 whole .. 1 dead) when an enemy is hurt; the
+  sentry scorches its helm from 0.5 (the generated look's "cracked shell").
+
+## Prologue objects (applied on the prologue branch)
+
+`prologue_8dccd65.patch` (against the prologue branch at 8dccd65; already applied there):
 
 | File | What it does |
 |---|---|
 | `scripts/prologue/things.gd` | `space()` uses `scripts/art/space2.gd` (Space2: same members as Space, plus `sun_dir`, `spin`, `fall_dir`); `fire()` draws nothing in a room that has art (the room's sidecar has fire anchors at the same spots) |
 | `scripts/prologue/console.gd` | body comes from `Art2.load_prop("console" / "console_wall")`; it sets `_art.color` and `_art.used` |
 | `scripts/prologue/order_seal.gd` | look comes from `Art2.load_prop("order_seal" / "order_seal_iron")`; `_art.pulse` every frame, `_art.shatter()` when broken (the collar stays on the door) |
-| `scripts/crate3d.gd` | look comes from `Art2.load_prop("crate" / "crate_small")`, `_art.burst()` when broken |
-
-Nothing else is needed: `ArtDress.dress(id, root, alarm)` (already called by `rooms3d.gd`) loads
-`assets/art2/rooms/<id>[_alarm].glb`, hides unscripted greybox meshes, hangs the gunship and courier
-models under the nodes named `Gunship` and `OrderShuttle`, starts the room's effects and sets the
-room's air (fog, ambient, glow) from `ArtEnv.preset(id)`.
 
 ## Doors (engine thread)
 
@@ -55,3 +77,29 @@ may frame the hole (an arch, shafts, a lintel) but leaves the hole itself empty.
 Checked in the real game (prologue branch 6e2ddb0 with this patch): hangar door DL1 shut, opening,
 open, closing, locked and shot while locked; DL2 (axis "x") from the greybox nave; `tests/doors` and
 `tests/pro_bay` pass. Not yet measured on the Flip.
+
+## The nave's main bus (prologue thread)
+
+`nave_power.patch` (against the prologue branch at 6e56f33: `scripts/prologue/art_hook.gd` and
+`scripts/prologue/lv_nave_power.gd`; apply with `git apply tools/art2/hooks/nave_power.patch`).
+
+The art nave has its light in two baked layers: what burns on berth power, and the main bus alone.
+The game sets the level of the bus per bay, 0 dead to 1 full, with one call:
+
+    ArtDress.zone(room_root, i, level)      # i = NavePower's group 0..10; -1 = every bay
+
+The lamp glass, floor strips, berth windows, light on the walls, halos and dust in the lamp light
+all follow that level, bay by bay, with the starter flicker NavePower already computes. The patch:
+
+| Where | What it does |
+|---|---|
+| `art_hook.gd` | `room_art(id)`: the room has art and the art pass is on. `zone(room_root, i, level)`: forwards to `ArtDress.zone` |
+| `NavePower._has_art()` | asks `ArtHook.room_art("lv_nave")` once |
+| `NavePower.lamp()` | with art, the lamp stops lighting baked surfaces (`light_cull_mask &= ~2`): it lights scripted things only |
+| `NavePower.glow()` | with art, builds nothing (the art has its own lamp glass, strips and berth windows) |
+| `NavePower._set_group()` | with art, also calls `ArtHook.zone(get_parent(), i, v)` |
+
+It may be called before the art is loaded (NavePower.commit runs during the room build): the levels
+are kept on the room root and applied when the art arrives. Without art, or with `ArtDress.enabled`
+false (every test), nothing changes. Any other room can use the same call if it gets a switched
+circuit (`bake.build(circuit=...)`, see tools/art2/kit.py `circuit()`).
