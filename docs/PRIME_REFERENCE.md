@@ -179,6 +179,39 @@ swing plane; releasing gives a jump impulse along the swing. A blocked line
 of sight breaks it. Prime 2: GrappleDistance 25, beam length 10, swing time
 3.3 s, max velocity 23, jump force 13, release time 1.0 s.
 
+Read again on 2026-12-18 for the rework, from the metaforce commit "Implement
+CPlayer::UpdateGrappleState" (git.axiodl.com/AxioDL/metaforce, commit
+4017f2ac, read through a fetch tool that summarises, so no code is quoted):
+
+- The checks before the line fires: the hunter has the grapple, is not in
+  ball form, is not in the scan visor; the lock target is a grapple point;
+  the point is more than 2.0 units away measured on the level; a ray from the
+  eye to the point hits nothing. **There is no check of the movement state:
+  nothing asks whether the hunter is on the ground or in the air.**
+- Releasing the button while the line is still going out or pulling just
+  breaks it. Releasing while swinging applies the grapple jump, then after
+  GrappleReleaseTime the hunter is put in the jump state.
+- While swinging, with another grapple point in reach, the line can move on
+  to it (the swing's axis is set at right angles to the level direction to
+  the new point and the swing timer restarts).
+- A blocked line of sight during the swing breaks the line.
+- **Not read:** ApplyGrappleForces and ApplyGrappleJump (the swing itself and
+  the size and direction of the jump). The swing's amplitude is therefore
+  not sourced.
+
+Ours (engine build v31, `engine/player/player.gd`, `T.grapple_*`): LT on a
+point within 25 fires the line from the ground or the air, with no jump (Tom,
+playtest v29: jumping while locking "just didn't work"). The swing is a
+pendulum the engine draws: period 3.3 s and length up to 10 from the data
+above, joined where you are and already moving outward, reaching 12 degrees
+further out than where you joined and never less than 50 (our pick, so a late
+or close latch still carries across), 65 at most. Over a floor the line is
+taken in so the feet clear it. The stick turns the plane. Letting go throws
+you along the swing with a push of 13 split forward and up (the number is
+Prime 2's jump force, the split is ours), capped at 15 m/s on the level, and
+the throw is not braked in the air. A grapple point is only offered to
+lock-on while the line could fire at it.
+
 ## Morph Ball [P2DATA, KIRSCH]
 
 Ball max speed 25, air 10, water 15; ball camera: elevation 30 deg, chase

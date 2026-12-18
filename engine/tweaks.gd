@@ -106,7 +106,25 @@ var boost_base := 7.0
 var boost_gain := 9.0
 
 # ---- grapple
-var grapple_range := 16.0      # [P2 GrappleDistance 25 units]
+var grapple_range := 25.0      # how far away a point takes the line [P2 GrappleDistance 25; was 16 until v30, TOM: points were past the line's reach]
+var grapple_min_flat := 2.0    # the point must be further than this on the level [DECOMP: 2.0]
+var grapple_len := 10.0        # longest line while swinging; further away, you are pulled in to it [P2 beam length 10]
+var grapple_len_min := 3.0     # [PICK]
+var grapple_clear := 0.4       # the feet pass this far over a floor under the point [PICK]
+var grapple_period := 3.3      # seconds for a swing out and back [P2 swing time 3.3]
+var grapple_amp_min := 50.0    # degrees each side of straight down, at least [PICK]
+var grapple_amp_gain := 12.0   # the swing goes this many degrees further out than where you joined it [PICK]
+var grapple_amp_max := 65.0    # and at most [PICK: with length 10 and period 3.3 the bottom of the swing is 21.6 m/s; P2 max velocity is 23]
+var grapple_turn := 1.2        # rad/s the stick turns the plane of the swing [PICK]
+var grapple_pull_speed := 22.0 # m/s of the pull onto the swing [PICK]
+var grapple_pull_min := 0.15   # seconds the pull takes, at least
+var grapple_pull_max := 0.6    # and at most
+var grapple_max_speed := 40.0
+var grapple_jump := 13.0       # size of the push when you let go [P2 jump force 13]
+var grapple_jump_fwd := 0.5    # share of it along the swing [PICK]
+var grapple_jump_up := 0.45    # share of it upward [PICK]
+var grapple_throw_max := 15.0  # most level speed you leave the line with, m/s [PICK; P2 max velocity on the line is 23]
+var grapple_release := 0.35    # seconds before the point you left takes the line again [PICK; P2's release time is 1.0]
 
 # ---- camera
 var fov := 78.0

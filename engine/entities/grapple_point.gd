@@ -1,13 +1,13 @@
 extends StaticBody3D
-## A grapple point: lock on (LT) in mid-air within range and the grapple beam
-## latches on. A bronze ring turning slowly round a blue core, with a soft
+## A grapple point: hold LT on it within T.grapple_range, standing or in the
+## air, and the grapple line latches on (the swing is in player.gd). A bronze ring turning slowly round a blue core, with a soft
 ## glow the eye (and the HUD's lock marker) finds from across a room.
 
 const Kit := preload("res://engine/entities/kit.gd")
 
 var scannable := true
 var scan_name := "GRAPPLE POINT"
-var scan_text := "Magnetic anchor. Lock on in mid-air to latch the grapple line and swing."
+var scan_text := "Magnetic anchor. Hold LT on it to latch the grapple line and swing. Let go to jump off."
 var log_cat := "Scans"
 var _ring: MeshInstance3D
 

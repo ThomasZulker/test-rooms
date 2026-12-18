@@ -64,8 +64,10 @@ static func pick(pl: Player, scan: bool, skip: Node = null) -> Node3D:
 		var sp := screen_pos(cam, p)
 		if grapple and not scan:
 			# Grapple points hang overhead; you cannot look up while holding LT,
-			# so they get a much wider cone (Tom, v25).
-			if not pl.has_power("grapple") or fwd.angle_to(to) > 1.25:
+			# so they get a much wider cone (Tom, v25). And one is only offered
+			# while LT would fire the line at it (in range, not right overhead),
+			# so its marker always means "LT swings from this" [PICK].
+			if fwd.angle_to(to) > 1.25 or not pl._can_grapple(t):
 				continue
 		else:
 			if not in_zone(sp, scan) or absf(asin(clampf(to.y / dist, -1.0, 1.0))) > max_el:

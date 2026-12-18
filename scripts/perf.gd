@@ -2,6 +2,7 @@ extends Node
 ## Frame-time logger. Writes to user://perf.log (the last session is kept as
 ## perf_prev.log). Once a second: worst frame and average FPS. Any frame over
 ## SPIKE_MS is written on its own line with what happened just before it.
+## Frame times are wall clock, so a long stall shows at its true length.
 
 const SPIKE_MS := 25.0
 var f: FileAccess
@@ -11,6 +12,7 @@ var frames := 0
 var notes: Array[String] = []   # recent events, cleared each frame
 var last_notes: Array[String] = []
 var start_ms := 0
+var _last_usec := 0             # wall clock at the previous frame
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
@@ -32,12 +34,16 @@ func note(what: String) -> void:
 	if notes.size() < 8:
 		notes.append(what)
 
-func _process(delta: float) -> void:
+func _process(_delta: float) -> void:
 	if f == null:
 		return
-	var ms := delta * 1000.0
+	# Wall clock, not the engine's delta: Godot caps delta at 8 physics steps
+	# (133 ms), which hid stalls of a second or more in the v29 playtest log.
+	var now := Time.get_ticks_usec()
+	var ms := (now - _last_usec) / 1000.0 if _last_usec > 0 else 0.0
+	_last_usec = now
 	frames += 1
-	t += delta
+	t += ms / 1000.0
 	worst = maxf(worst, ms)
 	var s := (Time.get_ticks_msec() - start_ms) / 1000.0
 	if ms > SPIKE_MS:

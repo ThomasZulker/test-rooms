@@ -71,7 +71,17 @@ var fire_block_t := 0.0       # the A press that leaves the scan visor must not 
 var denied_t := 0.0
 var boost := 0.0
 var grappling := false
-var grapple_len := 0.0
+var grapple_len := 0.0          # the line's length while swinging
+var grapple_axis := Vector3.FORWARD   # level unit vector: the way the swing carries you (from where you latched, past the point)
+var grapple_amp := 0.0          # how far the swing goes each side of straight down (radians)
+var grapple_t := 0.0            # seconds on the line
+var grapple_ph := 0.0           # where in the swing you joined it (radians of phase; 0 = the near end)
+var _grapple_from := Vector3.ZERO     # where the eye was when the line latched: the pull starts here
+var _grapple_pull := 0.0        # seconds the pull onto the swing takes
+var _grapple_off := 0.0         # seconds the swing has been blocked by something solid
+var _grapple_cool := 0.0        # after letting go: seconds before the same point takes the line again
+var _grapple_last: Node3D = null
+var _flung := false             # in the air after letting go of the line: the throw is kept until you land
 var water: Node = null        # the water volume we are in (set by it)
 var spawn := Vector3.ZERO
 var hud: Node
@@ -336,12 +346,11 @@ func _stand(delta: float) -> void:
 	var turn_want := 0.0
 	var hv := Vector2(velocity.x, velocity.z)
 	if lock_target and grappling:
-		# Swinging: face the way you are swinging (not back at the anchor), so
-		# the stick pumps the swing and you land facing forward on release.
-		if hv.length() > 1.5 and hv.dot(Vector2(-sin(yaw), -cos(yaw))) > -0.2:
-			yaw = lerp_angle(yaw, atan2(-hv.x, -hv.y), 1.0 - exp(-4.0 * delta))
-		pitch = lerpf(pitch, 0.15, 1.0 - exp(-4.0 * delta))
-		strafe = mv.x
+		# On the line: look the way the swing carries you (not up at the
+		# anchor), on the way out and on the way back, so the far side stays
+		# in view and you land facing forward when you let go.
+		yaw = lerp_angle(yaw, atan2(-grapple_axis.x, -grapple_axis.z), 1.0 - exp(-6.0 * delta))
+		pitch = lerpf(pitch, 0.1, 1.0 - exp(-5.0 * delta))
 	elif lock_target or orbit_on:
 		var tp := tpos(lock_target) if lock_target else orbit_pt
 		_face(tp, delta)
@@ -401,18 +410,35 @@ func _stand(delta: float) -> void:
 		acc = 0.0
 	if free_look and not on_floor:
 		acc = 0.0   # RT in mid-air keeps the jump's momentum (as in Prime), so you can aim while platforming
-	# Grapple (Prime-style): in mid-air, lock on to a grapple point in range
-	# and the beam latches on; you swing on it until LT is released.
+	# Grapple line (Prime's rules, docs/PRIME_REFERENCE.md "Grapple"): hold LT
+	# on a grapple point in range, standing or in the air, and the line fires.
+	# No jump is needed [DECOMP: nothing in the grapple code asks whether the
+	# hunter is on the ground; TOM, playtest v29: having to jump while locking
+	# "just didn't work"].
+	_grapple_cool = maxf(_grapple_cool - delta, 0.0)
 	var gp: Node3D = lock_target if lock_target and lock_target.has_method("grapple_point") else null
-	if gp and has_power("grapple") and not on_floor and not grappling and gp.grapple_point().distance_to(eye_pos()) < T.grapple_range:
-		grappling = true
-		grapple_len = clampf(gp.grapple_point().distance_to(eye_pos()), 3.0, T.grapple_range)
-		Perf.note("grapple")
-	if grappling and (gp == null or on_floor):
-		grappling = false
-	var swing_v := velocity
-	velocity.x = move_toward(velocity.x, wish.x * speed, acc * delta)
-	velocity.z = move_toward(velocity.z, wish.z * speed, acc * delta)
+	if grappling and gp == null:
+		_grapple_end(not locking)       # LT let go: jump off. The lock was lost another way (line of sight): just drop.
+	elif not grappling and gp and _can_grapple(gp):
+		_grapple_begin(gp)
+	if grappling:
+		_grapple_move(gp, mv, delta)
+		_draw_rope(gp.grapple_point())
+		_weapons(delta)
+		return
+	if on_floor or wet:
+		_flung = false
+	if _flung:
+		# Thrown off the grapple line: the throw is not braked in the air. The
+		# stick steers it, and cannot push it faster than it already is.
+		var hv2 := Vector2(velocity.x, velocity.z)
+		var top := maxf(hv2.length(), speed)
+		hv2 = (hv2 + Vector2(wish.x, wish.z) * (acc * 0.5 * delta)).limit_length(top)
+		velocity.x = hv2.x
+		velocity.z = hv2.y
+	else:
+		velocity.x = move_toward(velocity.x, wish.x * speed, acc * delta)
+		velocity.z = move_toward(velocity.z, wish.z * speed, acc * delta)
 	if in_water() and water.get("current") is Vector3:
 		var push: Vector3 = water.current * (0.35 if has_power("deep") else 1.0)
 		velocity.x += push.x * delta
@@ -443,7 +469,7 @@ func _stand(delta: float) -> void:
 	jump_buffer -= delta
 	if Input.is_action_just_pressed("jump"):
 		jump_buffer = T.jump_buffer
-	var can_air_jump := not on_floor and coyote <= 0.0 and has_power("double_jump") and _air_jumps < 1 and not grappling
+	var can_air_jump := not on_floor and coyote <= 0.0 and has_power("double_jump") and _air_jumps < 1
 	if jump_buffer > 0.0 and (coyote > 0.0 or can_air_jump):
 		jump_buffer = 0.0
 		if coyote <= 0.0:
@@ -459,25 +485,12 @@ func _stand(delta: float) -> void:
 			velocity.y = maxf(velocity.y, j_min)
 			lift_t = T.jump_lift_time
 			Perf.note("jump")
-	if grappling:
-		lift_t = 0.0
-		velocity = swing_v + Vector3(0, -T.gravity, 0) * delta + wish * 10.0 * delta
 	var vy := velocity.y
 	var pre := global_position
 	move_and_slide()
 	if on_floor and wish.length() > 0.2 and dash_t <= 0.0:
 		_step_up(pre, wish, speed, delta)
-	if grappling:
-		var anchor: Vector3 = gp.grapple_point()
-		var d := eye_pos() - anchor
-		if d.length() > grapple_len:
-			var n := d.normalized()
-			global_position += anchor + n * grapple_len - eye_pos()
-			var rv := velocity.dot(n)
-			if rv > 0.0:
-				velocity -= n * rv
-		grapple_len = move_toward(grapple_len, minf(grapple_len, 6.0), delta * 1.5)   # reel in a little
-	_draw_rope(gp.grapple_point() if grappling else Vector3.ZERO)
+	_draw_rope(Vector3.ZERO)
 	if is_on_floor() and not on_floor:
 		land_dip = clampf(-vy * 0.012, 0.0, 0.2)
 		if vy < -24.0:
@@ -487,6 +500,115 @@ func _stand(delta: float) -> void:
 		bob += delta * TAU / T.bob_period * clampf(hspeed / T.walk_speed, 0.3, 1.2)
 
 	_weapons(delta)
+
+# ---------------------------------------------------------------- grapple line
+## Whether LT on this grapple point fires the line now.
+func _can_grapple(gp: Node3D) -> bool:
+	if not has_power("grapple") or morphed or visor != "combat" or stun_t > 0.0:
+		return false
+	if _grapple_cool > 0.0 and gp == _grapple_last:
+		return false
+	var to: Vector3 = gp.grapple_point() - eye_pos()
+	if to.length() > T.grapple_range:
+		return false
+	# [DECOMP] the point must be more than 2 units away measured on the level:
+	# from right underneath there is no way to swing.
+	return Vector2(to.x, to.z).length() > T.grapple_min_flat
+
+## The line latches. The swing is a pendulum drawn by the engine, not left to
+## the physics: its plane runs from where you are through the point, its
+## length is how far away the point is (pulled in to T.grapple_len if it is
+## further). You join it where you are, already moving outward, and it swings
+## a little further out on the far side than where you joined (never less
+## than T.grapple_amp_min), so a late or a close latch still carries across.
+## [DECOMP: pulled onto the swing, a pendulum on a fixed period, the stick
+## turns its plane. P2DATA: length 10, period 3.3 s. The amplitude rule and
+## the pull are ours: that part of Prime's code was not read.]
+func _grapple_begin(gp: Node3D) -> void:
+	var a: Vector3 = gp.grapple_point()
+	var e := eye_pos()
+	var to := a - e
+	var flat := Vector3(to.x, 0.0, to.z)
+	grapple_axis = flat.normalized()
+	grapple_len = clampf(to.length(), T.grapple_len_min, T.grapple_len)
+	# A floor under the point: take the line in so the feet pass over it at the
+	# bottom of the swing (over a pit this changes nothing) [PICK].
+	var q := PhysicsRayQueryParameters3D.create(a, a + Vector3.DOWN * (T.grapple_len + T.eye + 2.0))
+	q.exclude = [get_rid(), gp.get_rid()] if gp is CollisionObject3D else [get_rid()]
+	var under := get_world_3d().direct_space_state.intersect_ray(q)
+	if not under.is_empty():
+		grapple_len = clampf(a.y - under.position.y - T.eye - T.grapple_clear, T.grapple_len_min, grapple_len)
+	var out := atan2(flat.length(), to.y)        # how far out from straight under the point you are now
+	grapple_amp = clampf(out + deg_to_rad(T.grapple_amp_gain), deg_to_rad(T.grapple_amp_min), deg_to_rad(T.grapple_amp_max))
+	grapple_ph = acos(clampf(out / grapple_amp, 0.0, 1.0))
+	grapple_t = 0.0
+	_grapple_from = e
+	_grapple_pull = clampf(e.distance_to(_grapple_at(a, 0.0)) / T.grapple_pull_speed, T.grapple_pull_min, T.grapple_pull_max)
+	_grapple_off = 0.0
+	_grapple_last = gp
+	grappling = true
+	lift_t = 0.0
+	dash_t = 0.0
+	jump_buffer = 0.0
+	Perf.note("grapple")
+
+## Where the eye is on the swing t seconds after latching.
+func _grapple_at(anchor: Vector3, t: float) -> Vector3:
+	var th := -grapple_amp * cos(TAU * t / T.grapple_period + grapple_ph)
+	return anchor + grapple_axis * (sin(th) * grapple_len) + Vector3(0, -cos(th) * grapple_len, 0)
+
+func _grapple_move(gp: Node3D, mv: Vector2, delta: float) -> void:
+	var a: Vector3 = gp.grapple_point()
+	grapple_t += delta
+	# The stick turns the plane of the swing round the point [DECOMP].
+	if absf(mv.x) > 0.15:
+		grapple_axis = grapple_axis.rotated(Vector3.UP, -mv.x * T.grapple_turn * delta)
+	var want := _grapple_at(a, grapple_t)
+	if grapple_t < _grapple_pull:
+		want = _grapple_from.lerp(want, smoothstep(0.0, 1.0, grapple_t / _grapple_pull))
+	# Carried there as a velocity, so walls and floors still stop the body.
+	velocity = ((want - eye_pos()) / delta).limit_length(T.grapple_max_speed)
+	move_and_slide()
+	# Something solid in the way of the swing: the line lets go rather than
+	# grinding you against it. Feet on a floor past the pull: you have landed.
+	_grapple_off = _grapple_off + delta if eye_pos().distance_to(want) > 0.5 else 0.0
+	if _grapple_off > 0.2 or (is_on_floor() and grapple_t > _grapple_pull + 0.15):
+		lock_target = null
+		_grapple_end(false)
+
+## Where you are on the swing: -1 the near end, 0 the bottom, +1 the far end.
+func grapple_swing() -> float:
+	return -cos(TAU * grapple_t / T.grapple_period + grapple_ph) if grappling else 0.0
+
+## How fast the swing is turning, radians a second (+ = outward).
+func grapple_rate() -> float:
+	return grapple_amp * TAU / T.grapple_period * sin(TAU * grapple_t / T.grapple_period + grapple_ph) if grappling else 0.0
+
+## Off the line. jump: let go on purpose, so you leave with the swing's speed
+## plus a push along it and upward [DECOMP: releasing gives a jump impulse
+## along the swing; P2DATA jump force 13, used here as the size of that push].
+func _grapple_end(jump: bool) -> void:
+	if not grappling:
+		return
+	grappling = false
+	_grapple_cool = T.grapple_release
+	var w := TAU / T.grapple_period
+	var th := -grapple_amp * cos(w * grapple_t + grapple_ph)
+	var rate := grapple_amp * w * sin(w * grapple_t + grapple_ph)   # radians a second, + = outward
+	var along := grapple_axis * cos(th) + Vector3.UP * sin(th)   # the way the swing moves when rate > 0
+	var v := along * (rate * grapple_len)
+	if grapple_t < _grapple_pull:
+		v = velocity.limit_length(T.walk_speed)                   # still being pulled in: no swing to leave with
+	elif jump:
+		var side := signf(rate) if absf(rate) > 0.15 else signf(th)
+		v += grapple_axis * (side * T.grapple_jump * T.grapple_jump_fwd) + Vector3.UP * (T.grapple_jump * T.grapple_jump_up)
+	# The throw is capped on the level, so letting go at the bottom of a long
+	# swing does not fire you across the room.
+	var flat_v := Vector2(v.x, v.z).limit_length(T.grapple_throw_max)
+	velocity = Vector3(flat_v.x, v.y, flat_v.y)
+	coyote = 0.0
+	_flung = true
+	Perf.note("grapple off")
 
 ## Walk up a low ledge instead of stopping dead against it.
 func _step_up(pre: Vector3, wish: Vector3, speed: float, delta: float) -> void:
@@ -578,8 +700,7 @@ func _check_lock() -> void:
 	# A combat lock survives the target going behind cover; a scan or a
 	# grapple needs a clear line.
 	if (visor == "scan" or lock_target.has_method("grapple_point")) and not Targeting.sees(self, lock_target, p):
-		lock_target = null
-		grappling = false
+		lock_target = null          # a line that is out goes with it (_stand sees the lock gone)
 
 ## Swing the view onto a point at a fixed rate, then hold it rigidly (Prime).
 func _face(tp: Vector3, delta: float) -> void:

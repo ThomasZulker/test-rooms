@@ -452,26 +452,68 @@ func triggers() -> void:
 # ---------------------------------------------------------------- grapple
 func grapple() -> void:
 	var gp: Node3D = ents("ea", "grapple")[0]
-	check(gp.has_method("grapple_point") and gp.grapple_point().is_equal_approx(Vector3(0, 10, 6)), "grapple_point() is its position")
+	var at: Vector3 = gp.grapple_point()
+	check(gp.has_method("grapple_point") and at.is_equal_approx(Vector3(0, 10, 6)), "grapple_point() is its position")
 	check(gp.is_in_group("lockable") and gp.is_lockable() and gp.get_child_count() >= 4, "lockable, with a hook to see")
-	put(Vector3(0, 0.1, 10), 0.0)
+	# From the ground, no jump [TOM, playtest v29; Prime's code has no in-the-air rule].
+	put(Vector3(0, 0.1, 13), 0.0)
 	await seconds(0.3)
-	press("jump")
-	await seconds(0.3)
+	check(p.is_on_floor(), "standing 7 m short of a point 10 m up")
 	press("lock")
 	await frames(4)
-	check(p.lock_target == gp, "locked on in mid-air")
-	check(p.grappling, "the beam latches")
-	release("jump")
-	var len0: float = p.grapple_len
-	await seconds(1.0)
-	check(p.grappling and not p.is_on_floor(), "still hanging after a second")
-	check(p.eye_pos().distance_to(gp.grapple_point()) <= len0 + 0.2, "held on the rope (%.1f m of %.1f)" % [p.eye_pos().distance_to(gp.grapple_point()), len0])
-	check(p.global_position.z < 6.5, "and swung under the point (z %.1f from 10)" % p.global_position.z)
+	check(p.lock_target == gp and p.grappling, "LT alone latches the line, feet on the ground")
+	check(p.grapple_len < 10.0 - T.eye and p.grapple_len > 7.0, "over a floor the line is taken in so the swing clears it (%.1f m)" % p.grapple_len)
+	await seconds(p._grapple_pull + 0.1)
+	check(p.grappling and not p.is_on_floor(), "pulled off the ground onto the swing")
+	near(p.eye_pos().distance_to(at), p.grapple_len, 0.3, "at the line's length from the point")
+	var low := 99.0
+	var far_z := 99.0
+	for i in 95:           # to the far end of the swing: at most half of T.grapple_period
+		await get_tree().physics_frame
+		low = minf(low, p.global_position.y)
+		far_z = minf(far_z, p.global_position.z)
+	check(p.grappling and low > 0.2, "the swing passes over the floor (feet %.2f m up at the lowest)" % low)
+	check(far_z < 2.5, "and carries to the far side of the point (z %.1f, point at 6, start 13)" % far_z)
+	check(absf(wrapf(p.yaw, -PI, PI)) < 0.2 and p.pitch < 0.3, "looking the way the swing goes, not up at the point")
+	# The stick turns the plane of the swing.
+	var ax0: Vector3 = p.grapple_axis
+	press("move_right")
+	await seconds(0.5)
+	release("move_right")
+	check(p.grappling and p.grapple_axis.angle_to(ax0) > 0.3, "stick right turns the swing round the point (%.2f rad)" % p.grapple_axis.angle_to(ax0))
+	# Let go on the way out: thrown along the swing.
+	check(await until(func(): return p.grapple_swing() > 0.1 and p.grapple_swing() < 0.6 and p.grapple_rate() > 0.0, 400), "wait until past the bottom on the way out")
+	var dirh: Vector3 = p.grapple_axis
+	var from_p: Vector3 = p.global_position
 	release("lock")
+	await frames(2)
+	check(not p.grappling and p.velocity.dot(dirh) > 6.0 and p.velocity.y > 2.0, "letting go of LT throws you along the swing and up (%.1f m/s along, %.1f up)" % [p.velocity.dot(dirh), p.velocity.y])
+	check(await until(func(): return p.is_on_floor(), 400), "and you land")
+	check((p.global_position - from_p).dot(dirh) > 4.0, "well beyond where you let go (%.1f m)" % (p.global_position - from_p).dot(dirh))
+	# Pulled in from far away; not from out of range; not from right underneath.
+	put(Vector3(0, 0.1, 22), 0.0)
+	await seconds(0.6)
+	var keep: float = T.grapple_range
+	T.grapple_range = 12.0
+	press("lock")
+	await frames(6)
+	check(p.lock_target != gp and not p.grappling and Targeting.pick(p, false) != gp, "18 m away with a 12 m range: out of reach, so it is not offered, not locked, no line")
+	release("lock")
+	T.grapple_range = keep
 	await frames(3)
-	check(not p.grappling, "letting go of LT lets go of the rope")
-	await seconds(1.5)
+	check(p.hover_target == gp, "in range (%.0f m) it is the lock candidate again, from the ground" % keep)
+	press("lock")
+	await frames(4)
+	check(p.lock_target == gp and p.grappling, "and LT fires the line")
+	await seconds(p._grapple_pull + 0.1)
+	near(p.eye_pos().distance_to(at), p.grapple_len, 0.4, "and you are pulled in to the swing from 18 m out")
+	release("lock")
+	check(await until(func(): return p.is_on_floor(), 400), "down again")
+	put(Vector3(0, 0.1, 7.2), 0.0)
+	await frames(3)
+	check(not p._can_grapple(gp), "right underneath the point (1.2 m off) there is no swing to make")
+	put(Vector3(0, 0.1, 20), 0.0)
+	await seconds(1.1)
 
 # ---------------------------------------------------------------- save station
 func savepoint() -> void:
