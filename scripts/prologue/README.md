@@ -137,6 +137,13 @@ xvfb-run -a godot --path . --rendering-driver opengl3 res://tools/pro_scene_shot
 godot --headless --path . res://tests/pro_director.tscn  # the whole story in stages, scenes at 8x speed
 ```
 
+The busy moments timed on the device (fights and scenes, where tests/bench.gd only stands and
+turns). About five minutes, BENCH lines on stdout and in user://pro_bench.log:
+
+```
+godot res://tools/pro_bench.tscn [-- --only=hold,chapel,boss,escape,alarm,orbit,ritual] [--greybox]
+```
+
 Screenshot views are world coordinates (ship rooms: x - 400), yaw 0 faces -z, 180 faces +z,
 90 faces -x; pitch up is positive. Images are 1280 x 720, `shot_N.png`.
 
