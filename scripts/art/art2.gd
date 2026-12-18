@@ -10,7 +10,7 @@ class_name Art2
 ##   lamps_<theme>_<texture>   lamp glass over a textured strip, colour owned by a script
 ##   <any of these>@bus  the same, with its lamps on the room's switched circuit (set_zone)
 const DIR := "res://assets/art2/"
-const THEMES := {"cr": "crusader", "hn": "hunter", "od": "order"}
+const THEMES := {"cr": "crusader", "hn": "hunter", "od": "order", "bio": "creature"}
 const BAKED_LAYER := 2
 ## Scripted nodes in a room that take a prop model when one exists.
 const PROP_NODES := {"Gunship": "gunship", "OrderShuttle": "order_courier"}

@@ -16,7 +16,7 @@ import numpy as np
 
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..")
 UP = np.array([0.0, 1.0, 0.0])
-THEMES = {"cr": "crusader", "hn": "hunter", "od": "order"}     # material prefix -> texture folder
+THEMES = {"cr": "crusader", "hn": "hunter", "od": "order", "bio": "creature"}     # material prefix -> texture folder
 
 
 def v3(*a):
