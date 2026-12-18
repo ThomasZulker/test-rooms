@@ -144,7 +144,7 @@ static func drop_orb(parent: Node, pos: Vector3, chance: float) -> void:
 	if randf() >= chance:
 		return
 	var orb := Node3D.new()
-	orb.set_script(preload("res://scripts/orb3d.gd"))
+	orb.set_script(preload("res://engine/entities/orb.gd"))
 	orb.amount = 20 if randf() < 0.25 else 10
 	orb.position = pos
 	parent.add_child(orb)

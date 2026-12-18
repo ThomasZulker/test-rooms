@@ -3,13 +3,15 @@ config_version=5
 
 [application]
 config/name="Test Rooms"
-config/description="2D and 3D greybox test rooms for the Metroid-like prototype."
+config/description="First-person exploration game (working title)."
 run/main_scene="res://menu.tscn"
 config/features=PackedStringArray("4.7", "GL Compatibility")
 
 [autoload]
 Controls="*res://scripts/controls.gd"
 Perf="*res://scripts/perf.gd"
+T="*res://engine/tweaks.gd"
+State="*res://engine/state.gd"
 
 [display]
 window/size/viewport_width=1280
