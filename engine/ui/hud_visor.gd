@@ -337,6 +337,7 @@ func refresh() -> void:
 	_pkey(5, _doors_rev * 2 + int(scanning))
 	var reading := 0 if hud.scan_title == "" else (1 if hud._scan_k < 1.0 else 2)
 	_pkey(6, (reading * 2 + int(Controls.using_pad)) * 2 + int(Controls.touch_active))
+	_pkey(7, (hash(hud.boss_name) % 1000000) * 1000000 + roundi(hud.boss_frac * 900.0) * 1000 + roundi(hud.boss_trail * 900.0) if hud.boss_name != "" else 0)
 	if hud.scan_title != _scan_key:
 		_scan_key = hud.scan_title
 		_dirty = true
@@ -467,6 +468,8 @@ func _world_scan(ci: Hud, p: Player, c: Vector2) -> void:
 		var sp := cam.unproject_position(wp)
 		if sp.x < -20.0 or sp.x > sz.x + 20.0 or sp.y < -20.0 or sp.y > sz.y + 20.0:
 			continue
+		if not ci.marker_seen(node, wp):
+			continue
 		count += 1
 		if State.scanned.has(node.get("scan_name")):
 			HudSkin.draw_scan_marker(ci, sp, "done", t)
@@ -546,6 +549,8 @@ func _paint_panels(ci: CanvasItem) -> void:
 	_radar(ci, p)
 	if hud.timer >= 0.0:
 		HudSkin.draw_timer(ci, sz, hud.timer, hud.timer_total, hud.timer_label, t)
+	if hud.boss_name != "":
+		_boss(ci, sz)
 	var warn := hud.warn_alpha()
 	if warn > 0.0:
 		HudSkin.draw_warning(ci, sz, hud.warn_text, warn, t)
@@ -556,6 +561,24 @@ func _paint_panels(ci: CanvasItem) -> void:
 		_radio(ci, sz, t, 3 if tip_rows == 0 else 2, RADIO_LIFT if tip_rows == 2 else 0.0)
 	if hud.scan_title != "":
 		_scan_panel(ci, sz)
+
+# ---- boss bar: the name over a bar on the top arc (under the countdown, and under a warning too, when a countdown runs)
+func _boss(ci: CanvasItem, sz: Vector2) -> void:
+	var w := 460.0
+	var x := -w * 0.5
+	var down := 0.0
+	if hud.timer >= 0.0:
+		down = 150.0 if hud.warn_alpha() > 0.0 else 100.0
+	HudSkin.begin(ci, HudSkin.on_arc(sz, HudSkin.TOP, 0.0) * Transform2D(0.0, Vector2(0.0, down)))
+	HudSkin.smoke(ci, Rect2(x - 50.0, -20.0, w + 100.0, 84.0), 0.5)
+	HudSkin.text(ci, hud.boss_name, Vector2(x, 16.0), HudSkin.PX_LABEL, HudSkin.GOLD, "label", HORIZONTAL_ALIGNMENT_CENTER, w)
+	var r := Rect2(x, 28.0, w, 9.0)
+	ci.draw_rect(r, Color(HudSkin.DANGER, 0.16))
+	if hud.boss_trail > hud.boss_frac:
+		ci.draw_rect(Rect2(r.position, Vector2(w * hud.boss_trail, r.size.y)), Color(HudSkin.TEXT, 0.75))
+	ci.draw_rect(Rect2(r.position, Vector2(w * hud.boss_frac, r.size.y)), HudSkin.DANGER)
+	HudSkin.ruler(ci, Vector2(x, 42.0), Vector2(x + w, 42.0), HudSkin.DANGER, 11.5, 5, 1.0, hud.boss_frac)
+	HudSkin.end(ci)
 
 # ---- radar: the way out (doors of this room) and the thing locked or in the sights
 func _radar(ci: CanvasItem, p: Player) -> void:

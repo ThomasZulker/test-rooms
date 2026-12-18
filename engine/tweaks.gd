@@ -115,7 +115,7 @@ var bob_y := 0.14 * U * 0.5
 var bob_period := 0.39         # [P2 CameraBobPeriod]
 var gun_bob := 0.22            # [P2 GunBobMagnitude]
 var hud_lag := 1.0             # helmet/HUD sway strength (0 = off)
-var death_to_save := false     # false: dying returns you to where you entered the room [TOM v14]; true: last save (Prime)
+var death_hold := 1.4           # seconds the ENERGY DEPLETED card stays up before you are put back [PICK]
 
 # ---- water (normal suit) [world design numbers, Claude proposal]
 var water_walk := 3.0

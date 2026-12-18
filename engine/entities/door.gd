@@ -30,8 +30,20 @@ var pending := false  # shot, waiting for the room behind it to finish loading
 var is_open := false
 var open_t := 0.0
 var scannable := true    # off: no scan marker, cannot be scanned
-var scan_name := ""
-var scan_text := ""
+## What the scan says follows the door's state, so a locked hatch never claims
+## that weapon fire opens it [TOM, playtest v29]. A locked hatch scans under
+## its own name: having scanned an open one does not hide it.
+var scan_name: String:
+	get:
+		return ("LOCKED " if is_locked() else "") + ("MISSILE HATCH" if kind == "missile" else "HATCH")
+var scan_text: String:
+	get:
+		if is_locked():
+			return lock_text if lock_text != "" else "This hatch is sealed. Weapon fire will not open it until its lock is released."
+		if kind == "missile":
+			return "Hatch with a reinforced blast shield. Beam fire has no effect. A missile impact will destroy the shield and open the hatch."
+		return "Standard pressure hatch. Its sensor opens it when struck by any weapon fire."
+var lock_text := ""      # what the scan of this hatch says while it is locked ("" = the standard line)
 var shutter_shape: CollisionShape3D
 var face: Node3D          # door details, built in local XY (normal +Z), turned to fit the wall
 var petals: Array[MeshInstance3D] = []
@@ -77,12 +89,6 @@ func _ready() -> void:
 	add_to_group("doors")
 	if scannable:
 		add_to_group("scannable")
-	if kind == "missile":
-		scan_name = "MISSILE HATCH"
-		scan_text = "Hatch with a reinforced blast shield. Beam fire has no effect. A missile impact will destroy the shield and open the hatch."
-	else:
-		scan_name = "HATCH"
-		scan_text = "Standard pressure hatch. Its sensor opens it when struck by any weapon fire."
 	var across := Vector3(0, 0, 1) if axis == "x" else Vector3(1, 0, 0)
 	var thick := Vector3(1, 0, 0) if axis == "x" else Vector3(0, 0, 1)
 	var M := mats(kind)

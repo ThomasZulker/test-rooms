@@ -129,6 +129,7 @@ func lockdown_clear() -> void:
 	var door: Node = w.doors["EAB"]
 	await seconds(0.4)
 	check(door.locked, "lockdown: the door is held while an enemy lives and you are inside")
+	check(door.scan_name == "LOCKED HATCH" and not door.scan_text.contains("weapon fire."), "a held door scans as sealed: it does not claim that fire opens it")
 	door.hit(1, "pulse")
 	await frames(3)
 	check(not door.is_open, "a held door does not open")
@@ -137,6 +138,7 @@ func lockdown_clear() -> void:
 	foe.hit(9, "pulse")
 	await seconds(0.5)
 	check(not door.locked, "all enemies dead: the door is let go")
+	check(door.scan_name == "HATCH" and door.scan_text.contains("any weapon fire"), "let go, it scans as a standard hatch again")
 	check(State.flag("e_clear") and game.hud.msg == "DOORS UNLOCKED", "its flag is set and the HUD says so")
 
 # ---------------------------------------------------------------- pickups
@@ -493,6 +495,27 @@ func savepoint() -> void:
 	put(Vector3(10, 0.1, 24))
 	await frames(4)
 	check(p.energy == p.max_energy and sp.saves == 2, "stepping off and on does")
+	# Dying returns you to the station, with everything since undone [TOM, playtest v29].
+	check(game.restore.kind == "save" and game.restore.room == "ea", "the station is now the restore point")
+	game.set_flag("after_save")
+	State.take("ea:after_save")
+	var got := []
+	game.restored.connect(func(pt): got.append(pt), CONNECT_ONE_SHOT)
+	put(Vector3(0, 0.1, 20), 0.0)
+	await frames(4)
+	p.missiles = 0
+	p.hurt(999, p.global_position + Vector3(0, 0, -1))
+	check(p.dead, "energy gone: down")
+	await seconds(1.4)
+	check(game._death != null and game._death.visible and game._death.get_child(1).text.contains("last save"), "a card over the black says where you are going back to")
+	check(await until(func(): return not p.dead and not p.cutscene, 600), "then you are put back")
+	check(p.global_position.distance_to(Vector3(10, 0.1, 24)) < 1.5 and game.world.current == "ea", "at the save station, not where you died")
+	check(p.energy == p.max_energy and p.missiles == p.max_missiles, "with the suit as it was saved")
+	check(not game.flag("after_save") and not State.is_taken("ea:after_save"), "and everything done after the save undone")
+	check(got.size() == 1 and got[0].kind == "save", "directors are told once (Game.restored)")
+	check(game.hud.msg == "RETURNED TO LAST SAVE" and not game._death.visible, "the HUD says so and the card is gone")
+	check(ents("ea", "savepoint")[0].saves == 0, "arriving in the station this way does not save again")
+	await seconds(1.0)
 	put(Vector3(0, 0.1, 20), 0.0)
 	await frames(4)
 

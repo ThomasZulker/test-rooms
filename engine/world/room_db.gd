@@ -30,7 +30,7 @@ static func rescan() -> void:
 	for id in rooms:
 		for d: Dictionary in rooms[id].meta.get("doors", []):
 			var e := {"id": d.id, "a": id, "b": d.get("to", ""), "pos": d.pos, "axis": d.get("axis", "x"),
-				"kind": d.get("kind", "beam"), "lock": d.get("lock", "")}
+				"kind": d.get("kind", "beam"), "lock": d.get("lock", ""), "lock_text": d.get("lock_text", "")}
 			if doors.has(e.id):
 				push_error("RoomDB: door id '%s' declared twice (%s and %s)" % [e.id, doors[e.id].a, id])
 				continue

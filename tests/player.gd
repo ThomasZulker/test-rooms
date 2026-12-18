@@ -352,11 +352,23 @@ func run() -> void:
 	check(p.energy == T.base_energy - 20, "after it, hits land again")
 	p.drain(30.0, 0.5)
 	check(p.energy == T.base_energy - 35, "heat drains without a beat")
-	# dying
+	# dying [TOM, playtest v29]: back to the last restore point, not the door of the room you died in
+	check(game.restore.kind == "start" and game.restore.room == "ta", "a new game starts with a restore point")
 	put(Vector3(4, 0.05, 4), 0.0)
 	await seconds(1.0)
+	game.set_flag("before_mark")
+	p.missiles = 2
+	p.energy = 30
+	game.mark_checkpoint()
+	check(game.restore.kind == "checkpoint" and game.hud.msg == "CHECKPOINT", "mark_checkpoint: a clear checkpoint, named on the HUD")
+	game.set_flag("after_mark")
+	p.missiles = 0
+	put(Vector3(-6, 0.05, -6), 0.0)
+	await seconds(0.3)
 	p.hurt(500, p.global_position + Vector3(0, 0, -1))
 	check(p.dead, "energy gone: down")
-	await seconds(3.2)
-	check(not p.dead and p.energy == p.max_energy, "back up with full energy")
-	check(p.global_position.distance_to(game.check.pos) < 1.0 and game.world.current == "ta", "at the room's entry point")
+	check(await until(func(): return not p.dead and not p.cutscene, 600), "and put back")
+	check(p.global_position.distance_to(Vector3(4, 0.05, 4)) < 1.0 and game.world.current == "ta", "at the checkpoint, not where you died")
+	check(p.energy == p.max_energy and p.missiles == 2, "a checkpoint gives full energy and the missiles you had")
+	check(game.flag("before_mark") and not game.flag("after_mark"), "the world is as it was at the checkpoint")
+	check(game.hud.msg == "RETURNED TO CHECKPOINT", "and the HUD says so")

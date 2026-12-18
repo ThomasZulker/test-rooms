@@ -213,6 +213,43 @@ func hud_api(look: String) -> void:
 	check(hud.timer == 42.0, "a script with its own clock may write timer: the HUD shows it and does not run it down" + tag)
 	hud.timer = -1.0
 
+	# ---- boss bar [TOM, playtest v29: bosses need a health bar]
+	var boss_src := GDScript.new()
+	boss_src.source_code = "extends Node\nvar hp := 20\nvar max_hp := 20\n"
+	boss_src.reload()
+	var boss := Node.new()
+	boss.set_script(boss_src)
+	add_child(boss)
+	hud.show_boss("TEST WARDEN", boss)
+	await pframes(3)
+	check(hud.boss_name == "TEST WARDEN" and hud.boss_frac == 1.0, "show_boss(title, who): the bar is up and full" + tag)
+	boss.hp = 10
+	var drawn0: int = hud.frames_drawn
+	await pframes(4)
+	check(is_equal_approx(hud.boss_frac, 0.5) and hud.boss_trail > 0.5 and hud.boss_trail < 1.0, "it follows who.hp, with a pale trail running down behind it (%.2f)" % hud.boss_trail + tag)
+	check(hud.frames_drawn > drawn0, "and is drawn" + tag)
+	await seconds(2.0)
+	check(is_equal_approx(hud.boss_trail, 0.5), "the trail catches up" + tag)
+	boss.hp = 0
+	await seconds(0.5)
+	check(hud.boss_name != "" and hud.boss_frac == 0.0, "at zero the empty bar stays a moment" + tag)
+	await seconds(1.5)
+	check(hud.boss_name == "", "then takes itself away" + tag)
+	boss.hp = 20
+	hud.show_boss("TEST WARDEN", boss)
+	boss.free()
+	await seconds(1.8)
+	check(hud.boss_name == "", "a boss that is freed takes the bar with it" + tag)
+	hud.show_boss("BY HAND")
+	hud.set_boss(0.25)
+	await seconds(1.8)
+	check(hud.boss_name == "BY HAND" and is_equal_approx(hud.boss_frac, 0.25), "show_boss(title) + set_boss(fraction): driven by hand, it stays" + tag)
+	hud.start_timer(30.0, "CORE BREACH")
+	await pframes(4)
+	hud.stop_timer()
+	hud.hide_boss()
+	check(hud.boss_name == "", "hide_boss() removes it" + tag)
+
 	# ---- warn(): while called
 	for i in 12:
 		hud.warn("HEAT DAMAGE")
