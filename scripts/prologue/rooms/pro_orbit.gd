@@ -1,16 +1,20 @@
 extends RefCounted
-## LOW ORBIT (CLAUDE PROPOSAL): the set for one scene, played by the director
-## (scripts/prologue/director.gd, _scene_orbit): the troopship Palmer seen from
-## outside as it breaks up over the planet, the sleeper hold falling away in
-## one piece, and the hunter's gunship getting clear. Nobody walks here: the
-## player is parked on a plate far below (PT orbit_park) and the director's
-## camera does the looking.
-## Local frame (P.ORBIT): the Palmer lies along x, bow toward -x, 380 m long;
+## LOW ORBIT (CLAUDE PROPOSAL): the set for the two silent scenes outside the
+## ship, played by the director (scripts/prologue/director.gd):
+##   the opening   the transport hanging dark over the planet, one light
+##                 blinking on her spire (the distress beacon), and the
+##                 hunter's gunship coming in astern;
+##   the ending    the same ship burning, breaking in two, and the gunship
+##                 thrown down at the planet.
+## Nobody walks here: the player is parked on a plate far below (PT
+## orbit_park) and the director's camera does the looking.
+## Local frame (P.ORBIT): the ship lies along x, bow toward -x, 380 m long;
 ## the planet is behind and below it (-z, -y); the cameras stand off to +z.
 ## Scripted nodes, all under "Palmer": "Fore" and "Aft" (the two halves of the
-## hull), "Hold" (the sleeper hold on her back), fire sprites "Fire0".."FireN"
-## in both halves. Also "Gunship" and "Space". The art pass: every one of
-## these is a stand-in for a model seen from 300 to 600 m.
+## hull), "Hold" (the long pale deck on her back), fire sprites
+## "Fire0".."FireN" in both halves (hidden until the ending), "Aft/Beacon".
+## Also "Gunship" and "Space". The art pass: every one of these is a stand-in
+## for a model seen from 300 to 600 m.
 
 const Kit := preload("res://scripts/prologue/kit.gd")
 const Th := preload("res://scripts/prologue/things.gd")
@@ -18,7 +22,8 @@ const P := preload("res://scripts/prologue/pro_rooms.gd")
 const ArtHook := preload("res://scripts/prologue/art_hook.gd")
 
 const PLANET_DIR := Vector3(-0.15, -0.5, -1.0)
-const HOLD_AT := Vector3(-30, 40, 0)          # the sleeper hold on the hull's back
+const HOLD_AT := Vector3(-30, 40, 0)          # the cryo deck's long hull on her back
+const BEACON_AT := Vector3(150, 83, 0)        # the top of the bridge spire
 const GUNSHIP_AT := Vector3(150, 6, 60)       # just out of the hangar mouth, astern
 
 static func _mesh(parent: Node3D, st: SurfaceTool, m: Material) -> MeshInstance3D:
@@ -69,6 +74,7 @@ static func _half(n: Node3D, x0: float, x1: float, hull: Material, glow: Materia
 		f.position = Vector3(lerpf(x0, x1, rng.randf_range(0.02, 0.95)), rng.randf_range(-24.0, 6.0), rng.randf_range(8.0, 26.0))
 		f.set_meta("base", f.scale)
 		f.set_meta("phase", rng.randf_range(0.0, TAU))
+		f.visible = false                                              # the director lights them for the ending
 
 static func build(rb: RefCounted) -> void:
 	var k := Kit.new(rb, P.ORBIT)
@@ -106,7 +112,11 @@ static func build(rb: RefCounted) -> void:
 	for sz: float in [-1.0, 1.0]:
 		_box(st, Vector3(212, 6, sz * 16.0), Vector3(16, 20, 20))                    # drive bells
 	_mesh(aft, st, hull)
-	# The sleeper hold: a long pale vessel on her back, the one part with its own drive.
+	# The distress beacon: one red light on the spire. The director blinks it.
+	var bc: MeshInstance3D = BeamFX.sprite(aft, Color(1.0, 0.16, 0.08, 0.0), 30.0, "sprite", true)
+	bc.name = "Beacon"
+	bc.position = BEACON_AT
+	# The cryo deck: a long pale hull on her back.
 	var hold := Node3D.new()
 	hold.name = "Hold"
 	hold.position = HOLD_AT
@@ -117,19 +127,13 @@ static func build(rb: RefCounted) -> void:
 	_box(st, Vector3(0, 9, 0), Vector3(140, 4, 12))
 	for i in 5:
 		_box(st, Vector3(-60.0 + i * 30.0, 0, 0), Vector3(3, 19, 25))
-	var pale := StandardMaterial3D.new()                      # it is the bright piece: sunlit white, and soon glowing
+	var pale := StandardMaterial3D.new()                      # it is the bright piece: sunlit white
 	pale.albedo_color = Color(0.8, 0.8, 0.78)
 	pale.emission_enabled = true
 	pale.emission = Color(1.0, 0.86, 0.7)
 	pale.emission_energy_multiplier = 0.55
 	pale.roughness = 0.6
 	_mesh(hold, st, pale)
-	var beacon: MeshInstance3D = BeamFX.sprite(hold, Color(1.0, 0.95, 0.8, 0.0), 60.0, "sprite", true)
-	beacon.name = "Glow"
-	var trail: MeshInstance3D = BeamFX.sprite(hold, Color(1.0, 0.8, 0.5, 0.0), 40.0, "sprite", true)
-	trail.name = "Trail"
-	trail.position = Vector3(0, 40, 60)
-	trail.scale = Vector3(0.6, 5.0, 1.0)
 
 	# The gunship: art's model if there is one, else a small dart.
 	var gs: Node3D = Th.dyn(k, "Gunship", GUNSHIP_AT)
@@ -148,5 +152,5 @@ static func build(rb: RefCounted) -> void:
 		_mesh(gs, st, Kit.mat("plate"))
 	for sx: float in [-1.0, 1.0]:
 		BeamFX.sprite(gs, Color(0.5, 0.85, 1.0, 0.9), 1.6).position = Vector3(sx * 1.1, 1.8, 4.6)       # its drives
-	k.anchor("vista", Vector3(0, 0, 0), Vector3(0, 0, 1), "the Palmer from outside, 380 m long, a steel cathedral lying on its side over the planet: seen from 300 to 600 m, burning, then in two halves; the sleeper hold (node Hold) separates and falls away whole")
+	k.anchor("vista", Vector3(0, 0, 0), Vector3(0, 0, 1), "the transport from outside, 380 m long, a steel cathedral lying on its side over the planet: seen from 300 to 600 m; first dark with one red beacon blinking on the spire, at the end burning and in two halves")
 	k.finish()

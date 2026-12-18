@@ -1,28 +1,37 @@
 extends RefCounted
-## THE CROSSING (CLAUDE PROPOSAL). The seventh room and the boss: the reactor
-## well of the troopship Palmer, where the ship's four great frames meet.
+## REACTOR (CLAUDE PROPOSAL; "The Crossing" in v29). The seventh room and the
+## boss: the reactor well of the transport, where its four great frames meet.
 ##
 ## Plan (local to P.SHIP; angles 0 = +x starboard, 90 = +z aft, centre C):
 ##   a round shaft, radius 14.6, twenty-four sides. The floor is a ring from
 ##   radius 6 to the wall, round a well 12 m across and 14 m deep in which the
 ##   reactor core stands. Four bays are let into the wall at the cardinal
-##   points: aft the hatch from the sanctuary (DL6), starboard the hatch to the
-##   spine (DL7), forward the arms bay, to port the reactor watch. Four
+##   points: aft the hatch from the armory (DL6), starboard the hatch to the
+##   spine (DL7), forward a bay with two canisters, to port an empty bay. Four
 ##   buttress piers stand on the ring at the diagonals, 2.4 x 2.0 m, with a
 ##   3.2 m lane inside them (by the rail) and a 3.3 m lane behind them (under a
-##   flying arch).
+##   flying arch). The piers are the fight's cover.
 ## Section: well floor -14, core top -1.3, ring 0, rail 1.05, bay soffits and
 ##   the gallery 9, pier caps 11, cornice 17, the vault closing to the crown at
 ##   25, where the upper head of the reactor hangs down to 19.6. A beam stands
-##   between the core and the head; the Thurible hangs in it on the reactor's
-##   own lifting chains (scripts/prologue/thurible.gd).
-## Alarm: the Thurible is in the well and the well is burning; red light,
-##   broken chains swinging, wreckage on the ring to go round or hop over.
+##   between the core and the head. THE CORE LEECH sits clamped on top of the
+##   core, in the beam, its head at eye height in the middle of the ring
+##   (scripts/prologue/leech.gd, node "Leech").
+## Alarm: the leech is in the well and the well is burning; red light,
+##   wreckage on the ring to go round or hop over.
+## The Thurible of v29 (Tom: a good fight, but a mid-game one) is parked in
+## scripts/prologue/thurible.gd for a later boss room. Nothing here uses it.
 
 const Kit := preload("res://scripts/prologue/kit.gd")
 const Th := preload("res://scripts/prologue/things.gd")
 const P := preload("res://scripts/prologue/pro_rooms.gd")
-const Thurible := preload("res://scripts/prologue/thurible.gd")
+const Leech := preload("res://scripts/prologue/leech.gd")
+## Where the lifting winches hang in the crown (dressing only since the
+## Thurible left the prologue; the same numbers as thurible.gd, so the room's
+## shell is unchanged from v29).
+const CHAIN_R := 3.4
+const CHAIN_Y := 23.6
+const CHAIN_DEG := [30.0, 150.0, 270.0]
 const Fx := preload("res://scripts/prologue/lv_reactor_fx.gd")
 
 const C := Vector3(0, 0, -100)        # P.PT.reactor_centre
@@ -34,10 +43,7 @@ const RIBS := [22.5, 67.5, 112.5, 157.5, 202.5, 247.5, 292.5, 337.5]
 const UP := Vector3.UP
 
 ## Interactive things (local): the director and the tests read these.
-const STATION := Vector3(0, 0, -115.55)                 # arms locker, forward bay, faces aft (+z)
-const CRATES := [Vector3(-2.9, 0, -114.9), Vector3(2.9, 0, -114.9)]      # either side of the locker (both states)
-const CRATE_DEG := [28.0, 152.0, 208.0, 332.0]          # four more against the wall at radius 13.55 (not in the alarm)
-const WATCH_DEG := 64.0                                 # the reactor watch desk on the rail
+const CRATES := [Vector3(-2.9, 0, -114.9), Vector3(2.9, 0, -114.9)]      # forward bay (both states)
 
 static func pol(r: float, deg: float, y := 0.0) -> Vector3:
 	var a := deg_to_rad(deg)
@@ -63,7 +69,7 @@ static func build(rb: RefCounted) -> void:
 	var k := Kit.new(rb, P.SHIP)
 	var g: Node = k.g
 	var esc: bool = k.alarm
-	var gone: bool = esc or g.flag("lv_boss_dead")      # the Thurible is in the well
+	var gone: bool = esc or g.flag("lv_boss_dead")      # the leech has fallen into the well
 	var core_tag := "glow_fire" if esc else "glow_teal"
 
 	# ---- the ring floor, the rail, the lower wall: one section a quadrant ----
@@ -199,9 +205,9 @@ static func build(rb: RefCounted) -> void:
 	k.lathe("plate", C, [Vector2(0.0, 19.6), Vector2(0.55, 19.7), Vector2(0.9, 20.6), Vector2(1.5, 21.4), Vector2(1.7, 22.6), Vector2(2.5, 23.4), Vector2(2.6, 25.9)], 12)
 	k.lathe(core_tag, C, [Vector2(0.97, 20.7), Vector2(1.5, 21.38)], 12)
 	k.lathe(core_tag, C, [Vector2(1.74, 22.7), Vector2(2.14, 23.1)], 12)
-	for deg: float in Thurible.CHAIN_DEG:                                                    # the lifting winches
-		k.obox(pol(Thurible.CHAIN_R, deg, Thurible.CHAIN_Y + 0.35), turn(deg), Vector3(0.9, 0.7, 0.7), "trim")
-	k.anchor("prop", C + UP * 24.4, Vector3.DOWN, "three lifting winches on the crown ring, chains down to the Thurible")
+	for deg: float in CHAIN_DEG:                                                             # the lifting winches
+		k.obox(pol(CHAIN_R, deg, CHAIN_Y + 0.35), turn(deg), Vector3(0.9, 0.7, 0.7), "trim")
+	k.anchor("prop", C + UP * 24.4, Vector3.DOWN, "three lifting winches on the crown ring")
 
 	# ---- the well and the core ----
 	k.sec("well")
@@ -242,13 +248,6 @@ static func build(rb: RefCounted) -> void:
 	guard.position = k.o + C
 	k.root.add_child(guard)
 
-	# ---- the reactor watch desk on the rail (scan) ----
-	k.sec(sec_of(WATCH_DEG))
-	var wd := turn(WATCH_DEG)
-	k.obox(pol(6.5, WATCH_DEG, 0.55), wd, Vector3(0.7, 1.1, 0.3), "trim", true)
-	k.obox(pol(6.56, WATCH_DEG, 1.2), wd * Basis(Vector3.RIGHT, 0.5 * (1.0 if (wd * Vector3(0, 0, 1)).dot(out(WATCH_DEG)) > 0.0 else -1.0)), Vector3(0.8, 0.06, 0.5), core_tag)
-	Th.spot(k, pol(6.8, WATCH_DEG, 1.36), "reactor_core")
-
 	# ---- lights ----
 	k.lamp(C + UP * -3.5, Color(1.0, 0.42, 0.12) if esc else Color(0.3, 0.95, 0.85), 2.6 if esc else 2.2, 22)      # the core, from below
 	k.lamp(C + UP * 15.0, Color(0.45, 0.6, 1.0), 1.5, 22, true)                                                    # the cold shaft
@@ -260,43 +259,22 @@ static func build(rb: RefCounted) -> void:
 
 	# ---- things ----
 	Th.checkpoint(k, Vector3(0, 1.5, -87.3), Vector3(7.0, 3.0, 4.2), P.PT.reactor_entry)
-	Th.station(k, STATION, 0.0, "arms")
 	for p: Vector3 in CRATES:
 		Th.crate(k, p)
-	if not esc:
-		for deg: float in CRATE_DEG:
-			Th.crate(k, pol(13.55, deg))
 	if not gone:
-		var boss := Node3D.new()
-		boss.set_script(Thurible)
-		boss.name = "Thurible"
+		var boss := CharacterBody3D.new()
+		boss.set_script(Leech)
+		boss.name = "Leech"
 		boss.position = k.o + C
+		boss.rotation.y = PI          # it faces the hatch you come in by (aft, +z)
 		k.root.add_child(boss)
-	else:
-		_aftermath(k, esc)
+	elif esc:
+		_aftermath(k)
 	k.finish()
 
-## The Thurible is gone: its chains hang broken from the crown. In the alarm
-## the well burns and the ring is strewn with what came down.
-static func _aftermath(k, esc: bool) -> void:
-	var lens := [13.0, 16.5, 9.0]
-	for i in 3:
-		var n := Node3D.new()
-		n.set_script(Fx)
-		n.name = "BrokenChain%d" % i
-		n.mode = "sway"
-		n.amp = 0.16 if esc else 0.05
-		n.speed = 1.1 + 0.23 * i
-		n.phase = i * 2.1
-		n.position = k.o + pol(Thurible.CHAIN_R, Thurible.CHAIN_DEG[i], Thurible.CHAIN_Y)
-		k.root.add_child(n)
-		var mi := MeshInstance3D.new()
-		mi.mesh = Fx.chain_mesh()
-		mi.material_override = Kit.mat("iron")
-		n.add_child(mi)
-		Fx.span(mi, Vector3.ZERO, Vector3(0, -lens[i], 0))
-	if not esc:
-		return
+## The alarm: the leech has gone down into the well, the well burns and the
+## ring is strewn with what came down.
+static func _aftermath(k) -> void:
 	# The well, burning.
 	var fire: Node3D = Th.dyn(k, "WellFire", C + UP * -1.6)
 	var pts := PackedVector3Array()

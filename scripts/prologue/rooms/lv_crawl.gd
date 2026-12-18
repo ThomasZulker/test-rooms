@@ -1,18 +1,20 @@
 extends RefCounted
-## UNDERCROFT (CLAUDE PROPOSAL). The maintenance spaces under the berth decks,
-## between hold two and the port compartments. Three places and a crawlway:
+## SERVICE CRAWLWAY (CLAUDE PROPOSAL). The maintenance spaces under the decks,
+## between the cargo hold and the port compartments. Three places and a crawlway:
 ##   the PUMP ROOM   (floor y -6, at DL3): a tall pointed bay over the ballast
 ##                   pump in its sump, low pipe aisles either side, one warm
-##                   work light at the mouth of conduit 3;
-##   CONDUIT 3       1.2 m wide, 1.1 m high: ball form only. West out of the
+##                   work light at the mouth of the conduit;
+##   the CONDUIT     1.2 m wide, 1.1 m high: ball form only. West out of the
 ##                   pump room, north round the pipe chase, then east behind
 ##                   the pump room's back wall. In order: a bolted grate
-##                   (bomb), the step where it climbs the frame (bomb jump,
-##                   1.0 m), and near the far end a second grate in the side
-##                   wall: the cable locker somebody uses to be unobserved;
+##                   (one bomb), a ramp where it climbs the frame, and near
+##                   the far end a second grate in the side wall: a hidden
+##                   locker with two canisters (optional, a first secret);
 ##   the STAIR HALL  (y -5 up to y 0): the conduit comes out at the foot of a
 ##                   stair up to the landing and DL4.
-## Lessons: ball form, ball bombs, the bomb jump. Local frame: P.SHIP.
+## LESSONS (Tom, playtest of v29: "you see a little corridor, and then it
+## tells you push Y to go into morph ball, and that's it"): ball form, then
+## one ball bomb. No log, no scan, no bomb jump. Local frame: P.SHIP.
 ## Everything the ball touches is box collision cut out of three solid masses.
 
 const Kit := preload("res://scripts/prologue/kit.gd")
@@ -22,7 +24,8 @@ const Bombs := preload("res://scripts/prologue/lv_crawl_bombs.gd")
 
 const LOW := -6.0        # conduit floor before the step (the pump room's floor too)
 const HIGH := -5.0       # conduit floor after the step (the stair hall's foot too)
-const STEP_X := -27.0    # the step's face
+const STEP_X := -27.0    # the top of the ramp (it was a step)
+const RAMP_LEN := 2.6    # the ramp runs this far back (west) from STEP_X
 const GRATE1 := Vector3(-29.0, -5.45, -52.0)
 const GRATE2 := Vector3(-13.0, -4.45, -55.25)
 
@@ -124,7 +127,6 @@ static func build(rb: RefCounted) -> void:
 	k.strip(Vector3(-22.0, LOW, -50.4), Vector3(-25.2, LOW, -52), Vector3.UP, 0.1)
 	k.strip(Vector3(-25.2, LOW, -52), Vector3(-27, LOW, -52), Vector3.UP, 0.1)
 	k.anchor("prop", Vector3(-26.9, -4.3, -52), Vector3(1, 0, 0), "stencil over the opening: CONDUIT 3")
-	Th.log_terminal(k, Vector3(-26.98, LOW, -50.3), PI / 2, "crawl_note", true)
 	# The work light: a lamp on a stand, left on.
 	var wl := Vector3(-25.7, LOW, -54.0)
 	for a in 3:
@@ -145,7 +147,7 @@ static func build(rb: RefCounted) -> void:
 	var c1 := [Vector3(-31.6, LOW, -52.6), Vector3(-27, LOW + 1.1, -51.4)]                      # west, out of the pump room
 	var c2 := [Vector3(-31.6, LOW, -56.6), Vector3(-30.4, LOW + 1.1, -51.4)]                    # north, round the pipe chase
 	var c3a := [Vector3(-31.6, LOW, -56.6), Vector3(STEP_X, LOW + 1.1, -55.4)]                  # east, to the foot of the step
-	var well := [Vector3(STEP_X - 2.6, LOW, -56.6), Vector3(STEP_X, HIGH + 1.1, -55.4)]         # head room for the bomb jump (and for rolling back off the step)
+	var well := [Vector3(STEP_X - RAMP_LEN, LOW, -56.6), Vector3(STEP_X, HIGH + 1.1, -55.4)]    # head room over the ramp
 	var chase := [Vector3(-29.9, LOW, -54.9), Vector3(-27.5, -2.4, -53.1)]                      # pipe chase, seen through a grated slot
 	var chase_win := [Vector3(-30.4, -5.72, -54.6), Vector3(-29.9, -5.22, -53.4)]
 	var alcove := [Vector3(-32.5, 0, -57), Vector3(-28.7, 3.4, -55.2)]                          # valve alcove off the landing
@@ -175,15 +177,16 @@ static func build(rb: RefCounted) -> void:
 
 	# Glow strips along the floor of the conduit, and its floor on the map.
 	k.sec("duct")
-	var line := [Vector3(-27, LOW, -52), Vector3(-31, LOW, -52), Vector3(-31, LOW, -56), Vector3(STEP_X - 0.02, LOW, -56)]
+	var line := [Vector3(-27, LOW, -52), Vector3(-31, LOW, -52), Vector3(-31, LOW, -56), Vector3(STEP_X - RAMP_LEN, LOW, -56)]
 	for i in line.size() - 1:
 		k.strip(line[i], line[i + 1], Vector3.UP, 0.08)
 	k.strip(Vector3(STEP_X, HIGH, -56), Vector3(-11, HIGH, -56), Vector3.UP, 0.08)
 	k.strip(Vector3(-11, HIGH, -56), Vector3(-11, HIGH, -57), Vector3.UP, 0.08)
 	k.strip(Vector3(STEP_X + 0.03, HIGH, -56.55), Vector3(STEP_X + 0.03, HIGH, -55.45), Vector3.UP, 0.06, "glow_amber")   # the step's edge
-	k.strip(Vector3(STEP_X - 0.45, LOW, -56.45), Vector3(STEP_X - 0.45, LOW, -55.55), Vector3.UP, 0.14, "glow_amber")       # where to set the bomb
-	for dz: float in [-0.35, 0.35]:                                                             # two marks up the step's face
-		k.strip(Vector3(STEP_X - 0.001, -5.85, -56 + dz), Vector3(STEP_X - 0.001, -5.15, -56 + dz), Vector3(-1, 0, 0), 0.08, "glow_amber")
+	# Where the conduit climbs the frame it is a ramp: the ball rolls up it.
+	# (v29 had a 1 m step here that needed a bomb jump. Tom's playtest: one
+	# idea at a time, so the bomb jump is not a prologue lesson.)
+	k.ramp(Vector3(STEP_X - RAMP_LEN, LOW, -56), Vector3(STEP_X, HIGH, -56), 1.2, "plate", 0.3)
 	for c in [c1, c2, c3a, c3b, c3c, exit, branch]:
 		var lo: Vector3 = c[0]
 		var hi: Vector3 = c[1]
@@ -195,8 +198,7 @@ static func build(rb: RefCounted) -> void:
 	guard.set_script(Bombs)
 	guard.name = "GrateGuard"
 	var g1: Node = Th.breakable(k, "grate1", "bomb", GRATE1, Vector3(0.2, 1.1, 1.2))
-	var g2: Node = Th.breakable(k, "grate2", "bomb", GRATE2, Vector3(1.2, 1.1, 0.2), "LOCKER GRATE",
-		"Light grate over a side branch, hung on two bolts and one wire. It has been taken down and put back many times. A ball bomb will do it faster.")
+	var g2: Node = Th.breakable(k, "grate2", "bomb", GRATE2, Vector3(1.2, 1.1, 0.2))
 	if g1:
 		g1.name = "Grate1"
 		guard.grates.append([g1, Vector3(0.1, 0.55, 0.6)])
@@ -219,12 +221,11 @@ static func build(rb: RefCounted) -> void:
 	k.box(board + Vector3(0, 0.26, 0.0), Vector3(0.03, 0.06, 0.05), "trim", false)
 	k.box(board + Vector3(0, -0.5, -0.1), Vector3(0.5, 0.05, 0.22), "trim", false)              # a bracket for a shelf
 	k.box(board + Vector3(0.0, -0.46, -0.12), Vector3(0.12, 0.02, 0.12), "plate", false)        # jar lid
-	k.anchor("prop", board, Vector3(0, 0, -1), "small hidden painted board on a nail (the picture is in lore crawl_niche: greybox shows a blank board); under it a tallow candle stub in a jar lid and a pinch of incense resin on a bolt head")
+	k.anchor("prop", board, Vector3(0, 0, -1), "small hidden painted board on a nail (greybox shows a blank board; the picture is the artist's); under it a candle stub in a jar lid")
 	var flame: Node3D = Th.glint(k, board + Vector3(0.0, -0.36, -0.12), Color(1.0, 0.72, 0.35, 0.95), 0.16)
 	flame.name = "NicheCandle"
 	Util.part(flame, Vector3(0, -0.06, 0), Vector3(0.04, 0.07, 0.04), Kit.mat("scraped"))
 	Util.light(flame, Vector3(0, 0.1, -0.5), Color(1.0, 0.68, 0.36), 1.0, 4.5)
-	Th.spot(k, board + Vector3(0, -0.05, -0.2), "crawl_niche")
 	Th.crate(k, Vector3(-11.85, HIGH, -52.1))
 	Th.crate(k, Vector3(-11.85, HIGH, -53.4))
 

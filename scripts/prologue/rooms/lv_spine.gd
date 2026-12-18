@@ -1,20 +1,21 @@
 extends RefCounted
-## STARBOARD SPINE (CLAUDE PROPOSAL): the way out. A service passage along
-## the starboard hull from the reactor (DL7) back aft to the nave gallery
-## (DL8, one deck up). The ship is breaking up, the clock is running, and the
-## passage asks for everything the Palmer taught, once each, in a row:
-##   lock lobby     arms locker (missiles and energy), the bridge channel log
+## SERVICE SPINE (CLAUDE PROPOSAL): the way out. A service passage along
+## the starboard hull from the reactor (DL7) back aft to the cryo deck's
+## gallery (DL8, one deck up). The ship is breaking up, the clock is running,
+## and the passage asks for everything the ship taught, once each, in a row,
+## with NO prompts (one comes back only if you stand stuck at its obstacle):
+##   lock lobby     arms locker (missiles and energy)
 ##   the shutter    seized blast shutter: one missile
-##   burning run    a plasma main has let go: superheated air, ash mites in it
+##   burning run    fires, two hull mites
 ##   the Tear       the outer hull and the deck are gone for 9 m: one swing
-##                  on the cargo anchor, from a catwalk stub, planet below
+##                  on the anchor, from a catwalk stub, planet below
 ##   the jam        a blast door stuck 1.1 m off the deck: ball form under it
 ##   the fall-in    the deck above has pancaked down in three slabs: jump up
-##   top landing    the starboard port (the sleeper hold falling away clean),
-##                  DL8 to the nave gallery
+##   top landing    the starboard port, DL8 to the cryo deck's gallery
 ## Nothing here can trap you: a fall in the Tear puts you back on the stub,
 ## every slab can be jumped from the one below, and no door is held shut.
-## Local frame: P.SHIP. Aft = +z (the way you run), starboard = +x.
+## GONE since v29: the superheated run (Tom: "I don't like that at all"),
+## the log and the scan. Local frame: P.SHIP. Aft = +z (the way you run).
 
 const Kit := preload("res://scripts/prologue/kit.gd")
 const Th := preload("res://scripts/prologue/things.gd")
@@ -26,11 +27,8 @@ const W := 5.6                                   # its width: x 16 .. 21.6
 const X0 := 16.0
 const X1 := 21.6
 const STATION := Vector3(24.95, 0, -103.5)       # arms locker, on the lobby's starboard wall
-const LOG := Vector3(19.0, 0, -106.95)           # bridge channel terminal, on the bow wall
 const SHUTTER := Vector3(18.8, 1.7, -92.5)       # centre of the seized shutter
 const SHUTTER_S := Vector3(3.2, 3.4, 0.5)
-const HEAT_C := Vector3(18.8, 1.6, -87.0)        # superheated air: centre, size
-const HEAT_S := Vector3(5.6, 3.2, 7.0)
 const STAGE_H := 1.6                             # the launch stub stands this far above the landing deck
 const STUB_FOOT := Vector3(18.8, 0, -81.2)
 const STUB_TOP := Vector3(18.8, 1.6, -78.4)
@@ -47,7 +45,6 @@ const CP_LOBBY := Vector3(17.5, 0.1, -100.0)
 const CP_STUB := Vector3(18.8, 1.7, -77.6)       # where a fall in the Tear puts you back
 const CP_FAR := Vector3(18.8, 0.1, -63.5)
 const CP_TOP := Vector3(15.0, 5.1, -34.0)
-const SPOT_WINDOW := Vector3(21.45, 6.55, -34.0)
 const SPACE_DIR := Vector3(0.8, -0.5, 0.3)       # the planet: to starboard and below (the ship has rolled)
 
 ## The ragged edge of plating torn away: teeth in the plane x, from the line
@@ -240,22 +237,13 @@ static func build(rb: RefCounted) -> void:
 
 	# ---------------- things ----------------
 	Th.station(k, STATION, -PI / 2, "muster")
-	Th.log_terminal(k, LOG, 0.0, "spine_evac", true)
 	Th.breakable(k, "shutter", "missile", SHUTTER, SHUTTER_S)
-	Th.heat(k, HEAT_C, HEAT_S)
-	var vent: Node3D = Th.dyn(k, "SpineVent", Vector3(CX + 1.2, 4.3, -87.0))
-	BeamFX.emitter(vent, Vector3.ZERO, PackedVector3Array([Vector3(0, 0, -0.9), Vector3(0, 0, 0.9), Vector3(0.2, -0.2, -0.5), Vector3(-0.2, -0.2, 0.5), Vector3(0, -0.3, 0)]),
-		"spark", 48, 0.75, Vector3(-0.6, -5.0, 0), Vector2(0.5, 1.3), PackedColorArray([Color(0.85, 0.95, 1.0, 1.0), Color(1.0, 0.6, 0.18, 0.9), Color(0.5, 0.1, 0.02, 0.0)]))
-	BeamFX.sprite(vent, Color(1.0, 0.55, 0.2, 0.55), 2.6)
-	# Two ash mites keep to the far half of the run: when the shutter goes they
+	# Two hull mites keep to the far half of the run: when the shutter goes they
 	# are beyond their sight (10 m) of where you fired from, so the first
 	# charge always starts with the whole run between you and them.
 	Th.mite(k, Vector3(17.8, 0, -84.4), Vector3(0, 0, 1), 1.2)
 	Th.mite(k, Vector3(19.8, 0, -83.6), Vector3(0, 0, -1), 1.2)
-	var an: Node = Th.grapple(k, G)
-	if an:
-		an.scan_name = "CARGO ANCHOR"
-	Th.spot(k, SPOT_WINDOW, "spine_window")
+	Th.grapple(k, G)
 	Th.checkpoint(k, Vector3(20.5, 1.6, -100.0), Vector3(9.0, 3.2, 14.0), CP_LOBBY)
 	Th.checkpoint(k, Vector3(CX, 2.2, -79.6), Vector3(W, 4.4, 4.8), CP_STUB)
 	Th.checkpoint(k, Vector3(CX, 1.6, -63.6), Vector3(W, 3.2, 7.0), CP_FAR)

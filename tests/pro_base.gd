@@ -272,6 +272,25 @@ func shoot(obj: Node, action := "fire", shots := 1) -> bool:
 	await frames(20)
 	return locked
 
+## Lock on to a target and give it one CHARGED shot: hold fire until the beam
+## is full, then let go. Face it first. Returns false if the lock did not take.
+func charge_shoot(obj: Node) -> bool:
+	if not is_instance_valid(obj):
+		return false
+	var ap: Vector3 = obj.aim_pos() if obj.has_method("aim_pos") else obj.global_position
+	face(ap)
+	await frames(3)
+	press("lock")
+	await frames(12)
+	var locked: bool = pl.lock_target == obj
+	press("fire")
+	await secs(T.charge_time + 0.35)
+	release("fire")
+	await frames(30)
+	release("lock")
+	await frames(20)
+	return locked
+
 ## Shoot a door the way a player does (doors are not lock targets): face it
 ## from in front, at its own level, and fire. True if it opened.
 func shoot_door(d: Node, action := "fire") -> bool:
@@ -310,6 +329,26 @@ func kids(room_id: String, prop: String) -> Array:
 func node(room_id: String, node_name: String) -> Node:
 	return room(room_id).get_node_or_null(node_name) if room(room_id) else null
 
+## The name on every scan marker in a loaded room, sorted (a door belongs to
+## the world, not to a room, so doors are not in the list). Tom's playtest
+## rule: far fewer scans, so each room's test states exactly what it has.
+func scan_names(room_id: String) -> Array:
+	var out := []
+	var root: Node = room(room_id)
+	for n in get_tree().get_nodes_in_group("scannable"):
+		if root != null and root.is_ancestor_of(n):
+			out.append(str(n.get("scan_name")))
+	out.sort()
+	return out
+
+## True if two lists of names hold the same names (order does not matter).
+func same_names(a: Array, b: Array) -> bool:
+	var x := a.duplicate()
+	var y := b.duplicate()
+	x.sort()
+	y.sort()
+	return x == y
+
 ## Height of the floor under a world point (ray down from it), or -INF.
 func floor_y(p: Vector3) -> float:
 	var q := PhysicsRayQueryParameters3D.create(p, p + Vector3.DOWN * 60.0)
@@ -336,7 +375,9 @@ func check(ok: bool, what: String) -> bool:
 ##  - no enemy starts within 8 m of a door of this room;
 ##  - every door of the room has a clear 1.5 m of floor in front of it on this
 ##    room's side (you can stand there and shoot it).
-func standard_checks(room_id: String, low_ok := []) -> void:
+## blocked_ok: doors of this room that something stands in front of on
+## purpose (wreckage that a lesson has you blow apart): no clear-shot check.
+func standard_checks(room_id: String, low_ok := [], blocked_ok := []) -> void:
 	var root: Node = room(room_id)
 	for n in get_tree().get_nodes_in_group("scannable"):
 		if not root.is_ancestor_of(n) or n.get("scan_name") in low_ok:
@@ -365,7 +406,8 @@ func standard_checks(room_id: String, low_ok := []) -> void:
 		var stand: Vector3 = d.pos + into * 2.6 + Vector3(0, 1.0, 0)
 		var fy2 := floor_y(stand)
 		check(absf(fy2 - d.pos.y) < 0.3, "door %s: floor in front of it on the %s side (floor y %.2f, door y %.2f)" % [d.id, room_id, fy2, d.pos.y])
-		check(clear_line(stand + Vector3(0, 0.6, 0), d.pos + into * 0.9 + Vector3(0, 1.6, 0)), "door %s: clear shot at it from 2.6 m inside %s" % [d.id, room_id])
+		if not (d.id in blocked_ok):
+			check(clear_line(stand + Vector3(0, 0.6, 0), d.pos + into * 0.9 + Vector3(0, 1.6, 0)), "door %s: clear shot at it from 2.6 m inside %s" % [d.id, room_id])
 
 func finish() -> void:
 	release_all()

@@ -1,11 +1,14 @@
 extends RefCounted
-## SLEEPERS' NAVE (CLAUDE PROPOSAL). The cold-sleep dormitory of the Palmer:
-## one long, narrow lancet-vaulted nave, 60 m from the hangar hatch to the
-## sealed sanctuary bulkhead, with the regiment asleep in tiers of berths in
-## the bays between its piers. On berth power it is dark: rows of small blue
-## berth lights, and one amber screen on the ward dais. Scanning the WARD
-## CONSOLE brings the main bus up bay by bay (scripts/prologue/lv_nave_power.gd,
-## node "NavePower") and releases the port door to the hold. No enemies, ever.
+## CRYO DECK (CLAUDE PROPOSAL). The cold-sleep deck of the transport: one
+## long, narrow lancet-vaulted hall, 60 m from the hangar hatch to a sealed
+## bulkhead, with tiers of sleeper berths in the bays between its piers. It is
+## dark: rows of small blue berth lights, and one amber screen on the dais.
+## THE LESSON (Tom, playtest of v29: one idea at a time): scanning again. The
+## amber DECK POWER console is the only bright thing in the hall. Scanning it
+## brings the lights up bay by bay (scripts/prologue/lv_nave_power.gd, node
+## "NavePower") and releases the port door to the hold. Beside it, on a blue
+## screen, the first logbook entry. Nothing else here can be scanned, and
+## there are no enemies, ever.
 ##
 ## Plan (local frame, +z = aft / the hangar, +x = starboard, floor y 0):
 ##   aisle        x -3.5..3.5 between the piers; vault springs at 8.5, apex 14
@@ -110,8 +113,6 @@ static func build(rb: RefCounted) -> void:
 	Th.checkpoint(k, Vector3(6.3, 6.5, -34), Vector3(3.2, 3, 5), Vector3(6.5, 5.1, -34))
 	if esc:
 		_alarm(k)
-	else:
-		Th.spot(k, Vector3(-3.72, 1.5, -11.45), "sleeper_pod")
 	for p in [Vector3(7.3, GAL, -21.0), Vector3(7.3, GAL, -38.3), Vector3(7.2, GAL, -39.5)]:
 		Th.crate(k, p)
 	pw.commit(g.flag("lv_power") or esc)
@@ -347,8 +348,6 @@ static func _gallery(k, esc: bool) -> void:
 		k.obox(Vector3(7.16, GAL + 1.25, -15.72 - i * 0.64), Basis(), Vector3(0.03, 0.16, 0.05), "trim")
 	k.obox(Vector3(7.6, GAL + 2.26, -17.5), Basis(), Vector3(0.86, 0.12, 4.0), "trim")
 	k.anchor("prop", Vector3(7.2, GAL, -17.5), Vector3(-1, 0, 0), "six soldiers' lockers, resealed with the ward chaplain's tape; one lining pulled loose")
-	Th.spot(k, Vector3(7.0, GAL + 1.55, -17.2), "pocket_icon")
-	Th.log_terminal(k, Vector3(7.98, GAL, -22.6), -PI / 2, "captain_log", true)
 	for r in [[-14.2, -24.9], [-25.1, -34.9], [-35.1, -40.2]]:
 		_sec(k, r[0])
 		k.pipe(Vector3(7.78, 9.0, r[0]), Vector3(7.78, 9.0, r[1]), 0.16)
@@ -364,7 +363,6 @@ static func _crossing(k, pw, esc: bool) -> void:
 	# The painted-out emblem on the crossing pier beside the hold door.
 	k.obox(Vector3(-4.0, 1.75, -34.58), Basis(), Vector3(0.7, 1.5, 0.05), "scraped")
 	k.anchor("emblem_painted_over", Vector3(-4.0, 1.75, -34.55), Vector3(0, 0, 1), "the Lit Door on the pier face, painted out in white, brush marks, the old outline just showing")
-	Th.spot(k, Vector3(-4.0, 1.6, -34.3), "painted_door")
 	# starboard arm, under the gallery bridge: the cold plant that feeds the berths.
 	for z: float in [-31.5, -33.6]:
 		k.lathe("plate", Vector3(6.5, 0, z), [Vector2(0.0, 0.0), Vector2(0.85, 0.0), Vector2(0.95, 0.25), Vector2(0.95, 3.0), Vector2(0.65, 3.5), Vector2(0.0, 3.6)], 12)
@@ -431,10 +429,10 @@ static func _dais(k, pw, g: Node) -> void:
 		g.set_flag("lv_power")
 		if is_instance_valid(pw):
 			pw.power_on(true)
-	Th.control(k, DAIS + Vector3(0, 0.4, -0.9), 0.0, "WARD CONSOLE",
-		"Sleeper ward, troopship Palmer. Console standing by. Visor accepted. Main bus restored: nave lighting, one bay after another. Port hold door released. Two thousand berths, all steady.",
-		restore, g.flag("lv_power"))
-	Th.log_terminal(k, DAIS + Vector3(1.55, 0.4, -0.7), -0.45, "nave_ward_log")
+	var con := Th.control(k, DAIS + Vector3(0, 0.4, -0.9), 0.0, "DECK POWER", "Main power restored. Port door released.", restore, g.flag("lv_power"))
+	con.name = "DeckPower"
+	# The first story entry, on the dais beside the power console (blue screen).
+	Th.log_terminal(k, DAIS + Vector3(1.55, 0.4, -0.7), -0.45, "log_watch").name = "WatchLog"
 
 # ---------------- the sanctuary bulkhead ----------------
 static func _bulkhead(k, pw) -> void:
@@ -467,7 +465,6 @@ static func _bulkhead(k, pw) -> void:
 		var a := TAU * i / 8.0 + PI / 8.0
 		k.obox(Vector3(cos(a) * 1.2, 3.7 + sin(a) * 1.2, z + 0.74), Basis(Vector3.BACK, a), Vector3(0.16, 0.16, 0.1), "rib")
 	k.blocker(Vector3(0, 3.7, z + 0.7), Vector3(2.6, 2.6, 0.7))
-	Th.spot(k, Vector3(0, 1.6, -57.75), "nave_bulkhead")
 	# the tympanum over the lintel: a clean pale field where the emblem was
 	k.obox(Vector3(0, 10.5, z + 0.04), Basis(), Vector3(2.0, 2.6, 0.08), "scraped")
 	k.anchor("emblem_painted_over", Vector3(0, 10.5, z + 0.1), Vector3(0, 0, 1), "the Lit Door over the sanctuary bulkhead, three metres tall, painted out in white")
@@ -524,6 +521,3 @@ static func _alarm(k) -> void:
 	k.anchor("sparks", Vector3(0, 13.0, -12.5), Vector3(0, -1, 0), "torn lamp cable spitting sparks")
 	k.anchor("sparks", Vector3(0, 13.0, -37.5), Vector3(0, -1, 0), "torn lamp cable spitting sparks")
 	k.anchor("screen", Vector3(-3.6, 3.0, -22.5), Vector3(1, 0, 0), "shutter status board: SLEEPER HOLD SEALED, SEPARATION ARMED, 2000 STEADY")
-	var text := "Armoured berth shutter, closed and locked from inside. The sleeper hold is sealing itself, bay by bay, to break away from the ship. Berth power: independent. Two thousand vital signs: steady. They will not know any of this happened."
-	Th.spot(k, Vector3(-3.7, 1.6, -11.45), "", "BERTH SHUTTER", text, "Crusader Records")
-	Th.spot(k, Vector3(-4.95, 6.6, -22.5), "", "BERTH SHUTTER", text, "Crusader Records")

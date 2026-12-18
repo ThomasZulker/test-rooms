@@ -1,20 +1,18 @@
 extends RefCounted
-## THE WOUND (CLAUDE PROPOSAL). A machine compartment on the port side that
-## the Order's Readers blew open eleven hours ago, trying to cut a way around
-## the sanctuary lockdown. The port hull and most of the deck are gone: you
-## walk out of the crawlway (DL4) onto a ledge of deck (A) with the ship's
-## frames torn open like ribs, stars to port, and the planet below.
-## Route: A --swing on G1--> island B (walk the venting plasma conduit: the
-## suit's plating holds) --swing on G2--> porch C --> vestibule --> DL5.
-## Each swing starts from the stub of a catwalk that stands STAGE_H above the
-## deck you land on: the grapple line latches at the length it has when you
-## leave the floor and only reels in slowly, so from a level start the low
-## point of the swing would dip under the far edge. Measured with the engine's
-## numbers for every timing of the lock (0 to 0.5 s after the jump, short and
-## full jumps, walking off): the swing clears the far edge by 0.4 m or more
-## and tops out 2 m or more past it.
-## Lessons: the grapple line (lock on in the air, let go on the far side) and
-## superheated air. A fall costs nothing: checkpoints on A, B and C.
+## HULL BREACH (CLAUDE PROPOSAL). A machine compartment on the port side,
+## cut open from outside by the boarders. The port hull and most of the deck
+## are gone: you walk out of the crawlway (DL4) onto a ledge of deck (A) with
+## the ship's frames torn open like ribs, stars to port, the planet below.
+## Route: A --a span of catwalk--> island B (between the two dead pump
+## housings) --ONE swing on G2--> porch C --> vestibule --> DL5.
+## LESSON (Tom, playtest of v29: one idea at a time): the grapple line, once.
+## The swing starts from the stub of a catwalk that stands STAGE_H above the
+## deck you land on: the engine's grapple line latches at the length it has
+## when you leave the floor and only reels in slowly, so from a level start
+## the low point of the swing would dip under the far edge.
+## GONE since v29: the first swing (a bridge now), the venting plasma conduit
+## and its heat (Tom: "I don't like that at all"), both scan spots. One
+## logbook entry on A. A fall costs nothing: checkpoints on A, B and C.
 ## Local frame: P.SHIP. Port = -x, bow = -z. The hull section is an ellipse
 ## (_ell) in the x-y plane; frames stand every 5 m along z.
 
@@ -29,19 +27,16 @@ const DIR1 := Vector3(-0.6344, 0, -0.7731)      # the first swing: from A's deck
 const LIP_A := Vector3(-27.0, 0, -68.5)         # middle of A's deck edge, where the catwalk stub crosses it
 const LAUNCH_A := Vector3(-27.89, 1.6, -69.58)  # end of A's catwalk stub (LIP_A + DIR1 * 1.4): jump from here
 const LIP_B := Vector3(-33.52, 0, -76.45)       # where the first swing crosses B's edge, 8.9 m from LAUNCH_A
-const G1 := Vector3(-31.70, 12.4, -74.22)       # anchor: 6 m out from LAUNCH_A, 10.8 m above it
+const G1 := Vector3(-31.70, 12.4, -74.22)       # the old first anchor: only its bracket is left up there
 const LAUNCH_B := Vector3(-28.8, 1.6, -88.5)    # end of B's catwalk stub: jump from here
 const LIP_B2 := Vector3(-30.0, 0, -88.5)        # B's deck edge facing C
 const LIP_C := Vector3(-20.0, 0, -88.5)         # C's edge facing B, 8.8 m from LAUNCH_B
 const G2 := Vector3(-22.8, 12.4, -88.5)         # anchor: 6 m out from LAUNCH_B, 10.8 m above it
-const CP_A := Vector3(-26.6, 1.7, -68.0)         # where a fall puts you back: on A's catwalk stub
+const CP_A := Vector3(-25.4, 0.1, -66.6)        # where a fall puts you back: on A's deck, at the bridge
 const CP_B := Vector3(-36.0, 0.1, -79.4)        # B, landing pad
-const CP_B2 := Vector3(-30.8, 1.7, -88.5)        # B, on the catwalk stub (past the heat)
+const CP_B2 := Vector3(-30.8, 1.7, -88.5)        # B, on the catwalk stub
 const CP_C := Vector3(-15.0, 0.1, -86.0)        # C
-const HEAT_C := Vector3(-37.0, 1.6, -84.7)      # superheated air: centre, size
-const HEAT_S := Vector3(6.0, 3.2, 5.0)
-const SPOT_CHARGE := Vector3(-29.5, 1.6, -66.35)
-const SPOT_VIEW := Vector3(-34.5, -2.0, -72.5)
+const LOG_AT := Vector3(-22.6, 0, -67.6)        # the damage report's terminal (floor point): ahead of you out of DL4, beside the way to the bridge
 const SPACE_DIR := Vector3(-0.62, -0.6, -0.5)   # toward the planet: port, below, a little ahead
 
 # Hull section: ellipse centre and half-axes. Angle 0 = crown, 90 = port side, 180 = keel.
@@ -118,10 +113,11 @@ static func build(rb: RefCounted) -> void:
 	_fringe(k, -33.25, -62.5, -12.0, 15.0, rng)
 	k.portal(Vector3(-24, 0, -63.0), Vector3(0, 0, -1))
 	k.anchor("emblem_scraped", Vector3(-24, 9.4, -62.95), Vector3(0, 0, -1), "the Lit Door over the crawlway hatch, scorched")
-	# What is left of the catwalk that crossed the compartment: stairs up to a
-	# stub that juts out over the hole. You launch from its end.
-	k.launch_stub(LIP_A - DIR1 * 4.0, LIP_A - DIR1 * 1.2 + Vector3(0, STAGE_H, 0), LAUNCH_A, 1.0, 1.0)
-	k.strip(Vector3(-24.2, 0, -64.4), LIP_A - DIR1 * 4.1, Vector3.UP, 0.18)
+	# A span of the old catwalk still crosses from A to island B: you walk it,
+	# with the hole and the planet under you. (v29 had a grapple swing here as
+	# well. Tom's playtest: one idea at a time, so the room keeps one swing.)
+	k.catwalk([LIP_A + Vector3(0, 0.02, 0) - DIR1 * 0.4, LIP_B + Vector3(0, 0.02, 0) + DIR1 * 0.4], 2.4, true)
+	k.strip(Vector3(-24.2, 0, -64.4), LIP_A - DIR1 * 0.6, Vector3.UP, 0.18)
 	k.rail(Vector3(-24.7, 0, -69.65), Vector3(-21.05, 0, -69.2))
 	k.rail(Vector3(-20.9, 0, -69.15), Vector3(-17.4, 0, -67.5))
 	k.rail(Vector3(-29.1, 0, -67.3), Vector3(-28.2, 0, -67.82))                         # the deck edge either side of the stub
@@ -208,10 +204,8 @@ static func build(rb: RefCounted) -> void:
 			k.obox(Vector3(-37.05 + s * 0.95, 3.3, -84.7) + pb * Vector3(0, 0, -0.35), pb, Vector3(0.5, 0.06, 0.9), "iron")
 	k.pipe(Vector3(-32.0, 4.3, -84.7), Vector3(-32.0, 11.0, -84.7), 0.4, "iron")       # riser to the roof main
 	k.pipe(Vector3(-32.0, 11.0, -84.7), Vector3(-17.4, 11.0, -84.7), 0.4, "iron")
-	k.box(Vector3(-37.0, 0.015, -84.7), Vector3(6.0, 0.03, 5.6), "soot", false)        # scorched deck under the vent
-	for sx: float in [-1.0, 1.0]:
-		k.strip(Vector3(-37.0 + sx * 2.9, 0.03, -82.1), Vector3(-37.0 + sx * 2.9, 0.03, -87.3), Vector3.UP, 0.14, "glow_fire")
-	k.strip(Vector3(-35.4, 0, -79.0), Vector3(-36.6, 0, -81.7), Vector3.UP, 0.16)       # guide strips: land, walk the vent, turn to C
+	k.box(Vector3(-37.0, 0.015, -84.7), Vector3(6.0, 0.03, 5.6), "soot", false)        # scorched deck under the burst conduit (dead now)
+	k.strip(Vector3(-35.4, 0, -79.0), Vector3(-36.6, 0, -81.7), Vector3.UP, 0.16)       # guide strips: off the bridge, between the housings, turn to C
 	k.strip(Vector3(-37.0, 0, -88.5), Vector3(-34.2, 0, -88.5), Vector3.UP, 0.16)
 	# The other end of the same catwalk, hard against the pump housing.
 	k.launch_stub(Vector3(-34.0, 0, LAUNCH_B.z), Vector3(-31.2, STAGE_H, LAUNCH_B.z), LAUNCH_B, 1.0, 0.0)
@@ -226,7 +220,6 @@ static func build(rb: RefCounted) -> void:
 	_shards(k, Vector3(-35.5, 0, -75.3), Vector3(-30, 0, -78.5), 4, rng)
 	_shards(k, Vector3(-41, 0, -76.5), Vector3(-35.5, 0, -75.3), 4, rng)
 	_shards(k, Vector3(-44, 0, -80), Vector3(-41, 0, -76.5), 3, rng)
-	k.anchor("steam", Vector3(-37.05, 3.3, -84.7), Vector3(0, -1, 0), "plasma venting from the burst conduit down across the deck")
 
 	# ---------------- porch C and the bow bulkhead ----------------
 	k.sec("c")
@@ -375,7 +368,7 @@ static func build(rb: RefCounted) -> void:
 	var shine := Color(1.0, 0.5, 0.2) if esc else Color(0.55, 0.72, 1.0)
 	k.lamp(Vector3(-40, -7, -80), shine, 2.6 if esc else 2.2, 42)                      # planet-shine from below and to port
 	k.lamp(Vector3(-24, 4.2, -65.2), Color(1.0, 0.8, 0.55), 1.1, 10, true)             # work lamp over A
-	k.lamp(Vector3(-37, 2.4, -84.7), Color(1.0, 0.45, 0.12), 2.6, 13)                  # the vent
+	k.lamp(Vector3(-37, 3.0, -84.7), Color(0.5, 0.7, 1.0), 0.9, 9, true)               # between the pump housings
 	k.lamp(Vector3(-12.6, 5.0, -74.5), Color(0.5, 0.8, 1.0), 1.4, 12, true)            # vestibule
 	k.lamp(Vector3(-14.5, 4.5, -86.5), Color(0.4, 0.85, 0.85), 1.0, 10, true)          # porch C
 	k.lamp(Vector3(-36.5, 5.0, -78.6), Color(0.5, 0.66, 1.0), 0.7, 10, true)           # B's landing pad
@@ -383,20 +376,13 @@ static func build(rb: RefCounted) -> void:
 	k.lamp(Vector3(-19.2, 6.5, -73), Color(1.0, 0.62, 0.3), 0.8, 9)                    # the arcade
 
 	# ---------------- things ----------------
-	for gp: Vector3 in [G1, G2]:
-		var an: Node = Th.grapple(k, gp)
-		an.scan_name = "CARGO ANCHOR"
-	Th.heat(k, HEAT_C, HEAT_S)
-	var vent: Node3D = Th.dyn(k, "PlasmaVent", Vector3(-37.05, 3.3, -84.7))
-	BeamFX.emitter(vent, Vector3.ZERO, PackedVector3Array([Vector3(-0.9, 0, 0), Vector3(0.9, 0, 0), Vector3(-0.5, -0.2, 0.2), Vector3(0.5, -0.2, -0.2), Vector3(0, -0.3, 0)]),
-		"spark", 48, 0.75, Vector3(0, -4.2, 0), Vector2(0.5, 1.3), PackedColorArray([Color(0.85, 0.95, 1.0, 1.0), Color(1.0, 0.6, 0.18, 0.9), Color(0.5, 0.1, 0.02, 0.0)]))
-	BeamFX.sprite(vent, Color(1.0, 0.55, 0.2, 0.55), 2.6)
+	Th.grapple(k, G2)
 	Th.checkpoint(k, Vector3(-24, 2.2, -66.05), Vector3(13, 4.4, 6.7), CP_A)       # starts inside the hatch: the room change comes first
 	Th.checkpoint(k, Vector3(-37, 1.6, -78.8), Vector3(13.5, 3.2, 6.4), CP_B)
 	Th.checkpoint(k, Vector3(-36.2, 2.2, -89.2), Vector3(15.5, 4.4, 3.4), CP_B2)
 	Th.checkpoint(k, Vector3(-14.5, 1.6, -85.6), Vector3(10.5, 3.2, 10.5), CP_C)
-	Th.spot(k, SPOT_CHARGE, "breach_charge")
-	Th.spot(k, SPOT_VIEW, "breach_view")
+	# The third story entry: on A's deck, turned toward the hatch you come out of.
+	Th.log_terminal(k, LOG_AT, -0.25, "log_damage").name = "DamageLog"
 	if not esc:
 		# Crates can be locked on to, and a lock takes whatever is nearest the middle
 		# of the view: keep them where they cannot be seen from a launch edge.
