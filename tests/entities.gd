@@ -73,6 +73,7 @@ func run() -> void:
 	await lockdown_flag()
 	await elevator()
 	await trial()
+	await walkway_swing()
 	SaveGame.erase()
 
 # ---------------------------------------------------------------- builder path
@@ -645,6 +646,47 @@ func elevator() -> void:
 	await seconds(1.6)
 	check(game.hud.msg == "TEST RUINS", "with no label the area's name is shown")
 	check(ents("ea", "pickup").size() == 1 and ents("ea", "breakable").is_empty(), "the world still remembers what was taken and broken")
+
+# ---------------------------------------------------------------- swing from a high walkway
+## The prologue's swing shape (tests/rooms_ent/eg.gd). The line must be let
+## out far enough to come down to the low deck, from anywhere on the walkway
+## and from a jump off its end, and never leave you hanging short of it.
+func walkway_swing() -> void:
+	await start({"room": "eg"}, WORLD)
+	p = game.player
+	w = game.world
+	var o := Vector3(300, 0, 0)
+	await seconds(0.4)
+	var gp: Node3D = ents("eg", "grapple")[0]
+	var at: Vector3 = gp.grapple_point()
+	for c in [["from the walkway's end", 10.4, -1.0], ["from the walkway's start, 15 m from the point", 19.0, -1.0], ["from a running jump off the end, LT 0.4 s into it", 12.5, 0.4]]:
+		var what: String = c[0]
+		put(o + Vector3(0, 4.7, c[1]), 0.0)
+		await seconds(0.4)
+		check(p.is_on_floor() and p.global_position.y > 4.5, what + ": standing on the walkway")
+		if c[2] < 0.0:
+			press("lock")
+		else:
+			press("move_forward")
+			await until(func(): return p.global_position.z < o.z + 10.25, 200)
+			tap("jump")
+			await seconds(c[2])
+			press("lock")
+		await frames(5)
+		check(p.grappling and p.lock_target == gp, what + ": the line fires")
+		var len0: float = p.grapple_len
+		var low := [99.0]      # in an array: a lambda only sees a copy of a plain local
+		var got := await until(func():
+			low[0] = minf(low[0], p.global_position.y)
+			return not p.grappling or (p.grapple_swing() > 0.35 and p.global_position.z < o.z + 0.3 and p.grapple_rate() > 0.0), 300)
+		check(got and p.grappling, what + ": the swing carries past the deck's edge (z %.1f, swing %.2f, line %.1f m)" % [p.global_position.z - o.z, p.grapple_swing(), len0])
+		check(low[0] > 0.3 and low[0] < 3.0, what + ": it comes down to the deck without touching it (feet %.2f m over it at the lowest)" % low[0])
+		var z_off: float = p.global_position.z
+		release("lock")
+		release("move_forward")
+		check(await until(func(): return p.is_on_floor(), 400), what + ": letting go lands")
+		check(p.global_position.z < o.z + 0.7 and absf(p.global_position.y) < 0.3, what + ": on the deck (z %.1f, y %.1f, thrown %.1f m)" % [p.global_position.z - o.z, p.global_position.y, z_off - p.global_position.z])
+		await seconds(0.5)
 
 # ---------------------------------------------------------------- the sunlight trial
 func trial() -> void:

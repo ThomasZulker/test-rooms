@@ -297,6 +297,7 @@ func _process(delta: float) -> void:
 	if hover_target != null and not is_instance_valid(hover_target):
 		hover_target = null
 	_camera(delta)
+	_draw_rope()
 
 # ---------------------------------------------------------------- on foot
 func _stand(delta: float) -> void:
@@ -423,7 +424,6 @@ func _stand(delta: float) -> void:
 		_grapple_begin(gp)
 	if grappling:
 		_grapple_move(gp, mv, delta)
-		_draw_rope(gp.grapple_point())
 		_weapons(delta)
 		return
 	if on_floor or wet:
@@ -490,7 +490,6 @@ func _stand(delta: float) -> void:
 	move_and_slide()
 	if on_floor and wish.length() > 0.2 and dash_t <= 0.0:
 		_step_up(pre, wish, speed, delta)
-	_draw_rope(Vector3.ZERO)
 	if is_on_floor() and not on_floor:
 		land_dip = clampf(-vy * 0.012, 0.0, 0.2)
 		if vy < -24.0:
@@ -530,17 +529,10 @@ func _grapple_begin(gp: Node3D) -> void:
 	var to := a - e
 	var flat := Vector3(to.x, 0.0, to.z)
 	grapple_axis = flat.normalized()
-	grapple_len = clampf(to.length(), T.grapple_len_min, T.grapple_len)
-	# A floor under the point: take the line in so the feet pass over it at the
-	# bottom of the swing (over a pit this changes nothing) [PICK].
-	var q := PhysicsRayQueryParameters3D.create(a, a + Vector3.DOWN * (T.grapple_len + T.eye + 2.0))
-	q.exclude = [get_rid(), gp.get_rid()] if gp is CollisionObject3D else [get_rid()]
-	var under := get_world_3d().direct_space_state.intersect_ray(q)
-	if not under.is_empty():
-		grapple_len = clampf(a.y - under.position.y - T.eye - T.grapple_clear, T.grapple_len_min, grapple_len)
 	var out := atan2(flat.length(), to.y)        # how far out from straight under the point you are now
 	grapple_amp = clampf(out + deg_to_rad(T.grapple_amp_gain), deg_to_rad(T.grapple_amp_min), deg_to_rad(T.grapple_amp_max))
 	grapple_ph = acos(clampf(out / grapple_amp, 0.0, 1.0))
+	grapple_len = _grapple_fit(a, gp, clampf(to.length(), T.grapple_len_min, T.grapple_len))
 	grapple_t = 0.0
 	_grapple_from = e
 	_grapple_pull = clampf(e.distance_to(_grapple_at(a, 0.0)) / T.grapple_pull_speed, T.grapple_pull_min, T.grapple_pull_max)
@@ -551,6 +543,45 @@ func _grapple_begin(gp: Node3D) -> void:
 	dash_t = 0.0
 	jump_buffer = 0.0
 	Perf.note("grapple")
+
+## The longest line, up to len, whose whole swing fits the space it hangs in:
+## nothing cuts the line between the point and you anywhere on the swing, and
+## your feet stay T.grapple_clear above whatever is under it (the ledge you
+## left, the ledge you are going to, the floor of the gap, a platform in it).
+## So from the ground the line lifts you off it, a swing between two ledges
+## of one height stays above them, and a swing from a high walkway down to a
+## low deck is let out all the way [PICK].
+func _grapple_fit(a: Vector3, gp: Node3D, len: float) -> float:
+	var space := get_world_3d().direct_space_state
+	var ex: Array[RID] = [get_rid()]
+	if gp is CollisionObject3D:
+		ex.append(gp.get_rid())
+	var body: float = T.eye + T.grapple_clear
+	for _pass in 8:
+		var worst := 0.0
+		for i in 17:
+			var th := grapple_amp * (i / 8.0 - 1.0)
+			var dir := grapple_axis * sin(th) + Vector3.DOWN * cos(th)
+			var e := a + dir * len
+			# The line: from just clear of the point's mounting out to the eye.
+			var q := PhysicsRayQueryParameters3D.create(a + dir * 0.6, e)
+			q.exclude = ex
+			var hit := space.intersect_ray(q)
+			if not hit.is_empty():
+				worst = maxf(worst, len - a.distance_to(hit.position) + 0.5)
+				continue
+			# The body under the eye.
+			q = PhysicsRayQueryParameters3D.create(e, e + Vector3.DOWN * body)
+			q.exclude = ex
+			hit = space.intersect_ray(q)
+			if not hit.is_empty():
+				worst = maxf(worst, (body - (e.y - hit.position.y)) / maxf(cos(th), 0.3) + 0.02)
+		if worst <= 0.0:
+			break
+		len -= worst
+		if len <= T.grapple_len_min:
+			return T.grapple_len_min
+	return len
 
 ## Where the eye is on the swing t seconds after latching.
 func _grapple_at(anchor: Vector3, t: float) -> Vector3:
@@ -569,12 +600,23 @@ func _grapple_move(gp: Node3D, mv: Vector2, delta: float) -> void:
 	# Carried there as a velocity, so walls and floors still stop the body.
 	velocity = ((want - eye_pos()) / delta).limit_length(T.grapple_max_speed)
 	move_and_slide()
-	# Something solid in the way of the swing: the line lets go rather than
-	# grinding you against it. Feet on a floor past the pull: you have landed.
-	_grapple_off = _grapple_off + delta if eye_pos().distance_to(want) > 0.5 else 0.0
-	if _grapple_off > 0.2 or (is_on_floor() and grapple_t > _grapple_pull + 0.15):
+	if grapple_t <= _grapple_pull:
+		return
+	# Feet on a floor on the far half of the swing: you have landed.
+	if is_on_floor() and grapple_swing() > 0.3:
 		lock_target = null
 		_grapple_end(false)
+		return
+	# Something solid in the way (a moving platform, a step): the line takes
+	# itself in to lift you over it, and only lets go if that does not help.
+	if eye_pos().distance_to(want) > 0.35 or is_on_floor():
+		grapple_len = maxf(grapple_len - T.grapple_reel * delta, T.grapple_len_min)
+		_grapple_off += delta
+		if _grapple_off > 0.8:
+			lock_target = null
+			_grapple_end(false)
+	else:
+		_grapple_off = 0.0
 
 ## Where you are on the swing: -1 the near end, 0 the bottom, +1 the far end.
 func grapple_swing() -> float:
@@ -844,15 +886,21 @@ func add_energy_tank() -> void:
 	if hud:
 		hud.message("ENERGY TANK  (capacity %d)" % max_energy)
 
-func _draw_rope(anchor: Vector3) -> void:
+## The line itself, from the arm cannon to the point. Drawn once per shown
+## frame, after the camera is placed: the cannon rides on the camera, so its
+## place is only right then (drawn in the physics step it trailed a frame
+## behind, and at low frame rates started behind the view).
+func _draw_rope() -> void:
+	var on := grappling and not morphed and is_instance_valid(lock_target) and lock_target.has_method("grapple_point")
 	if _rope == null:
-		if not grappling:
+		if not on:
 			return
 		_rope = BeamFX.sprite(self, Color(0.45, 0.85, 1.0), 1.0, "beam")
 		_rope.top_level = true
-	_rope.visible = grappling
-	if not grappling:
+	_rope.visible = on
+	if not on:
 		return
+	var anchor: Vector3 = lock_target.grapple_point()
 	var a := muzzle.global_position
 	var len := a.distance_to(anchor)
 	if len < 0.05:

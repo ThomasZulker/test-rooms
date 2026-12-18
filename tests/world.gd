@@ -23,6 +23,7 @@ func run() -> void:
 	await tour()
 	await tomb_trial()
 	await second_area()
+	await furnace_swing()
 	SaveGame.erase()
 
 # ---------------------------------------------------------------- helpers
@@ -471,3 +472,32 @@ func second_area() -> void:
 	check(await until(func(): return w.current == "hall", 400), "its lift goes back to the hall")
 	await seconds(1.5)
 	check(p.is_on_floor() and p.global_position.distance_to(Vector3(-17, 0, 1.5)) < 0.6, "beside the hall's pad")
+
+# ---------------------------------------------------------------- the grapple swing in a real room
+## Furnace Walk: over the 9 m pit of molten rock on the grapple point, the way
+## a player does it since v31: walk to the edge, hold LT, let go at the far
+## end. No jump [TOM, playtest v29].
+func furnace_swing() -> void:
+	await start({"room": "furnace", "pos": Vector3(-40.5, 0.1, 5.0), "yaw": 0.0})
+	p = game.player
+	w = game.world
+	await seconds(0.5)
+	p.energy = p.max_energy
+	check(await walk_to(Vector3(-40.5, 0, -3.2), 0.4), "walk to the edge of the pit")
+	var gp: Node3D = get_tree().get_nodes_in_group("grapple_points")[0]
+	check(p.is_on_floor() and p.hovered() == gp, "at the edge the point over the pit is the lock candidate")
+	press("lock")
+	await frames(4)
+	check(p.grappling, "LT: the line latches, standing")
+	var low := 99.0
+	var ok := await until(func():
+		low = minf(low, p.global_position.y)
+		return p.grapple_swing() > 0.85 or not p.grappling, 240)
+	check(ok and p.grappling and p.global_position.z < -12.5, "the swing carries over the pit to its far side (z %.1f, far edge at -13)" % p.global_position.z)
+	check(low > -1.2, "clear of the molten rock all the way (feet %.1f m at the lowest, rock at -1.5)" % low)
+	release("lock")
+	check(await until(func(): return p.is_on_floor(), 300), "let go: down")
+	check(p.global_position.z < -13.2 and absf(p.global_position.y) < 0.3, "on the far landing (z %.1f)" % p.global_position.z)
+	check(not p.dead and p.energy > p.max_energy - 20, "and not burned (%d energy)" % p.energy)
+	release_all()
+
