@@ -43,18 +43,20 @@ const AREA_SEA := "Drowned Crown"
 const AREA_KEYS := {AREA_SHIP: "palmer", AREA_ORBIT: "palmer", AREA_SEA: "cistern"}   # engine area keys (map, save)
 
 ## Doors (world coordinates; meta() hands them to the engine's RoomDB). "lock" = story
-## flag that must be set before the door opens. RULES: the thing that sets a
+## flag that must be set before the door opens. "lock_text" = what the scan
+## of the door says while it is locked: one true clause about what holds it
+## (Tom's playtest: the hatch's scan said weapon fire opens it. "Not true."). RULES: the thing that sets a
 ## lock flag is always on side a, where the player comes from, and a flag is
 ## never cleared again: no door can lock behind you. A fight may hold a door
 ## shut (door.locked) only while it is running AND the player is inside its
 ## arena, and must work that out afresh every frame.
 const DOORS := [
-	{"id": "DL1", "a": "lv_bay", "b": "lv_nave", "pos": Vector3(-400, 0, 0), "axis": "z", "kind": "beam", "lock": "lv_bay_open"},
-	{"id": "DL2", "a": "lv_nave", "b": "lv_hold", "pos": Vector3(-409, 0, -30), "axis": "x", "kind": "beam", "lock": "lv_power"},
+	{"id": "DL1", "a": "lv_bay", "b": "lv_nave", "pos": Vector3(-400, 0, 0), "axis": "z", "kind": "beam", "lock": "lv_bay_open", "lock_text": "Sealed by four locks."},
+	{"id": "DL2", "a": "lv_nave", "b": "lv_hold", "pos": Vector3(-409, 0, -30), "axis": "x", "kind": "beam", "lock": "lv_power", "lock_text": "Sealed. This deck has no power."},
 	{"id": "DL3", "a": "lv_hold", "b": "lv_crawl", "pos": Vector3(-421, -6, -48), "axis": "z", "kind": "beam"},
 	{"id": "DL4", "a": "lv_crawl", "b": "lv_breach", "pos": Vector3(-424, 0, -62), "axis": "z", "kind": "beam"},
 	{"id": "DL5", "a": "lv_breach", "b": "lv_chapel", "pos": Vector3(-408, 0, -74), "axis": "x", "kind": "beam"},
-	{"id": "DL6", "a": "lv_chapel", "b": "lv_reactor", "pos": Vector3(-400, 0, -84), "axis": "z", "kind": "beam", "lock": "lv_gun_dead"},
+	{"id": "DL6", "a": "lv_chapel", "b": "lv_reactor", "pos": Vector3(-400, 0, -84), "axis": "z", "kind": "beam", "lock": "lv_gun_dead", "lock_text": "Sealed while the deck sentry is active."},
 	{"id": "DL7", "a": "lv_reactor", "b": "lv_spine", "pos": Vector3(-385, 0, -100), "axis": "x", "kind": "beam", "lock": "lv_escape"},
 	{"id": "DL8", "a": "lv_spine", "b": "lv_nave", "pos": Vector3(-391, 5, -34), "axis": "x", "kind": "beam", "lock": "lv_escape"},
 ]
@@ -167,7 +169,7 @@ static func meta(id: String) -> Dictionary:
 	var doors := []
 	for d: Dictionary in DOORS:
 		if d.a == id:
-			doors.append({"id": d.id, "pos": d.pos, "axis": d.axis, "kind": d.kind, "to": d.b, "lock": d.get("lock", "")})
+			doors.append({"id": d.id, "pos": d.pos, "axis": d.axis, "kind": d.kind, "to": d.b, "lock": d.get("lock", ""), "lock_text": d.get("lock_text", "")})
 	var sp: Array = SPAWNS[id]
 	var at: Vector3 = (PT[sp[0]] if sp[0] is String else sp[0]) + origin(id)
 	return {

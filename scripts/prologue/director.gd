@@ -72,6 +72,7 @@ var _last_p := Vector3.INF
 var _zone := ""                    # the escape obstacle the player is standing at
 var _zone_t := 0.0
 var _was_dead := false
+var _end_t := 0.0
 
 func _ready() -> void:
 	if game == null:
@@ -88,10 +89,13 @@ func _ready() -> void:
 	add_child(cam)
 	State.flag_changed.connect(_on_flag)
 	game.world.room_entered.connect(_on_room)
-	if game.has_signal("restored"):
-		game.connect("restored", _on_restored)
+	game.restored.connect(_on_restored)
 	_room = game.world.current
-	if game.flag("lv_escape") and not game.flag("prologue_done"):
+	if game.flag("prologue_done"):
+		_ended = true                    # a save from after the end: nothing left to direct
+		game.retire_director.call_deferred()
+		return
+	if game.flag("lv_escape"):
 		_start_clock()                   # started in the middle of the escape: a full clock
 	if _room == ORBIT_ROOM:
 		if quick:
@@ -122,11 +126,12 @@ func _set_tip(id: String) -> void:
 func _since(flag: String) -> float:
 	return _flag_t.get(flag, INF)
 
-## A restore point (engine v30): a death from here on comes back to this
-## moment, not to the last save station. Nothing on an older engine.
+## A silent restore point: a death from here on comes back to this moment
+## (the engine's card says "Returning to the checkpoint"). The save station
+## in the armory is the one the player is shown; these are the safety net
+## under it, so that dying never costs more than the room you died in.
 func _mark() -> void:
-	if game.has_method("mark_checkpoint"):
-		game.call("mark_checkpoint")
+	game.mark_checkpoint("")
 
 func _on_flag(n: String, value: bool) -> void:
 	if not value:
@@ -152,8 +157,8 @@ func _on_room(id: String, first: bool) -> void:
 	if first and scene == "" and not game.flag("lv_escape") and id in ["lv_hold", "lv_breach", "lv_chapel"]:
 		_mark()
 
-## The engine has put the player back after a death (or this director saw
-## the player come back to life): the story is whatever the flags now say.
+## The engine has put the player back after a death: the story is whatever
+## the flags now say (they went back to the restore point with everything else).
 func _on_restored(_point = null) -> void:
 	_was_dead = false
 	_dead_t = 0.0
@@ -338,9 +343,16 @@ func _physics_process(delta: float) -> void:
 				if p.z < BOSS_LINE and pl.is_on_floor():
 					_scene_boss()
 					return
-	if id == wake_room() and game.flag("prologue_done") and not _ended and (_room_t > 45.0 or State.logbook.has("seabed_lamp")):
-		_ended = true
-		ui.note(S.NOTES.end, 7.0)
+	if id == wake_room() and game.flag("prologue_done"):
+		if not _ended and (_room_t > 45.0 or State.logbook.has("seabed_lamp")):
+			_ended = true
+			_end_t = 0.0
+			ui.note(S.NOTES.end, 7.0)
+		elif _ended:
+			_end_t += delta
+			if _end_t > 8.0:
+				game.retire_director()       # the act is over: later saves carry no director
+				return
 	_escape_tick(delta)
 	if scene != "":
 		return                           # the clock just ran out
@@ -477,10 +489,12 @@ func _scene_intro() -> void:
 	ui.black(1.0)
 	ui.black(0.0, 0.9 * haste)
 	_end()
+	_mark()                              # "the start" is here, in the hangar, not in the orbit set
 
 ## No opening (tests, or the player turned up in the orbit set some other way).
 func _to_hangar() -> void:
 	_goto("lv_bay", P.pt("lv_bay", "bay_start"), 0.0)
+	_mark()
 
 ## The orbit set, before the fight (dark, the beacon blinking) or after it
 ## (burning, no beacon).

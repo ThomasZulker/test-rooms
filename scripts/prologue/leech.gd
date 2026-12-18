@@ -124,9 +124,8 @@ func wake() -> void:
 	if awake or dead:
 		return
 	awake = true
-	var h: Node = Game.inst.hud if Game.inst else null
-	if h != null and h.has_method("show_boss"):
-		h.show_boss(scan_name, self)
+	if Game.inst and Game.inst.hud:
+		Game.inst.hud.show_boss(scan_name, self)
 
 func t_awake(_a: float) -> bool:
 	return awake
