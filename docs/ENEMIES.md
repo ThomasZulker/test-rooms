@@ -227,6 +227,9 @@ points and behaviour stay the code's.
 - **Tell:** give the root a method `set_tell(k: float)`; it is called with
   0..1 during every wind-up (0 when the kind calms down). Make the glow
   obvious: the player reads attacks from it.
+- **Wounds:** give the root a method `set_hurt(k: float)`; it is called after
+  every hit that lands with 0 (whole) to 1 (nearly gone), so the model can
+  scorch or crack the way the generated bulwark shell does at half hit points.
 - **Animations:** if the scene has an `AnimationPlayer` child, the animation
   with the same name as an AI state is played when that state begins. State
   names per kind: drone `orbit, arm, live`; scuttler `patrol, rear, charge`;
