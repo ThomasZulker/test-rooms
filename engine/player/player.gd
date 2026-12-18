@@ -34,7 +34,6 @@ var ball_mesh: BallModel
 var stand_shape: CollisionShape3D
 var ball_shape: CollisionShape3D
 var turn_v := 0.0           # current turn rate, rad/s
-var jump_tilt := 0.0        # the view tipping down during a long jump or fall
 var cam_blend := 0.0        # 0 first person .. 1 ball camera
 var bob := 0.0
 var land_dip := 0.0
@@ -89,11 +88,10 @@ var coyote := 0.0
 var jump_buffer := 0.0
 var lift_t := 0.0             # time left in the jump's lift-off phase
 var jump_held := false
-var _jumped := false          # in the air because of a jump (not a walk off a ledge)
 var _air_jumps := 0
-var _air_t := 0.0
 var _prev_lock: Node3D = null
 var _prev_lock_t := 0.0
+var _seek_t := 0.0             # until the next look for a target while LT is held with none
 var scan_done_on: Node3D      # object just scanned: LT must be released before scanning again
 var _scan_obj: Node3D
 var ball_yaw := 0.0           # heading of the camera->ball line (derived from ball_cam)
@@ -211,7 +209,6 @@ func clear_targets() -> void:
 	grappling = false
 
 func reset_camera() -> void:
-	jump_tilt = 0.0
 	turn_v = 0.0
 	if morphed:
 		ball_yaw = yaw
@@ -302,11 +299,14 @@ func _stand(delta: float) -> void:
 
 	# ---- lock-on (Prime: "orbit")
 	if locking and not was_locking:
-		# LT pressed while free-looking holds the view where it is instead of
-		# locking on, until LT is released, whatever RT does meanwhile [TOM].
-		view_lock = rt
+		# LT locks on to what is in the zone, also while free-looking (that is
+		# how you reach a target high up). With nothing there, LT during free
+		# look holds the view where it is until LT is released [TOM].
+		var found := Targeting.pick(self, visor == "scan", _prev_lock if _prev_lock_t > 0.0 and is_instance_valid(_prev_lock) else null)
+		view_lock = rt and found == null
 		if not view_lock:
-			_set_lock(Targeting.pick(self, visor == "scan", _prev_lock if _prev_lock_t > 0.0 else null))
+			_set_lock(found)
+		_seek_t = T.lock_seek_every
 	if not locking:
 		if lock_target:
 			_prev_lock = lock_target
@@ -316,12 +316,23 @@ func _stand(delta: float) -> void:
 		orbit_on = false
 		lock_rigid = false
 	_check_lock()
+	# LT held with nothing locked: take the first target that comes into the
+	# zone, so a lock does not depend on pressing at the exact moment [PICK].
+	if locking and lock_target == null and not orbit_on and not view_lock and T.lock_seek_every > 0.0:
+		_seek_t -= delta
+		if _seek_t <= 0.0:
+			_seek_t = T.lock_seek_every
+			var late := Targeting.pick(self, visor == "scan")
+			if late and late != scan_done_on:
+				_set_lock(late)
 	hover_target = null if (lock_target or orbit_on or view_lock) else Targeting.pick(self, visor == "scan")
 	_scan(delta)
 	free_look = rt and not locking
 
 	var strafe := 0.0
-	var fwd := -mv.y
+	# Full walking speed from walk_full_at of the stick's travel: steering while
+	# walking (stick forward and a little to one side) must not slow you [TOM].
+	var fwd := clampf(-mv.y / T.walk_full_at, -1.0, 1.0)
 	var turn_want := 0.0
 	var hv := Vector2(velocity.x, velocity.z)
 	if lock_target and grappling:
@@ -353,7 +364,7 @@ func _stand(delta: float) -> void:
 		# view eases toward it and, with the stick relaxed, eases back to the
 		# horizon by itself. Left/right turns the body.
 		turn_want = -mv.x * T.free_look_turn
-		var up := mv.y * (1.0 if Controls.invert_y else -1.0)
+		var up := clampf(mv.y / T.look_full_at, -1.0, 1.0) * (1.0 if Controls.invert_y else -1.0)
 		var held := absf(mv.y) >= 0.1 or absf(mv.x) >= 0.1
 		var target := up * deg_to_rad(T.look_max_deg)
 		if T.look_fire_recentres and Input.is_action_pressed("fire"):
@@ -412,12 +423,9 @@ func _stand(delta: float) -> void:
 		velocity.z = dash_vel.z
 	if on_floor:
 		coyote = T.coyote
-		_jumped = false
 		_air_jumps = 0
-		_air_t = 0.0
 	else:
 		coyote -= delta
-		_air_t += delta
 	var grav: float = T.water_gravity if wet else T.gravity
 	var fall_cap: float = T.water_max_fall if wet else T.max_fall
 	var j_min: float = T.water_jump_min if wet else T.jump_min_v
@@ -450,8 +458,6 @@ func _stand(delta: float) -> void:
 		else:
 			velocity.y = maxf(velocity.y, j_min)
 			lift_t = T.jump_lift_time
-			_jumped = true
-			_air_t = 0.0
 			Perf.note("jump")
 	if grappling:
 		lift_t = 0.0
@@ -479,14 +485,6 @@ func _stand(delta: float) -> void:
 	var hspeed := Vector2(velocity.x, velocity.z).length()
 	if is_on_floor() and hspeed > 0.5:
 		bob += delta * TAU / T.bob_period * clampf(hspeed / T.walk_speed, 0.3, 1.2)
-
-	# ---- the view tips down in a long jump or fall, to show the landing (Prime)
-	var tilt := 0.0
-	if T.jump_pitch_deg > 0.0 and not is_on_floor() and not free_look and not locking and not grappling and pad:
-		var start: float = T.jump_pitch_start if _jumped else T.fall_pitch_start
-		if (not _jumped or jump_held) and _air_t > start:
-			tilt = deg_to_rad(T.jump_pitch_deg) * clampf((_air_t - start) / (T.jump_pitch_full - start), 0.0, 1.0)
-	jump_tilt = maxf(tilt, move_toward(jump_tilt, 0.0, 2.5 * delta)) if tilt > 0.0 else move_toward(jump_tilt, 0.0, 2.5 * delta)
 
 	_weapons(delta)
 
@@ -759,7 +757,6 @@ func _toggle_morph() -> void:
 		free_look = false
 		charging = false
 		charge = 0.0
-		jump_tilt = 0.0
 		turn_v = 0.0
 		return
 	# Need headroom to stand back up.
@@ -996,7 +993,7 @@ func _camera(delta: float) -> void:
 	var walking := is_on_floor() and not morphed
 	var bx := sin(bob) * T.bob_x if walking else 0.0
 	var by := sin(bob * 2.0) * T.bob_y if walking else 0.0
-	var view := Basis.from_euler(Vector3(pitch - jump_tilt, yaw, 0))
+	var view := Basis.from_euler(Vector3(pitch, yaw, 0))
 	var eye := global_position + Vector3(0, T.eye - land_dip + by, 0) + view.x * bx
 	if _shake_t > 0.0:
 		_shake_t -= delta

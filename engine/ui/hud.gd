@@ -12,6 +12,9 @@ extends Control
 ##                                 called once when it gets to zero
 ##   timer, timer_label            the countdown in seconds (< 0 hides it); a
 ##                                 script with its own clock may write it
+##   show_boss(title, who), set_boss(frac), hide_boss()
+##                                 boss bar at the top: follows who.hp / who.max_hp
+##                                 and goes away by itself when it dies
 ##   hurt(), drain()               hit flash, heat/acid pulse at the screen edge
 ##   warn(text)                    warning line while called every frame
 ##   show_scan(title, body), hide_scan(), scan_title
@@ -57,6 +60,9 @@ var scan_body := ""
 var scan_cat := ""            # logbook category of the scan result ("" = none)
 var scan_new := false         # the scan result is a new logbook entry
 var alarm := false            # an alarm is on: the visor's rim sweeps amber
+var boss_name := ""           # "" = no boss bar
+var boss_frac := 1.0          # what the bar shows, 0..1
+var boss_trail := 1.0         # the pale part that runs down after a hit
 
 # ---- state other code and tests may read
 var msg := ""                 # the last line given to message()
@@ -166,6 +172,7 @@ var _scan_dirty := false
 var _scan_h := 0.0
 var _scan_k := 0.0
 var _scan_nodes: Array[Node] = []
+var _seen := {}                # scan point (instance id) -> [a scan would reach it from here, frame of that check]
 var _scan_refresh := 0.0
 var _lock_id := 0
 var _lock_k := 0.0            # 0 while the view swings on .. 1 once it holds rigidly
@@ -174,6 +181,9 @@ var _lock_rot := 0.0
 var _e_trail := 1.0           # where the energy bar was before the last hits
 var _e_tanks := -1
 var _timer_zero := Callable()
+var _boss: Node = null        # the thing the boss bar follows (null: set_boss drives it)
+var _boss_follow := false     # the bar was given a thing to follow (it may be gone by now)
+var _boss_gone := 0.0         # seconds the emptied bar has left on screen
 var _last_pitch := 0.0
 var _off := Vector2.ZERO      # the helmet offset this frame, whole pixels
 var _book_n := 0              # logbook entries at the last frame (a larger count on show_scan = a new entry)
@@ -356,6 +366,42 @@ func stop_timer() -> void:
 	timer = -1.0
 	timer_running = false
 	_timer_zero = Callable()
+
+## Boss bar: the name over a bar across the top of the view. Prime shows a
+## boss's name and energy on the visor [UI: Space Ape "UI Breakdown: Metroid
+## Prime"]; where exactly was not found in a source, the top middle is a pick.
+## With `who` (any node with `hp` and `max_hp`, such as an engine enemy) the
+## bar follows it and takes itself away shortly after it reaches zero or the
+## node is freed. Without, call set_boss() yourself and hide_boss() at the end.
+func show_boss(title: String, who: Node = null) -> void:
+	boss_name = title
+	_boss = who
+	_boss_follow = who != null
+	_boss_gone = 0.0
+	boss_frac = 1.0
+	_boss_read()
+	boss_trail = boss_frac
+
+func set_boss(frac: float) -> void:
+	boss_frac = clampf(frac, 0.0, 1.0)
+
+func hide_boss() -> void:
+	boss_name = ""
+	_boss = null
+	_boss_follow = false
+	_boss_gone = 0.0
+
+func _boss_read() -> void:
+	if not _boss_follow:
+		return
+	if not is_instance_valid(_boss) or _boss.is_queued_for_deletion():
+		_boss = null
+		boss_frac = 0.0
+		return
+	var hp = _boss.get("hp")
+	var top = _boss.get("max_hp")
+	if hp != null and top != null:
+		boss_frac = clampf(float(hp) / maxf(float(top), 1.0), 0.0, 1.0)
 
 ## Drop the comms line that is showing and every line waiting.
 func clear_radio() -> void:
@@ -545,6 +591,14 @@ func _tick(delta: float) -> void:
 		timer_total = 0.0
 	elif timer > timer_total:
 		timer_total = timer
+	if boss_name != "":
+		_boss_read()
+		boss_trail = maxf(boss_frac, boss_trail - delta * 0.3)
+		# A followed boss that is gone: the empty bar stays a moment, then goes.
+		if _boss_follow and boss_frac <= 0.0:
+			_boss_gone += delta
+			if _boss_gone > 1.5:
+				hide_boss()
 	# Comms: one line at a time, each for its own seconds.
 	if radio_t > 0.0:
 		radio_t -= delta
@@ -603,6 +657,7 @@ func _tick(delta: float) -> void:
 	elif _scan_refresh != 0.0:
 		_scan_refresh = 0.0
 		_scan_nodes.clear()
+		_seen.clear()
 	# Edge glows (the visor look shows a hit on its glass instead).
 	_hurt_fx.visible = hurt_flash > 0.0 and look == "plain"
 	if hurt_flash > 0.0:
@@ -722,6 +777,8 @@ func _paint() -> void:
 		_draw_beams(Vector2(sz.x - M - 76.0, sz.y - M - 80.0))
 	if timer >= 0.0:
 		_draw_timer(c)
+	if boss_name != "":
+		_draw_boss(c, M + (212.0 if timer >= 0.0 else 0.0))
 	var two_lines := false
 	if msg_t > 0.0 and msg_shown != "":
 		two_lines = _draw_message(c)
@@ -840,6 +897,8 @@ func _draw_scan(c: Vector2, cam: Camera3D) -> void:
 			continue
 		var sp := _screen(cam, wp)
 		if sp.z <= 0.0 or sp.x < -20.0 or sp.x > size.x + 20.0 or sp.y < -20.0 or sp.y > size.y + 20.0:
+			continue
+		if not marker_seen(t, wp):
 			continue
 		var critical := t.has_method("scan_done")
 		var known: bool = State.scanned.has(t.get("scan_name"))
@@ -1075,6 +1134,18 @@ func _draw_timer(c: Vector2) -> void:
 	draw_char(f_num, Vector2(x + gap * 0.22, y), ".", z_timer, col)
 	_num(Vector2(x + gap, y), tenths % 10, 1, z_timer, col)
 
+# ---- boss bar: top middle (under the countdown, the message and the warning when a countdown runs too)
+func _draw_boss(c: Vector2, top: float) -> void:
+	var w := clampf(size.x - 2.0 * (M + 350.0), 240.0, 520.0)
+	var x := c.x - w * 0.5
+	_txt(f_label, Vector2(x, top + 20.0), boss_name, z_label, c_text, HORIZONTAL_ALIGNMENT_CENTER, w)
+	var r := Rect2(x, top + 30.0, w, 12.0)
+	draw_rect(r, Color(c_panel, 0.85))
+	if boss_trail > boss_frac:
+		draw_rect(Rect2(r.position, Vector2(w * boss_trail, r.size.y)), Color(c_text, 0.7))
+	draw_rect(Rect2(r.position, Vector2(w * boss_frac, r.size.y)), c_danger)
+	_outline(r.grow(2.0), Color(c_danger, 0.7), 1.5)
+
 # ---- message line (room names, pickups)
 # A line too long for the screen is broken in two. Returns true when it was.
 func _draw_message(c: Vector2) -> bool:
@@ -1120,6 +1191,22 @@ func _draw_warn(c: Vector2, y: float) -> void:
 		draw_line(p + Vector2(8, 6), p + Vector2(-8, 6), col, 2.0, true)
 
 # ---- lesson box. Returns its top edge.
+## Whether a scan marker belongs on `t` right now: only when a scan would
+## reach it from here (the line-of-sight rule LT uses), so no marker sits on a
+## thing behind a wall or under a stair [TOM, playtest v29; PICK]. Each marker
+## is checked a few times a second, spread over the frames.
+func marker_seen(t: Node3D, wp: Vector3) -> bool:
+	var id := t.get_instance_id()
+	var f := Engine.get_process_frames()
+	var e = _seen.get(id)
+	if e == null:
+		e = [Targeting.sees(player, t, wp), f - id % 8]
+		_seen[id] = e
+	elif f - e[1] >= 8:
+		e[0] = Targeting.sees(player, t, wp)
+		e[1] = f
+	return e[0]
+
 func _draw_tip(c: Vector2, bottom: float) -> float:
 	var w := minf(size.x - 440.0, 820.0)
 	if _tip_dirty:

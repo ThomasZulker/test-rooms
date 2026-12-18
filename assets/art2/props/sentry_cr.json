@@ -1,0 +1,48 @@
+{
+ "name": "sentry_cr",
+ "fx": [],
+ "stats": {
+  "Base": {
+   "main_tris": 380,
+   "decal_tris": 0,
+   "mats": {
+    "cr_trim": 380
+   }
+  },
+  "Head": {
+   "main_tris": 672,
+   "decal_tris": 0,
+   "mats": {
+    "cr_trim": 672
+   }
+  },
+  "Eye": {
+   "main_tris": 8,
+   "decal_tris": 0,
+   "mats": {
+    "glow_ffffff_2": 8
+   }
+  },
+  "Shutter": {
+   "main_tris": 30,
+   "decal_tris": 0,
+   "mats": {
+    "cr_trim": 30
+   }
+  }
+ },
+ "nodes": [
+  "Base",
+  "Head",
+  "Eye",
+  "Shutter"
+ ],
+ "head_y": 1.1,
+ "eye": [
+  0.0,
+  0.03,
+  -0.5
+ ],
+ "faces": "-z",
+ "standby_drop": 0.42
+}

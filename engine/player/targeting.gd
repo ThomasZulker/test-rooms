@@ -35,7 +35,13 @@ static func sees(pl: Player, t: Node3D, p: Vector3) -> bool:
 	var q := PhysicsRayQueryParameters3D.create(pl.cam.global_position, p)
 	q.exclude = [pl.get_rid()]
 	var hit := pl.get_world_3d().direct_space_state.intersect_ray(q)
-	return hit.is_empty() or hit.collider == t or t.is_ancestor_of(hit.collider) or hit.position.distance_to(p) < 0.3
+	if hit.is_empty() or hit.collider == t or t.is_ancestor_of(hit.collider):
+		return true
+	# The point may sit a little inside the thing it marks (a console screen in
+	# its housing, a hull): a hit this close to it still counts. A big object
+	# whose collision is part of the room says how big with `scan_r`.
+	var r = t.get("scan_r")
+	return hit.position.distance_to(p) < maxf(T.los_slack, float(r) if r != null else 0.0)
 
 ## The thing LT would lock on to right now (null = nothing). skip: a target to
 ## pass over if there is any other (pressing lock again cycles).

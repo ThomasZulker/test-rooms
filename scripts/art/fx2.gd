@@ -14,6 +14,9 @@ class_name Fx2
 ## Anchor = {"kind", "pos": [x, y, z], "dir": [x, y, z], ...params}; positions are in the
 ## room's own space (the holder sits at the room origin). Every param has a default and
 ## unknown kinds are skipped. Any anchor may carry "when": "always" | "alarm" | "normal".
+## An anchor may also carry "zone": i, which ties it to zone i of the room's switched
+## light circuit (Art2.set_zone): Fx2.set_zone(holder, i, level) dims its sprites,
+## particles and lamp light with the circuit and hides its shaft while the zone is dead.
 ##
 ##   lamp     {color, energy 1.0, range 8.0, flicker 0.0}      light for moving things only
 ##   halo     {color, size 1.2, energy 1.0, cone 0.0}          glow around a lamp; cone 1 = seen only from dir
@@ -117,7 +120,9 @@ static func _f(fx: Dictionary, key: String, d: float) -> float:
 
 static func _b(fx: Dictionary, key: String) -> bool:
 	var v = fx.get(key)
-	return v == true or ((v is float or v is int) and v != 0)
+	if v is bool:
+		return v
+	return (v is float or v is int) and v != 0
 
 ## A light's colour, more saturated: a glow in the air reads warmer (or colder) than its lamp,
 ## and a pale tail of the lamp colour would tone-map to grey.
@@ -269,6 +274,9 @@ static func spawn(room_root: Node3D, sidecar: Dictionary, alarm := false) -> Nod
 	for gname: String in GROUPS:
 		groups[gname] = Group.new()
 	var kinds := {}
+	var zrec := {}       # zone -> {spr: [[group, index, colour]], par: [...], lights: [light]}
+	var zshafts := {}    # "group|zone" -> shaft arrays (a zone's shafts are their own mesh)
+	var mms := {}        # "group|sprites" / "group|particles" -> MultiMesh
 	var rng := RandomNumberGenerator.new()
 	var list = sidecar.get("fx", [])
 	var idx := 0
@@ -286,6 +294,19 @@ static func spawn(room_root: Node3D, sidecar: Dictionary, alarm := false) -> Nod
 		dir = dir.normalized()
 		rng.seed = hash("%s %d %s" % [kind, idx, p])
 		var known := true
+		# an anchor on the room's switched circuit: remember what it adds
+		var zv = fx.get("zone")
+		var zi := int(zv) if (zv is float or zv is int) else -1
+		var gkey: String = w if groups.has(w) else "always"
+		var n_spr := g.sprites.xf.size()
+		var n_par := g.parts.xf.size()
+		var n_nod := g.nodes.size()
+		var shaft_all: Dictionary = g.shaft
+		if zi >= 0 and kind == "shaft":
+			var sk := "%s|%d" % [gkey, zi]
+			if not zshafts.has(sk):
+				zshafts[sk] = {"v": PackedVector3Array(), "n": PackedVector3Array(), "uv": PackedVector2Array(), "uv2": PackedVector2Array(), "c": PackedColorArray(), "i": PackedInt32Array(), "box": Batch.new()}
+			g.shaft = zshafts[sk]
 		match kind:
 			"lamp":
 				var l := _light(g, p, _col(fx, WARM), _f(fx, "energy", 1.0), _f(fx, "range", 8.0))
@@ -415,6 +436,17 @@ static func spawn(room_root: Node3D, sidecar: Dictionary, alarm := false) -> Nod
 				holder.clocked.append(m)
 			_:
 				known = false
+		g.shaft = shaft_all
+		if zi >= 0:
+			if not zrec.has(zi):
+				zrec[zi] = {"spr": [], "par": [], "lights": []}
+			for k in range(n_spr, g.sprites.xf.size()):
+				zrec[zi].spr.append([gkey, k, g.sprites.col[k]])
+			for k in range(n_par, g.parts.xf.size()):
+				zrec[zi].par.append([gkey, k, g.parts.col[k]])
+			for k in range(n_nod, g.nodes.size()):
+				if g.nodes[k] is Light3D:
+					zrec[zi].lights.append(g.nodes[k])
 		if known:
 			kinds[kind] = int(kinds.get(kind, 0)) + 1
 	# ---- commit: at most one node per effect type and group
@@ -438,10 +470,40 @@ static func spawn(room_root: Node3D, sidecar: Dictionary, alarm := false) -> Nod
 		if scr:
 			holder.screens.append({"mm": scr.multimesh, "cus": g.screens.cus})
 		_commit(g.fires, quad(true), "fire", gn, "fires")
-		_commit(g.parts, quad(), "particle", gn, "particles")
-		_commit(g.sprites, quad(), "sprite", gn, "sprites")
+		var pmi := _commit(g.parts, quad(), "particle", gn, "particles")
+		var smi := _commit(g.sprites, quad(), "sprite", gn, "sprites")
+		if pmi:
+			mms[gname + "|particles"] = pmi.multimesh
+		if smi:
+			mms[gname + "|sprites"] = smi.multimesh
 		for n in g.nodes:
 			gn.add_child(n)
+	# ---- the switched circuit: what each zone dims
+	for zi: int in zrec:
+		var z := {"inst": [], "lights": [], "nodes": []}
+		for e: Array in zrec[zi].spr:
+			z.inst.append([mms[e[0] + "|sprites"], e[1], e[2]])
+		for e: Array in zrec[zi].par:
+			z.inst.append([mms[e[0] + "|particles"], e[1], e[2]])
+		for l: Light3D in zrec[zi].lights:
+			var fl = null
+			for d: Dictionary in holder.flickers:
+				if d.l == l:
+					fl = d
+			z.lights.append({"l": l, "e": l.light_energy, "d": fl})
+		holder.zones[zi] = z
+	for sk: String in zshafts:
+		var zi := int(sk.get_slice("|", 1))
+		var mi := MeshInstance3D.new()
+		mi.name = "shafts_zone%d" % zi
+		mi.mesh = _cone_mesh(zshafts[sk])
+		mi.material_override = mat("shaft")
+		var sb: Batch = zshafts[sk].box
+		_geo(mi, sb.box)
+		holder.group_nodes[sk.get_slice("|", 0)].add_child(mi)
+		if not holder.zones.has(zi):
+			holder.zones[zi] = {"inst": [], "lights": [], "nodes": []}
+		holder.zones[zi].nodes.append(mi)
 	holder.kinds = kinds
 	room_root.add_child(holder)
 	set_alarm(holder, alarm)
@@ -460,6 +522,27 @@ static func set_alarm(holder: Node3D, on: bool) -> void:
 			var c: Color = s.cus[i]
 			c.b = 1.0 if on else 0.0
 			mm.set_instance_custom_data(i, c)
+
+## Level (0 .. 1) of zone i of the room's switched circuit, for the anchors tied
+## to it ("zone": i); i = -1 sets every zone.
+static func set_zone(holder: Node3D, i: int, level: float) -> void:
+	if holder == null or not ("zones" in holder):
+		return
+	level = clampf(level, 0.0, 1.0)
+	for zi: int in holder.zones:
+		if i >= 0 and zi != i:
+			continue
+		var z: Dictionary = holder.zones[zi]
+		for e: Array in z.inst:
+			var c: Color = e[2]
+			(e[0] as MultiMesh).set_instance_color(e[1], Color(c.r * level, c.g * level, c.b * level, c.a))
+		for d: Dictionary in z.lights:
+			if d.d != null:
+				d.d.e = d.e * level
+			else:
+				(d.l as Light3D).light_energy = d.e * level
+		for n: Node3D in z.nodes:
+			n.visible = level > 0.3
 
 ## What this room's effects cost: draw calls (visible groups), particle and sprite quads, lights.
 static func stats(holder: Node3D) -> Dictionary:

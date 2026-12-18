@@ -345,6 +345,7 @@ func _sync_doors() -> void:
 			door.axis = d.axis
 			door.kind = d.kind
 			door.lock = d.lock
+			door.lock_text = d.get("lock_text", "")
 			door.position = d.pos
 			add_child(door)
 			doors[did] = door

@@ -35,7 +35,7 @@ Set `Game.boot`, then change scene to `res://game.tscn`:
 
 ```gdscript
 Game.boot = {}                              # test hub ("hall"), full kit
-Game.boot = {"load": true}                  # continue from the save
+Game.boot = {"load": true}                  # continue from the save (the director it names starts again)
 Game.boot = {"room": "lv_bay", "pos": Vector3(...), "yaw": 0.0,
              "powers": {"grapple": false},  # overrides of the default kit
              "director": "res://scripts/prologue/director.gd"}
@@ -49,7 +49,11 @@ build (the export preset includes it); nothing is shown without it.
 
 A director is a plain `Node` script. It is added under the game (pausable); if
 it has a `game` variable it is set. It drives the scripted parts of an act
-through the API below.
+through the API below. Saves and restore points keep the running director's
+script path, so Continue and a death both leave it running. That means a
+director must be able to start in the middle of its act with only `State` to
+go by, and should connect to `Game.restored` to put its own scene state back
+after a death. When its act is over it calls `Game.inst.retire_director()`.
 
 ## Game API (`Game.inst`)
 
@@ -62,17 +66,30 @@ through the API below.
 | `count(name)`, `set_count(name, v)` | story counters, e.g. `"kindling"` 0..5 |
 | `travel(room, pos, yaw, label := "", keep_cutscene := false)` | fade, drop all rooms, start there. `keep_cutscene`: `player.cutscene` stays set and no area name is shown (a scene that travels in its middle) |
 | `place(room, pos, yaw)` | the same room change at once, with no fade and no change to `player.cutscene` |
-| `checkpoint()` | remember this spot (also done on every room entry) |
+| `checkpoint()` | where a FALL puts you back (also done on every room entry). Nothing to do with dying |
+| `mark_checkpoint(label := "CHECKPOINT")` | a clear checkpoint: dying returns here, with the world as it is now. Memory only. The label is shown on the HUD (`""` = silent). Put it before a fight, never inside one |
+| `restore` | the current restore point: `{room, pos, yaw, player, state, director, kind, label}`, `kind` = `"start"`, `"save"` or `"checkpoint"` |
+| `restored(point)` (signal) | after a death, once State, suit and rooms are back and before the picture returns |
+| `start_director(script or path)`, `retire_director()`, `director_path()` | swap, end or name the running director |
 | `shake(strength, seconds)` | screen shake, 0.1 small .. 0.5 violent |
 | `fade(alpha, seconds)` | awaitable black fade |
-| `save_game()` | write the save |
+| `save_game()` | write the save; this spot becomes the restore point |
 | `scan_complete(obj)` | called by the player when a scan finishes |
 | `player_died()`, `fell_out()` | handled by the engine |
 | `current`, `taken`, `flags`, `scanned`, `logbook`, `visited`, `boxes` | old names, forwarded to `State` / `world` |
 
-Dying returns you to where you entered the room, with the room rebuilt and
-energy full (Tom's v14 rule). `T.death_to_save = true` switches to Prime's
-"back to the last save".
+Dying (v30, after Tom's playtest of v29: "I died, and I'm right back in the
+boss battle. I don't like that. That's what the save rooms are for, or at
+least checkpoints, like some kind of clear checkpoint"): the screen goes
+black, a card says ENERGY DEPLETED and where you are going, and you are put
+back at the last restore point. That is the last save station used, the last
+`mark_checkpoint()`, or the start of the game, whichever came last. State and
+the suit go back to what they were then, every room is rebuilt, and
+`restored` fires. A save gives the suit back as saved (stations refill it);
+a checkpoint gives full energy and the missiles you had. The boss bar is
+taken down. Source for the rule: a save station is "an area to restart from
+if she is killed" (metroidwiki.org/wiki/Save_Room); checkpoints are ours,
+Prime 1 and 2 have none that we found a source for.
 
 ## State (autoload)
 
@@ -114,6 +131,11 @@ func build(b: RoomBuilder) -> void:
 	if b.flag("ev_sandstorm"):
 		b.box(...)
 ```
+
+A door with `"lock"` stays shut until that flag is set. While it is locked
+(by its flag or by a lockdown) its scan is "LOCKED HATCH" and says it is
+sealed, never that weapon fire opens it; `"lock_text": "..."` on the door
+replaces that line with one that hints at what unlocks it.
 
 Door `pos` is the middle of the doorway on the floor, on the shared wall
 plane; `axis` is the wall normal (`"x"`: the wall is x = const). Door ids are
@@ -212,7 +234,11 @@ Contract (duck-typed, all optional):
 - Scanning: group `"scannable"`, `scannable: bool`, `scan_name`, `scan_text`,
   optional `lore_id` (LoreDB), `log_cat` (logbook category), `scan_slow`
   (3 s scan), `scan_done()` (called when a scan completes: panels act on it),
-  and `is_lockable()` must exist (true while it can be scanned).
+  and `is_lockable()` must exist (true while it can be scanned). Optional
+  `scan_r` (metres): how far from the scan point a wall may be hit and the
+  point still counts as seen, for a big thing whose collision belongs to the
+  room (default `T.los_slack`, 0.6 m). A scan marker is only drawn while a
+  scan could reach the thing from where the player stands (same test as LT).
 - `on_room_active(on: bool)`: the room was shown or hidden.
 - Hurting the player: `player.hurt(dmg, from_pos, push := 1.0)` (knockback and
   0.8 s of invincibility, Tom's rule) or `player.drain(per_second, delta)`
@@ -258,6 +284,16 @@ Fields other code may read: `yaw`, `pitch`, `cam`, `morphed`, `energy`,
 `denied_t`, `hurt_t`, `stun_t`, `dead`, `water`, `spawn`, `ball_yaw`.
 Writable by scripts: `cutscene` (true: no input), `fire_block_t`.
 
+Feel rules changed in v30 (Tom's playtest of v29): the view never moves by
+itself in a jump or fall. Walking reaches full speed at 60% of the stick's
+forward travel (`T.walk_full_at`), so turning while walking does not slow you.
+Free look reaches 80 degrees (`T.look_max_deg`) at 80% of the stick
+(`T.look_full_at`). LT pressed during free look locks a target if one is in
+the zone, and only holds the view when none is; LT held with no target keeps
+looking for one (`T.lock_seek_every`). The scan visor's pick zone is
+`T.scan_zone_x` x `T.scan_zone_y` (0.55 x 0.50, Prime 2's data says
+0.39 x 0.20).
+
 Methods: `locked()` and `hovered()` (the lock / candidate target or null:
 screens must use these, never the raw fields, because a target can be freed
 between a physics tick and the next draw), `eye_pos()`, `body_center()`, `tpos(node)`, `has_power(p)`,
@@ -281,6 +317,7 @@ Callers never need to know which look is drawing.
 | `radio(speaker, text, seconds := 4.0)` | Comms box. Calls queue, each line gets its own seconds. A line too long for the box is shown a page at a time within those seconds. `clear_radio()` drops the line showing and the ones waiting. |
 | `start_timer(seconds, label := "", on_zero := Callable())` | Countdown that the HUD runs down itself (not while paused). At zero it stays on screen at zero and `on_zero` is called once. `stop_timer()` hides it and forgets the callback. |
 | `timer`, `timer_label` | The countdown in seconds (`< 0` hidden). A script with its own clock may write `timer` every frame instead of using `start_timer`. |
+| `show_boss(title, who := null)`, `set_boss(fraction)`, `hide_boss()` | Boss bar at the top middle: the name over a bar. With `who` (a node with `hp` and `max_hp`, such as any engine enemy) the bar follows it and takes itself away 1.5 s after it reaches zero or the node is freed. Without `who`, drive it with `set_boss(0..1)` and end it with `hide_boss()`. A pale trail runs down behind each hit. Dying takes it down. `boss_name == ""` means hidden. |
 | `warn(text)` | Warning line ("HEAT DAMAGE") while it is called every frame; it holds 0.12 s after the last call, then fades in 0.3 s. |
 | `hurt()`, `drain()` | Hit flash; the heat / acid pulse at the screen edge. |
 | `alarm = true` | The visor's rim sweeps amber (also while the countdown is up, or the room's `alarm_flag` is set). |

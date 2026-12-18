@@ -19,6 +19,7 @@ const DARK_SUN := 0.08          # the same for the game's fill sun
 const COLORS := {"warm": Color(1.0, 0.82, 0.58), "strip": Color(0.5, 0.85, 1.0), "pod": Color(0.09, 0.16, 0.3), "bar": Color(0.62, 0.82, 1.0)}
 const RED := Color(1.0, 0.22, 0.14)
 const GROUPS := 11
+const ArtHook := preload("res://scripts/prologue/art_hook.gd")
 
 var on := false
 var alarm := false
@@ -31,6 +32,15 @@ var _sun: DirectionalLight3D
 var _base_ambient := 0.0
 var _base_sun := 0.0
 var _dim := 0.0
+var _art := -1                  # 1: the art pass draws this room (its baked bus light follows our levels)
+
+## With the art thread's nave in place the lamp glass, strips and berth windows
+## are its own, and so is the light on the walls: a second baked layer whose
+## level per bay we set (ArtHook.zone). Our lamps then light only what moves.
+func _has_art() -> bool:
+	if _art < 0:
+		_art = 1 if ArtHook.room_art("lv_nave") else 0
+	return _art == 1
 
 func _ready() -> void:
 	if not DIM_ENV or game == null or game.get("world") == null:
@@ -52,11 +62,15 @@ func _exit_tree() -> void:
 ## A main lamp for one bay (position local to the room origin). Dark until the bus is up.
 func lamp(group: int, p: Vector3, energy: float, rng: float, kind := "warm") -> OmniLight3D:
 	var l := Util.light(self, p, _color(kind), 0.0, rng)
+	if _has_art():
+		l.light_cull_mask &= ~2      # not the baked surfaces (visual layer 2)
 	_lamps.append([l, energy, group])
 	return l
 
 ## A glowing box for one bay: a lamp face, a floor strip, a berth window.
 func glow(group: int, kind: String, c: Vector3, size: Vector3, basis := Basis()) -> void:
+	if _has_art():
+		return
 	var key := "%d|%s" % [group, kind]
 	if not _st.has(key):
 		var st := SurfaceTool.new()
@@ -126,6 +140,8 @@ func _set_group(t: float, i: int) -> void:
 			var mat: StandardMaterial3D = m[0]
 			mat.albedo_color = Color(c.r * k, c.g * k, c.b * k)
 			mat.emission = mat.albedo_color
+	if _has_art():
+		ArtHook.zone(get_parent(), i, v)
 
 ## Berth power: the nave is dark for as long as the player is in it.
 func _process(delta: float) -> void:

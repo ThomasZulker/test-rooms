@@ -1,7 +1,8 @@
 class_name SaveGame
 ## One save slot: where you are, what the suit has, and everything the world
-## remembers (State). Version 2; a version 1 file (before the engine rework)
-## still loads.
+## remembers (State), and which director was running (so a save made inside a
+## scripted act continues it). Version 2; a version 1 file (before the engine
+## rework) still loads.
 
 static var path := "user://save1.json"   # tests point this elsewhere
 const VERSION := 2
@@ -19,7 +20,7 @@ static func write(game: Game) -> bool:
 	var p := game.player
 	var d := {
 		"version": VERSION, "room": game.world.current, "pos": v(p.global_position), "yaw": p.yaw,
-		"player": p.to_save(), "state": State.to_dict(),
+		"player": p.to_save(), "state": State.to_dict(), "director": game.director_path(),
 	}
 	var f := FileAccess.open(path, FileAccess.WRITE)
 	if f == null:

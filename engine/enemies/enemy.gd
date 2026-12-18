@@ -571,6 +571,8 @@ func hit(dmg: int, hit_kind: String) -> void:
 		die()
 		return
 	_hurt(d, hit_kind)
+	if art and art.has_method("set_hurt"):      # the model shows its wounds: 0 whole .. 1 nearly gone
+		art.set_hurt(1.0 - float(hp) / max_hp)
 	hit_t = FLASH_TIME
 	if hit_kind == "frost" and freeze_time > 0.0:
 		frozen_t = freeze_time

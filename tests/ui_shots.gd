@@ -205,7 +205,21 @@ func hud_states() -> void:
 		hud.timer = 17.3
 		await seconds(0.2)
 		await shot("12_timer_last_seconds")
+		hud.show_boss("ICONOCLAST WARDEN")
+		hud.set_boss(0.58)
+		hud.boss_trail = 0.74
+		await shot("27_boss_bar_with_timer", null, func(): hud.boss_trail = 0.74)
 		hud.timer = -1.0
+		hud.tip = ""
+		hud.clear_radio()
+		await seconds(0.3)
+		await shot("28_boss_bar", null, func(): hud.boss_trail = 0.74)
+		hud.hide_boss()
+		game._fade.color.a = 1.0
+		game._show_death({"kind": "save"})
+		await shot("29_death_card")
+		game._death.visible = false
+		game._fade.color.a = 0.0
 		hud.tip = ""
 		hud.clear_radio()
 		await seconds(0.6)

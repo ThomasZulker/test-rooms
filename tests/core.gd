@@ -96,3 +96,35 @@ func run() -> void:
 	await start({"load": true}, "res://tests/rooms")
 	check(game.player.missiles == 3 and State.is_taken("ta:thing") and game.world.current == "ta", "save loads back")
 	SaveGame.erase()
+
+	# A save made while a director runs starts that director again on Continue.
+	var dir_path := "res://tests/lib/test_director.gd"
+	await start({"room": "ta", "director": dir_path}, "res://tests/rooms")
+	check(game.director != null and game.director_path() == dir_path, "boot.director runs")
+	game.save_game()
+	check(SaveGame.read().get("director") == dir_path, "the save names the director")
+	await start({"load": true}, "res://tests/rooms")
+	check(game.director != null and game.director_path() == dir_path and game.director.game == game, "Continue starts it again")
+	# A death that goes back to before the director retired starts it again.
+	game.mark_checkpoint("")
+	game.retire_director()
+	await frames(2)
+	check(game.director == null and game.director_path() == "", "retire_director(): gone")
+	game.save_game()
+	check(SaveGame.read().get("director") == "", "and saves made after that carry none")
+	game.mark_checkpoint("")
+	check(game.restore.director == "", "nor do restore points")
+	SaveGame.erase()
+	await start({"room": "ta", "director": dir_path}, "res://tests/rooms")
+	await seconds(0.3)
+	game.mark_checkpoint("")
+	var first_dir := game.director
+	game.player.hurt(999, game.player.global_position + Vector3(0, 0, -1))
+	check(await until(func(): return not game.player.dead and not game.player.cutscene, 600), "a death and back")
+	check(game.director == first_dir and first_dir.restores == 1, "the director lives through a death and hears Game.restored")
+	game.retire_director()
+	await frames(2)
+	game.player.hurt_t = 0.0
+	game.player.hurt(999, game.player.global_position + Vector3(0, 0, -1))
+	check(await until(func(): return not game.player.dead and not game.player.cutscene, 600), "retired, then a death back to before that")
+	check(game.director != null and game.director != first_dir and game.director_path() == dir_path, "starts the director again")

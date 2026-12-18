@@ -226,7 +226,7 @@ func tour() -> void:
 	check(await until(func(): return w.is_ready("shaft"), 300), "the shaft is ready behind D2")
 	# -> Shaft.
 	await walk_to(Vector3(-47, 0, -14.5))
-	check(await through("D2", Vector3(-47, 0, -25), "shaft"), "D2 opens; walking through leads into the shaft")
+	check(await through("D2", Vector3(-47, 0, -26), "shaft"), "D2 opens; walking through leads into the shaft")     # more than 5 m past the hatch, so it shuts
 	await seconds(2.4)
 	check(not w.rooms.has("hall") and not w.rooms.has("tomb"), "the hall and the tomb (two doors back) are freed " + loaded())
 	check(not w.doors.has("D6") and w.doors.has("D2"), "and so is a door with no loaded room beside it")

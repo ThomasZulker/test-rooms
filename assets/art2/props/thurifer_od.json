@@ -1,0 +1,42 @@
+{
+ "name": "thurifer_od",
+ "fx": [],
+ "stats": {
+  "Body": {
+   "main_tris": 550,
+   "decal_tris": 0,
+   "mats": {
+    "od_trim": 550
+   }
+  },
+  "Embers": {
+   "main_tris": 26,
+   "decal_tris": 0,
+   "mats": {
+    "glow_ffffff_2": 26
+   }
+  },
+  "Ring": {
+   "main_tris": 128,
+   "decal_tris": 0,
+   "mats": {
+    "od_trim": 128
+   }
+  },
+  "RingEmbers": {
+   "main_tris": 32,
+   "decal_tris": 0,
+   "mats": {
+    "glow_ffffff_2": 32
+   }
+  }
+ },
+ "nodes": [
+  "Body",
+  "Embers",
+  "Ring",
+  "RingEmbers"
+ ],
+ "faces": "-z",
+ "radius": 0.7
+}
