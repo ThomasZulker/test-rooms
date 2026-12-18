@@ -42,8 +42,10 @@ const TIPS := {
 	"bomb": "Press {fire} to lay a bomb",
 	"stand": "Press {ball} to stand up",
 	# hull breach
-	"grapple": "Hold {lock} on the anchor and step off the edge",
-	"grapple_drop": "Let go of {lock} to drop",
+	# (engine v31: the line fires the moment the lock takes the anchor, from
+	# where you stand. No jump and no stepping off.)
+	"grapple": "Hold {lock} on the anchor to swing",
+	"grapple_drop": "Let go of {lock} to jump off",
 	# armory
 	"missile": "Press {missile} to fire a missile",
 	"restock": "Step into the light for missiles",

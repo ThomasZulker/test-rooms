@@ -127,8 +127,8 @@ walkable in both states, and no door may become unreachable.
 
 Walk 7 m/s. Jump: tap about 0.75 m, full hold about 3.4 m high and about 6.4 m far. Capsule 1.8 m
 tall, radius 0.4, eye 1.6. Ball form: radius 0.4, 9.5 m/s; tunnels 1.0 to 1.2 m high and wide;
-ball bomb jump lifts about 1.2 m. Grapple line: lock on (LT) to an anchor **while in the air**
-within 16 m; release LT to let go. Lock range 45 m, cone 0.6 rad (anchors 1.25 rad). Scan: 1 s.
+ball bomb jump lifts about 1.2 m. Grapple line (engine v31): lock on (LT) to an anchor
+within 25 m, standing or in the air, and the line fires; release LT to jump off. Lock range 45 m, cone 0.6 rad (anchors 1.25 rad). Scan: 1 s.
 Knockback 5.5 m/s. Energy 99. Missiles: 3 damage, beam 1, charged beam 4.
 Controls: A fire (hold: charge), B jump, Y ball form, X missile, LT lock, RT free aim, D-pad left
 scan visor, D-pad up or A back to combat.
@@ -163,8 +163,9 @@ Screenshot views are world coordinates (ship rooms: x - 400), yaw 0 faces -z, 18
   `Game.place()` (instant) through the director's `_goto`.
 - A grapple swing (Tom, 2026-12-18: the anchor must be in view and in reach, no jump): the anchor
   hangs 6.5 m ahead of the launch and 3 m above the eye, and the launch (`k.launch_stub`) stands
-  4.6 m above the landing deck, so the whole swing passes over it. Hold the lock on the launch
-  and walk off. A lock that comes late in a jump gives a short line and a dead hang.
+  4.6 m above the landing deck, so the whole swing passes over it. Engine v31: the line fires the
+  moment the lock takes the anchor (no jump, no stepping off), and the swing is the same however
+  you latch (line 6.1 m here). The layout rule is in docs/ENGINE.md, grapple row.
 - A test that starts in the reactor must set `start_at`: the middle of that room is the boss.
 - `tools/pro_shots.tscn` takes `--take=key,key` for `State.taken` keys (lit locks: `lv_bay:shown`).
 

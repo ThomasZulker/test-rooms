@@ -112,14 +112,18 @@ func _ready() -> void:
 	for past: float in [0.2, 2.0]:
 		r = await swing(from, L(R.LIP_C), past, 9.0, -1.0, false)
 		check(r.latched and not r.fell and on(0.0) and pl.global_position.x - o.x > R.LIP_C.x, "no jump, letting go %.1f m past the edge: landed on porch C (at %s)" % [past, str(pl.global_position - o)])
-	# Known and told to the engine thread, not a check: a lock that comes late in
-	# a jump (near its top, level with the anchor) gives a short line and a dead hang.
-	r = await swing(from, L(R.LIP_C), 1.0, 5.0, 0.4)
-	print("  note  jump, lock 0.4 s late: latched %s, ended at %s (the engine's grapple rework covers this)" % [str(r.latched), str(pl.global_position - o)])
+	# A lock that comes late in a jump (near its top, level with the anchor) used
+	# to give a short line and a dead hang. Engine v31: one swing per anchor
+	# however you latch, so this lands like the others.
+	r = await swing(from, L(R.LIP_C), 1.0, 9.0, 0.4)
+	check(r.latched and not r.fell and on(0.0) and pl.global_position.x - o.x > R.LIP_C.x + 0.3, "jump, lock 0.4 s late: still lands on porch C (at %s after %.1f s)" % [str(pl.global_position - o), r.t])
+	# The landing itself takes the porch checkpoint (checked here, before put()
+	# moves the spawn point for the next part of the test).
+	await frames(10)
+	check(pl.spawn.distance_to(L(R.CP_C)) < 0.5, "landing on porch C takes its checkpoint")
 	put(L(R.LIP_C + Vector3(2.0, 0.1, 0)))
 	await frames(20)
 	check(await walk_to(L(R.CP_C), 0.7, 4.0), "walk onto the porch")
-	check(pl.spawn.distance_to(L(R.CP_C)) < 0.5, "porch C checkpoint took")
 	# ---- the vestibule and DL5 ----
 	var d5: Node = door("DL5")
 	check(await walk_path([L(Vector3(-13.0, 0, -78.0)), L(Vector3(-11.6, 0, -74.0))], 0.6, 6.0, true), "porch -> vestibule -> in front of DL5")

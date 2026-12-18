@@ -163,7 +163,7 @@ func _ready() -> void:
 	check(tip() == "", "hull breach, deck A: no prompt (%s)" % tip())
 	put(L("lv_breach", -32.0, 4.7, -88.5), -PI / 2)
 	await wait(0.3)
-	check(tip() == "grapple" and g.hud.tip == "Hold LT on the anchor and step off the edge", "on the catwalk: the grapple line ('%s')" % g.hud.tip)
+	check(tip() == "grapple" and g.hud.tip == "Hold LT on the anchor to swing", "on the catwalk: the grapple line ('%s')" % g.hud.tip)
 	# ================= the armory: missile, checkpoint, save =================
 	await go("lv_chapel", -6.3, 0.1, -74, -PI / 2)
 	check(g.restore.get("room", "") == "lv_chapel" and g.restore.get("kind", "") == "checkpoint", "first time into the armory: a silent checkpoint")
