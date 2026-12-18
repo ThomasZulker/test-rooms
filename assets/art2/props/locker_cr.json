@@ -1,0 +1,59 @@
+{
+ "name": "locker_cr",
+ "fx": [],
+ "stats": {
+  "Body": {
+   "main_tris": 334,
+   "decal_tris": 4,
+   "mats": {
+    "cr_trim": 334
+   }
+  },
+  "Glow": {
+   "main_tris": 13,
+   "decal_tris": 0,
+   "mats": {
+    "glow_ffffff_2": 13
+   }
+  },
+  "StockArms": {
+   "main_tris": 416,
+   "decal_tris": 0,
+   "mats": {
+    "cr_trim": 416
+   }
+  },
+  "StockAid": {
+   "main_tris": 488,
+   "decal_tris": 0,
+   "mats": {
+    "cr_trim": 440,
+    "glow_ffffff_2": 48
+   }
+  },
+  "StockMuster": {
+   "main_tris": 528,
+   "decal_tris": 0,
+   "mats": {
+    "cr_trim": 496,
+    "glow_ffffff_2": 32
+   }
+  }
+ },
+ "nodes": [
+  "Body",
+  "Glow",
+  "StockArms",
+  "StockAid",
+  "StockMuster"
+ ],
+ "width": 1.5,
+ "height": 2.4,
+ "depth": 0.36,
+ "aim": [
+  0.0,
+  1.45,
+  0.36
+ ],
+ "faces": "+z"
+}

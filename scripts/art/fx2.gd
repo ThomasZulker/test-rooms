@@ -120,7 +120,9 @@ static func _f(fx: Dictionary, key: String, d: float) -> float:
 
 static func _b(fx: Dictionary, key: String) -> bool:
 	var v = fx.get(key)
-	return v == true or ((v is float or v is int) and v != 0)
+	if v is bool:
+		return v
+	return (v is float or v is int) and v != 0
 
 ## A light's colour, more saturated: a glow in the air reads warmer (or colder) than its lamp,
 ## and a pale tail of the lamp colour would tone-map to grey.
