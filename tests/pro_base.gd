@@ -22,6 +22,7 @@ var checks := 0
 var max_frames := 20000
 var wall_limit := 420.0     # seconds: a test that breaks before finish() still ends
 var boot_extra := {}        # merged into Game.boot by start()
+var start_at := Vector3.INF # where start() puts the player (world); default: the middle of the room's box
 
 ## Start the game in a room. flags: story flags already set. No director runs:
 ## the player has every power (set pl.powers yourself to test without one).
@@ -41,7 +42,8 @@ func start(room_id: String, flags := {}) -> void:
 	RoomDB.roots.assign(["res://world"])
 	RoomDB.rescan()
 	var box: AABB = P.info(room_id).space[0] if P.has(room_id) else AABB()
-	Game.boot = {"room": room_id, "pos": box.get_center()}
+	var first: Vector3 = start_at if start_at != Vector3.INF else box.get_center()
+	Game.boot = {"room": room_id, "pos": first}
 	Game.boot.merge(boot_extra, true)            # e.g. {"director": ..., "powers": ...}: the test plays with the story running
 	g = load("res://game.tscn").instantiate()
 	add_child(g)
@@ -53,7 +55,7 @@ func start(room_id: String, flags := {}) -> void:
 			any = true
 	if any:
 		g.world.start(room_id)                   # build it again, now in that state
-	put(box.get_center())
+	put(first)
 	await frames(3)
 
 ## The root node of a loaded room (null if it is not loaded).
@@ -402,7 +404,7 @@ func standard_checks(room_id: String, low_ok := [], blocked_ok := [], guard_ok :
 		if d.a != room_id and d.b != room_id:
 			continue
 		for n in get_tree().get_nodes_in_group("enemies"):
-			if root.is_ancestor_of(n) and not (n.get("scan_name") in guard_ok and d.lock != ""):
+			if root.is_ancestor_of(n) and not (n.get("scan_name") in guard_ok and str(d.get("lock", "")) != ""):
 				check(n.global_position.distance_to(d.pos) >= 8.0, "enemy '%s' starts %.1f m from door %s (min 8)" % [n.get("scan_name"), n.global_position.distance_to(d.pos), d.id])
 		var into := Vector3.ZERO      # unit vector from the door into this room
 		var c: Vector3 = P.info(room_id).space[0].get_center()

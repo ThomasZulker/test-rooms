@@ -29,7 +29,7 @@ extends Enemy
 const Lore := preload("res://scripts/prologue/lore.gd")
 
 const RANGE := 30.0
-const WAKE_RANGE := 12.5       # auto_wake: the hunter is on the ring
+const WAKE_RANGE := 10.8       # auto_wake: the hunter has stepped out of the hatch bay onto the ring (the director's BOSS_LINE)
 const WAKE_TIME := 1.6         # the eye comes up; nothing is fired
 const REST_1 := 2.8            # seconds between attacks, first half
 const REST_2 := 2.3            # second half

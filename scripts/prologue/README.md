@@ -1,4 +1,4 @@
-# The prologue (v2)
+# The prologue (v3: the silent tutorial)
 
 Everything the opening act needs lives in `scripts/prologue/`. The layouts, set pieces, names and
 every line of text here are **Claude proposals** built on Tom's canon; Tom edits. Nothing here may
@@ -6,28 +6,41 @@ use a Metroid name on screen (say "ball form", "ball bombs", "grapple line", "th
 
 ## What happens
 
-Tom's canon: the hero, a bounty hunter, is hired by the Iconoclasts to find a rogue Iconoclast
-aboard a Crusader transport; the prologue is a 10+ minute tutorial where every skill gets a
-satisfying payoff (Prime 1's frigate is the reference); crates drop energy and missiles; then the
-hunter sneaks into a ritual where the Iconoclast leaders meet the forming Moloch (fire and smoke
-silhouette, a circle, the head priest), the super weapon is revealed, the hunter is nearly killed
-and keeps only the beam and the scan visor.
+TOM'S RULES for this build (playtest of v29 and his notes of 2026-12-18):
+- Nobody talks to the player: no radio, no voice, no dialogue box, no narration, not in the boss
+  fight either. Scenes are silent. You are not told why you are here.
+- It is a tutorial: one idea at a time, a short prompt with the button first, and the game SHOWS
+  what to do. One logbook, a few entries, story only. Very few scans.
+- The story and faction redo is ON HOLD. Story scenes are kept as plain as possible. The faction
+  names are loose placeholders: the text is written by a ship's crew at war, not by a church.
+- The plasma walk is scrapped. The three seals of v29 are out of this build (see "Later").
 
-Claude proposals on top (names from the story bible v2): the Iconoclasts call themselves the
-**Order of the Plain Word**; their chaplains are **Readers**, rank and file **Hearers**, the head
-priest is **Head Reader Sere**, the handler on the radio is **Warden Oss** (sincere, knows
-nothing). The rogue is **Brother Cade**, a Finder, who pulled a burned tablet out of a furnace and
-fled to the Crusader troopship **Palmer** (2,000 soldiers in cold sleep) to warn them. He locked
-himself in the ship's sanctuary. The Readers aboard cannot get to him; the hunter's contract can.
-The Crusader emblem is **the Lit Door**. The weapon is **the Last Word**, a bell the size of a
-cathedral tower. The hunter never speaks; the suit's **bounty ledger** is the hunter's only voice.
-Enemies aboard are the Order's machines and Readers and vermin from their crates, never Crusaders.
+Route in, one lesson a room (reference: Prime 1's frigate, /mnt/project-files/reference/):
+hangar (move, scan mode, scan the one terminal, a short scene lights four locks on the hatch, lock
+on and fire) -> cryo deck (scan the power console, shoot a door, first small creatures) -> cargo
+hold (charged shot on wreckage) -> service crawlway (ball form, one bomb) -> hull breach (the
+grapple line, one swing) -> armory (a wall gun that only missiles break, then the save station)
+-> reactor (the Core Leech: an easy boss with a health bar).
+Route out, on a four minute clock, no prompts: service spine (missile shutter, two creatures,
+one swing, ball form, a climb) -> cryo deck gallery -> hangar -> gunship. Then the blast takes the
+kit ("... LOST" lines, as Prime does it), the ship breaks up, and you wake on the sea bed with the
+beam and the scan visor.
 
-Route in: hangar -> sleepers' nave -> reliquary hold -> undercroft -> the wound (hull breach) ->
-sanctuary (Cade; the Readers take him) -> the crossing (reactor; the Thurible, boss).
-Route out, on a timer (4:00), ship burning: starboard spine -> nave gallery -> hangar -> gunship.
-Then orbit (the Palmer breaks up; the sleeper hold falls away in one piece), then Whitewall, the
-Order's citadel: the flue (descent) -> the furnace sanctum (ritual, the fall) -> the seabed.
+A death comes back to the save station if you used it, and otherwise to a silent checkpoint taken
+at the hangar start, on first entering the hold, the breach and the armory, when the wall gun
+dies, and at the start of the escape. Never into the boss fight.
+
+## Later (asked for by Tom, not in this build)
+
+- SEALS (Tom, 2026-12-18 03:30Z): "I don't want the seals where they are ... just remove them and
+  put a note to add them into the next build for later." Bring them back in a later build,
+  somewhere other than the hangar hatch, as targets nobody can miss: a glow that stands apart
+  from the wall, shown by a short scene, every one lockable from the floor. (He thought the v29
+  seals were part of the wall.)
+- The v29 boss (`thurible.gd`, pendulum and vents) is parked for a mid-game boss room.
+- The ritual, the citadel rooms and the scene with the rogue are out (in git at `b83e34b`) until
+  the story is redone.
+- A visible suit downgrade when the kit is lost (arm cannon look): asked of the engine thread.
 
 ## Files
 
@@ -35,20 +48,20 @@ Order's citadel: the flue (descent) -> the furnace sanctum (ritual, the fall) ->
 | --- | --- |
 | `pro_rooms.gd` | Doors, room info (name, area, space boxes, kill_y), story flags, fixed points `PT`. The contract between rooms and the director. |
 | `kit.gd` | Architecture kit: floors, walls, door walls, pointed arches and vaults, octagonal corridors, round shafts, rings, ramps, stairs, catwalks, rails, pipes, light strips, lamps, containers. Builds visuals, collision, map boxes, and records `elements` / `anchors` for the art pass. |
-| `things.gd` | Gameplay objects, one call each: seals, consoles, log terminals, scan spots, checkpoints, crates, stations, actors, enemies, heat, grapple anchors, breakables, moving set pieces, fires. |
+| `things.gd` | Gameplay objects, one call each: consoles, log terminals, scan spots, checkpoints, crates, stations, enemies, grapple anchors, breakables, moving set pieces, fires. |
 | `rooms/<id>.gd` | One room each: `static func build(rb)`. |
 | `lore.gd` | Every logbook text of the prologue, by id. |
-| `order_seal.gd`, `console.gd`, `scan_spot.gd`, `checkpoint.gd`, `station.gd`, `actor.gd`, `dyn.gd`, `heat.gd`, `space.gd` | The scripted objects behind `things.gd`. |
-| `script.gd` | Every word the player hears or is told: ledger cards, Warden Oss's radio, the fixed lines, the ritual, tutorial tips, notices. Edit text here and nowhere else. |
-| `director.gd` | The flow, one Node the game adds from `Game.boot.director`: opening card, tips, radio, the sanctuary scene, the boss entrance, the escape clock, the orbit scene, the ritual, the fall, the waking. Rooms set their own flags; the director sets `lv_met`, `lv_taken`, `lv_escape`, `ba_seen`, `prologue_done`. |
-| `screen.gd` | The director's overlay: ledger card, letterbox bars, fades, flashes, big words, the lost-kit list, and the spoken lines of scenes that hide the HUD. In play every spoken line goes on the HUD's own comms box (`director._say`). |
+| `hatch_lock.gd`, `console.gd`, `scan_spot.gd`, `checkpoint.gd`, `station.gd`, `debris.gd`, `on_dead.gd`, `dyn.gd`, `space.gd`, `leech.gd` (the boss) | The scripted objects behind `things.gd`. |
+| `script.gd` | Every word the game can show: the tutorial prompts, the visor's status notes, the list of what is lost. Edit text here and nowhere else. |
+| `director.gd` | The flow, one Node the game adds from `Game.boot.director`: the silent opening, the prompts, the scene that lights the locks, the boss's entrance, the escape clock, the ending, the waking. Reads the story from the flags, so it survives a death and a loaded save. |
+| `screen.gd` | The director's overlay: letterbox bars, fades, flashes, a status note, the lost-kit list. No spoken lines. |
 | `boot.gd` | `Boot.boot()` returns the `Game.boot` dictionary of a new game: start room, start point, the full kit, the director. A "New Game" button only needs `Game.boot = load("res://scripts/prologue/boot.gd").boot()`. |
 | `rooms/pro_orbit.gd`, `rooms/pro_wake.gd` | Two sets the director uses: the Palmer breaking up over the planet, and a stand-in for the seabed waking room. The director switches to the world's `dc_wake` by itself once that room exists. |
 | `tests/pro_*.gd` | Tests. `tests/pro_base.gd` is the harness (real input, real physics). |
 
 ## Frames and directions
 
-Ship rooms build from `P.SHIP` and Whitewall rooms from `P.BASTION`; **every position given to the
+Ship rooms build from `P.SHIP`; **every position given to the
 kit or to `things.gd` is local to that origin**. Ship: the hangar is at the stern and its mouth
 opens aft, +z. The bow is -z. Starboard is +x, port is -x. Player yaw 0 faces -z.
 
@@ -130,19 +143,14 @@ godot --headless --path . res://tests/pro_bay.tscn       # a test (PASS / FAIL l
 tools/run_tests.sh                                       # every engine and prologue test
 ```
 
-Scenes as the director plays them (a frame at each time after the scene's trigger):
+The whole story in stages, scenes at 8x speed:
 
 ```
-xvfb-run -a godot --path . --rendering-driver opengl3 res://tools/pro_scene_shots.tscn -- --out=/tmp/sc_X --scene=intro|chapel|boss|orbit|ritual|wake [--art] --times=1,3,5
-godot --headless --path . res://tests/pro_director.tscn  # the whole story in stages, scenes at 8x speed
+godot --headless --path . res://tests/pro_director.tscn
 ```
 
-The busy moments timed on the device (fights and scenes, where tests/bench.gd only stands and
-turns). About five minutes, BENCH lines on stdout and in user://pro_bench.log:
-
-```
-godot res://tools/pro_bench.tscn [-- --only=hold,chapel,boss,escape,alarm,orbit,ritual] [--greybox]
-```
+(v29's `tools/pro_scene_shots` and `tools/pro_bench` drove scenes that no longer exist and were
+removed; they are in git at `b83e34b` if a v3 bench is wanted.)
 
 Screenshot views are world coordinates (ship rooms: x - 400), yaw 0 faces -z, 180 faces +z,
 90 faces -x; pitch up is positive. Images are 1280 x 720, `shot_N.png`.
@@ -153,10 +161,12 @@ Screenshot views are world coordinates (ship rooms: x - 400), yaw 0 faces -z, 18
   the player back to the checkpoint every frame.
 - `Game.travel()` brings its own fades. Scenes cut under their own black screen, so they use
   `Game.place()` (instant) through the director's `_goto`.
-- A grapple swing starts from a raised catwalk stub (`k.launch_stub`): the line latches at the
-  length it has when you leave the floor and reels in slowly, so a swing from a level start dips
-  under the far edge.
-- The contract's sealed rider is not opened in the prologue (story bible: it opens in act 3).
+- A grapple swing (Tom, 2026-12-18: the anchor must be in view and in reach, no jump): the anchor
+  hangs 6.5 m ahead of the launch and 3 m above the eye, and the launch (`k.launch_stub`) stands
+  4.6 m above the landing deck, so the whole swing passes over it. Hold the lock on the launch
+  and walk off. A lock that comes late in a jump gives a short line and a dead hang.
+- A test that starts in the reactor must set `start_at`: the middle of that room is the boss.
+- `tools/pro_shots.tscn` takes `--take=key,key` for `State.taken` keys (lit locks: `lv_bay:shown`).
 
 ## Code conventions
 

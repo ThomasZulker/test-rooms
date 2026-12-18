@@ -20,6 +20,13 @@ func _ready() -> void:
 	check(pl.is_on_floor() and pl.global_position.distance_to(o + P.PT.bay_start) < 0.3, "start: standing on the pad in front of the gunship (nothing pushes you off the spot)")
 	check(same_names(scan_names("lv_bay"), ["GUNSHIP", "HATCH CONTROL"]), "two things to scan in the hangar, the control and your own ship (found %s)" % str(scan_names("lv_bay")))
 	check(get_tree().get_nodes_in_group("crates").filter(func(c): return room("lv_bay").is_ancestor_of(c)).is_empty(), "no canisters in the hangar")
+	# Tom, 2026-12-18 (twice): the terminal under the well stairs "should not be
+	# there". One console in the whole hangar, and nothing to scan down in the well.
+	var bay: Node = room("lv_bay")
+	var consoles := get_tree().get_nodes_in_group("consoles").filter(func(c): return bay.is_ancestor_of(c))
+	check(consoles.size() == 1, "one console in the hangar, the hatch control (found %d)" % consoles.size())
+	var low := get_tree().get_nodes_in_group("scannable").filter(func(c): return bay.is_ancestor_of(c) and c.global_position.y < o.y - 1.0)
+	check(low.is_empty(), "nothing to scan and no terminal down in the launch well or under its stairs (found %s)" % str(low.map(func(c): return c.get("scan_name"))))
 	var term: Node = node("lv_bay", "HatchControl")
 	check(term != null and sees(term), "the hatch control is in plain sight from where you start")
 	check(term.aim_pos().distance_to(pl.eye_pos()) < T.scan_range, "... and in scan range from there (%.1f of %.0f m)" % [term.aim_pos().distance_to(pl.eye_pos()), T.scan_range])

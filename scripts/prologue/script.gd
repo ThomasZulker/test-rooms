@@ -60,12 +60,14 @@ const NOTES := {
 	"end": "END OF THE PROLOGUE",
 }
 ## What the blast takes, in the order the suit reports it (power key, text).
+## Tom, 2026-12-18: like Prime's "Varia Suit lost". The game never explains
+## what each thing was. You see that you have lost it, and that is all.
 const STRIPPED := [
-	["grapple", "GRAPPLE LINE: OFFLINE"],
-	["missile", "MISSILE LAUNCHER: OFFLINE"],
-	["bomb", "BALL BOMBS: OFFLINE"],
-	["morph", "BALL FORM: OFFLINE"],
-	["varia", "THERMAL PLATING: OFFLINE"],
+	["grapple", "GRAPPLE LINE LOST"],
+	["missile", "MISSILE LAUNCHER LOST"],
+	["bomb", "BALL BOMBS LOST"],
+	["morph", "BALL FORM LOST"],
+	["varia", "THERMAL PLATING LOST"],
 ]
 
 static func keyed(text: String, pad: bool) -> String:
