@@ -15,7 +15,7 @@ from PIL import Image
 from scipy import ndimage as ndi
 
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..")
-THEMES = {"cr": "crusader", "hn": "hunter", "od": "order"}     # material prefix -> texture folder
+THEMES = {"cr": "crusader", "hn": "hunter", "od": "order", "bio": "creature"}     # material prefix -> texture folder
 LIGHT_SCALE = 8.0
 
 
