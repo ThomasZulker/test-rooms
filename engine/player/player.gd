@@ -516,10 +516,11 @@ func _can_grapple(gp: Node3D) -> bool:
 
 ## The line latches. The swing is a pendulum drawn by the engine, not left to
 ## the physics: its plane runs from where you are through the point, its
-## length is how far away the point is (pulled in to T.grapple_len if it is
-## further). You join it where you are, already moving outward, and it swings
-## a little further out on the far side than where you joined (never less
-## than T.grapple_amp_min), so a late or a close latch still carries across.
+## length is T.grapple_len or as much of that as the space allows
+## (_grapple_fit). You are pulled onto it at your own distance out from the
+## point, already moving outward, and it swings a little further out on the
+## far side than where you joined (never less than T.grapple_amp_min), so a
+## late or a close latch still carries across.
 ## [DECOMP: pulled onto the swing, a pendulum on a fixed period, the stick
 ## turns its plane. P2DATA: length 10, period 3.3 s. The amplitude rule and
 ## the pull are ours: that part of Prime's code was not read.]
@@ -529,10 +530,17 @@ func _grapple_begin(gp: Node3D) -> void:
 	var to := a - e
 	var flat := Vector3(to.x, 0.0, to.z)
 	grapple_axis = flat.normalized()
-	var out := atan2(flat.length(), to.y)        # how far out from straight under the point you are now
-	grapple_amp = clampf(out + deg_to_rad(T.grapple_amp_gain), deg_to_rad(T.grapple_amp_min), deg_to_rad(T.grapple_amp_max))
+	# The line is let out as far as the space allows, whatever way you latched
+	# (standing, walking off an edge, late in a jump), so one point always
+	# gives the same swing from the same side.
+	var amax := deg_to_rad(T.grapple_amp_max)
+	grapple_amp = amax
+	grapple_len = _grapple_fit(a, gp, T.grapple_len, flat.length())
+	# You join it at your own distance out from the point (at its near end if
+	# you are further out than that), already moving outward.
+	var out := asin(clampf(flat.length() / grapple_len, 0.0, sin(amax)))
+	grapple_amp = clampf(out + deg_to_rad(T.grapple_amp_gain), deg_to_rad(T.grapple_amp_min), amax)
 	grapple_ph = acos(clampf(out / grapple_amp, 0.0, 1.0))
-	grapple_len = _grapple_fit(a, gp, clampf(to.length(), T.grapple_len_min, T.grapple_len))
 	grapple_t = 0.0
 	_grapple_from = e
 	_grapple_pull = clampf(e.distance_to(_grapple_at(a, 0.0)) / T.grapple_pull_speed, T.grapple_pull_min, T.grapple_pull_max)
@@ -551,7 +559,7 @@ func _grapple_begin(gp: Node3D) -> void:
 ## So from the ground the line lifts you off it, a swing between two ledges
 ## of one height stays above them, and a swing from a high walkway down to a
 ## low deck is let out all the way [PICK].
-func _grapple_fit(a: Vector3, gp: Node3D, len: float) -> float:
+func _grapple_fit(a: Vector3, gp: Node3D, len: float, own_flat: float) -> float:
 	var space := get_world_3d().direct_space_state
 	var ex: Array[RID] = [get_rid()]
 	if gp is CollisionObject3D:
@@ -559,8 +567,9 @@ func _grapple_fit(a: Vector3, gp: Node3D, len: float) -> float:
 	var body: float = T.eye + T.grapple_clear
 	for _pass in 8:
 		var worst := 0.0
-		for i in 17:
-			var th := grapple_amp * (i / 8.0 - 1.0)
+		for i in 18:
+			# 17 places along the swing, and the place you will join it.
+			var th := grapple_amp * (i / 8.0 - 1.0) if i < 17 else -asin(clampf(own_flat / len, 0.0, sin(grapple_amp)))
 			var dir := grapple_axis * sin(th) + Vector3.DOWN * cos(th)
 			var e := a + dir * len
 			# The line: from just clear of the point's mounting out to the eye.
@@ -627,8 +636,9 @@ func grapple_rate() -> float:
 	return grapple_amp * TAU / T.grapple_period * sin(TAU * grapple_t / T.grapple_period + grapple_ph) if grappling else 0.0
 
 ## Off the line. jump: let go on purpose, so you leave with the swing's speed
-## plus a push along it and upward [DECOMP: releasing gives a jump impulse
-## along the swing; P2DATA jump force 13, used here as the size of that push].
+## and at least a push along it and upward [DECOMP: releasing gives a jump
+## impulse along the swing; P2DATA jump force 13, used here as the size of
+## that push].
 func _grapple_end(jump: bool) -> void:
 	if not grappling:
 		return
@@ -642,8 +652,16 @@ func _grapple_end(jump: bool) -> void:
 	if grapple_t < _grapple_pull:
 		v = velocity.limit_length(T.walk_speed)                   # still being pulled in: no swing to leave with
 	elif jump:
+		# The push tops the swing's own speed up to a least speed along and
+		# up; it is not added on top of a fast swing. So letting go carries
+		# you about as far whenever you do it [PICK; added on top, a let-go
+		# in mid swing threw you 9 m into the far wall of the first real room].
 		var side := signf(rate) if absf(rate) > 0.15 else signf(th)
-		v += grapple_axis * (side * T.grapple_jump * T.grapple_jump_fwd) + Vector3.UP * (T.grapple_jump * T.grapple_jump_up)
+		var fwd := v.dot(grapple_axis) * side
+		var least: float = T.grapple_jump * T.grapple_jump_fwd
+		if fwd < least:
+			v += grapple_axis * (side * (least - fwd))
+		v.y = maxf(v.y, T.grapple_jump * T.grapple_jump_up)
 	# The throw is capped on the level, so letting go at the bottom of a long
 	# swing does not fire you across the room.
 	var flat_v := Vector2(v.x, v.z).limit_length(T.grapple_throw_max)

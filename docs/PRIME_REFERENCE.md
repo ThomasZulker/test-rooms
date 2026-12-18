@@ -202,15 +202,23 @@ CPlayer::UpdateGrappleState" (git.axiodl.com/AxioDL/metaforce, commit
 Ours (engine build v31, `engine/player/player.gd`, `T.grapple_*`): LT on a
 point within 25 fires the line from the ground or the air, with no jump (Tom,
 playtest v29: jumping while locking "just didn't work"). The swing is a
-pendulum the engine draws: period 3.3 s and length up to 10 from the data
-above, joined where you are and already moving outward, reaching 12 degrees
-further out than where you joined and never less than 50 (our pick, so a late
-or close latch still carries across), 65 at most. Over a floor the line is
-taken in so the feet clear it. The stick turns the plane. Letting go throws
-you along the swing with a push of 13 split forward and up (the number is
-Prime 2's jump force, the split is ours), capped at 15 m/s on the level, and
-the throw is not braked in the air. A grapple point is only offered to
-lock-on while the line could fire at it.
+pendulum the engine draws, period 3.3 s from the data above. Everything else
+in this paragraph is our pick, because the swing and the jump were not read:
+
+- Length: 10 (the data above) or as much of it as the space allows. Rays
+  along the whole swing take the line in until nothing cuts it and the feet
+  pass 0.4 m over whatever is under it. So one point gives the same swing
+  however you latched: standing, walking off an edge, or late in a jump.
+- You are pulled onto the swing at your own distance out from the point (at
+  its near end if you are further out), already moving outward. It reaches 12
+  degrees further out than where you joined, never less than 50, 65 at most.
+- The stick turns the plane. Something in the way (a moving platform) makes
+  the line take itself in; it lets go only if that does not help.
+- Letting go leaves you with the swing's own speed, topped up to at least
+  6.5 m/s along and 5.85 m/s up (13, Prime 2's jump force, split 0.5 and
+  0.45), capped at 15 m/s on the level, and not braked in the air. Measured:
+  about 5 m of carry in the prologue's breach room wherever you let go.
+- A grapple point is only offered to lock-on while the line could fire at it.
 
 ## Morph Ball [P2DATA, KIRSCH]
 

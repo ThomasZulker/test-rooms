@@ -268,7 +268,7 @@ Types and props (the builder's short forms use exactly these):
 | `water` | `size`, `current: Vector3`; sets `player.water` while the body centre is inside |
 | `lockdown` | `doors: [ids]`, `until` (`"clear"`: all enemies of the room dead, or a flag name), `sets` (flag set when lifted); only holds while the player is in the room |
 | `trigger` | `size`, `flag` (set on entry), `once`, `on_enter: Callable` |
-| `grapple` | grapple point: `grapple_point() -> Vector3`. LT on it within `T.grapple_range` (25 m) fires the line, standing or in the air; it is only offered to lock-on while the line could fire. Layout rule of thumb: the swing reaches about `sin(50 deg) x line length` (up to 7.7 m) beyond the point, the line is at most 10 m, so put the point over the gap at most 10 m above eye height at the take-off, with the landing no further beyond the point than the take-off is before it. See `docs/PRIME_REFERENCE.md`, "Grapple" |
+| `grapple` | grapple point: `grapple_point() -> Vector3`. LT on it within `T.grapple_range` (25 m) fires the line, standing or in the air; it is only offered to lock-on while the line could fire. Layout: the line is 10 m or as much of that as fits (the swing must pass 0.4 m over everything under it, from 65 degrees before the point to 65 degrees after), so the lowest floor or ledge under the swing sets the line: `line = point height - highest thing under the swing - 2.0`, at most 10. The swing reaches `sin(50 to 65 deg) x line` beyond the point and letting go carries about 5 m more. Two shapes are tested: ledge to ledge at one height over a pit (furnace: point 7.5 m up, 9 m gap) and a walkway 4.6 m above the landing deck (`tests/rooms_ent/eg.gd`: point 6.5 m out and 3.0 m above the eye, 9.3 m gap, line 6.1 m). See `docs/PRIME_REFERENCE.md`, "Grapple" |
 | `mirror`, `sunbeam`, `seal` | the sunlight trial pieces |
 | `drone`, `scuttler`, `skyray`, `bulwark`, ... | enemies: see `docs/ENEMIES.md` |
 
@@ -287,7 +287,10 @@ Writable by scripts: `cutscene` (true: no input), `fire_block_t`.
 Grapple (v31): `grappling`, `grapple_len`, `grapple_axis`, `grapple_amp`,
 `grapple_t`, `grapple_swing()` (-1 near end, 0 bottom, +1 far end) and
 `grapple_rate()` are readable; the swing is drawn by the engine (not by the
-physics), so tests can time a release exactly.
+physics), so tests can time a release exactly. The line fires the moment LT
+locks a point in range, standing or in the air: there is no stepping off or
+jumping first. The line itself is drawn each shown frame after the camera
+(`_draw_rope`), because the arm cannon rides on the camera.
 
 Feel rules changed in v30 (Tom's playtest of v29): the view never moves by
 itself in a jump or fall. Walking reaches full speed at 60% of the stick's
