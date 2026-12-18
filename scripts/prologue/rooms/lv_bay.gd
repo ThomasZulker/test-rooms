@@ -1,13 +1,14 @@
 extends RefCounted
-## HANGAR NARTHEX (CLAUDE PROPOSAL). The first room: the gunship sits on an
+## HANGAR BAY (CLAUDE PROPOSAL). The first room: the gunship sits on an
 ## island cradle over the launch well, the bay mouth behind it open to space
 ## with the planet below. A gantry leads to the inner deck and the arched
-## hatch, held shut by three Order seals. The Order's courier hangs in the
-## roof cradle (gone, once they have what they came for).
-## Lessons: walk and turn (you start facing the planet), lock on + fire (the
-## seals; the top one needs free look when you stand close), scan (the bay
-## console cycles the lock), shoot the hatch. Optional: supply crates, the
-## watch officer's helm, the launch well under the pad (bay log, crates).
+## hatch into the ship.
+## ONE LESSON AT A TIME (Tom, playtest of v29): you start at the gunship's
+## nose looking straight at the hatch. One terminal stands beside the path.
+## Scan it (scan mode, then scan). A short silent scene shows the four locks
+## on the hatch frame light up. Lock on and shoot the four. The hatch opens.
+## Nothing else in the room asks for anything: no crates, no logs. The only
+## other scan is the gunship itself.
 ## Escape: bridge gone (jump it), cargo down across the deck, re-entry fire
 ## outside. Local frame: +z = bay mouth, door DL1 at the origin.
 
@@ -16,8 +17,12 @@ const Th := preload("res://scripts/prologue/things.gd")
 const P := preload("res://scripts/prologue/pro_rooms.gd")
 
 const PAD := Vector3(0, 0, 26)
-const START := Vector3(0, 0.1, 31.3)      # at the foot of the gunship's ramp, facing the planet
-const SEALS := [Vector3(-4.7, 1.7, 1.1), Vector3(4.7, 1.7, 1.1), Vector3(0, 6.85, 1.1)]
+const START := Vector3(0, 0.1, 20.6)      # in front of the gunship's nose, facing the hatch
+const TERMINAL := Vector3(3.2, 0, 6.2)    # hatch control: beside the path, screen toward the gunship
+## The four hatch locks: two each side of the arch, all in view from the deck
+## with no need to look up (the old third seal sat at 6.85 m and could not be locked on to).
+const LOCKS := [Vector3(-4.9, 1.5, 1.1), Vector3(4.9, 1.5, 1.1), Vector3(-4.9, 3.0, 1.1), Vector3(4.9, 3.0, 1.1)]
+const HatchLock := preload("res://scripts/prologue/hatch_lock.gd")
 
 static func build(rb: RefCounted) -> void:
 	var k := Kit.new(rb, P.SHIP)
@@ -117,76 +122,39 @@ static func build(rb: RefCounted) -> void:
 
 	# ---- things ----
 	Th.gunship(k, PAD)
+	Th.spot(k, PAD + Vector3(-2.1, 1.6, -2.0), "gunship")            # the hunter's own ship: optional scan
 	Th.checkpoint(k, PAD + Vector3(0, 1.5, 0), Vector3(14, 3, 14), START)
 	Th.checkpoint(k, Vector3(0, 1.5, 8), Vector3(24, 3, 13), Vector3(0, 0.1, 12.5))
-	# The heirloom lamp, on its shelf inside the gunship's hatch (story bible: scannable).
-	var lamp_at := PAD + Vector3(0.9, 1.9, 4.2)
-	Th.spot(k, lamp_at + Vector3(0, 0, 0.25), "hunter_lamp")
-	var lamp: Node3D = Th.glint(k, lamp_at, Color(1.0, 0.72, 0.35, 0.9), 0.22)
-	lamp.name = "HeirloomLamp"
-	Util.light(lamp, Vector3.ZERO, Color(1.0, 0.7, 0.4), 0.5, 3.0)
-	# The hatch: three seals and the bay console (either order).
+	# Stair rail down into the well: the art's rail has no collision of its own.
+	for i in 8:
+		var f := (i + 0.5) / 8.0
+		k.blocker(Vector3(8.95, -5.0 + 5.0 * f + 0.55, 27.5 - 9.5 * f), Vector3(0.12, 1.1 + 5.0 / 8.0, 9.5 / 8.0 + 0.02))
+	# The hatch: scan the control, the four locks light up, shoot the four.
+	# lv_bay:cycle = control scanned. lv_bay:shown = the scene that lights the
+	# locks has played (the director sets it). lv_bay:lock<i> = that lock is broken.
 	var check := func():
-		var left := 0
-		for i in SEALS.size():
-			if not g.taken.has("lv_bay:seal%d" % i):
-				left += 1
-		if left == 0 and g.taken.has("lv_bay:cycle"):
-			g.set_flag("lv_bay_open")
-	for i in SEALS.size():
-		var key := "lv_bay:seal%d" % i
-		if not g.taken.has(key):
-			Th.seal(k, SEALS[i], Vector3(0, 0, 1), func():
-				g.taken[key] = true
-				check.call())
-	Th.control(k, Vector3(5.9, 0, 2.5), 0.0, "BAY CONTROL", "Troopship Palmer, hangar control. Visor interface accepted. Inner hatch: lock cycle started. Note on file: hatch sealed from the bay side by ship's chaplains, three seals, no reason logged.", func():
-		g.taken["lv_bay:cycle"] = true
-		check.call(), g.taken.has("lv_bay:cycle"))
-	# The watch officer's helm, on the dais by the lockers.
-	k.sec("deck")
-	k.lathe("plate", Vector3(8.6, 0.3, 5.6), [Vector2(0.0, 0.0), Vector2(0.17, 0.0), Vector2(0.2, 0.12), Vector2(0.19, 0.24), Vector2(0.1, 0.33), Vector2(0.0, 0.35)], 10, Basis(Vector3.RIGHT, -PI / 2) * Basis(Vector3.UP, 0.9))
-	Th.spot(k, Vector3(8.6, 0.78, 5.6), "palmer_helm")
-	Th.log_terminal(k, Vector3(11.0, -5, 22.0), -PI / 2, "palmer_bay_log")
-	if not esc:
-		for p in [Vector3(2.6, 0, 12.6), Vector3(3.8, 0, 12.9), Vector3(3.1, 1.1, 12.7), Vector3(-5.2, 0, 8.6), Vector3(-6.4, 0, 8.9), Vector3(8.0, -5, 30.0), Vector3(6.8, -5, 30.6)]:
-			Th.crate(k, p)
-	else:
+		for i in LOCKS.size():
+			if not g.taken.has("lv_bay:lock%d" % i):
+				return
+		g.set_flag("lv_bay_open")
+	for i in LOCKS.size():
+		var key := "lv_bay:lock%d" % i
+		if g.taken.has(key):
+			continue
+		var l := StaticBody3D.new()
+		l.set_script(HatchLock)
+		l.name = "HatchLock%d" % i
+		l.lit = g.taken.has("lv_bay:shown")
+		l.on_broken = func():
+			g.taken[key] = true
+			check.call()
+		l.position = k.o + LOCKS[i]
+		k.root.add_child(l)
+	var term := Th.control(k, TERMINAL, 0.0, "HATCH CONTROL", "Inner hatch: four locks, released to manual.", func():
+		g.taken["lv_bay:cycle"] = true, g.taken.has("lv_bay:cycle"))
+	term.name = "HatchControl"
+	Util.light(term, Vector3(0, 1.6, 0.9), Color(1.0, 0.6, 0.25), 0.9, 5.0)      # it is the one thing lit on the deck
+	if esc:
 		for p in [Vector3(-4, 0, 7), Vector3(7.5, 0, 10.5), Vector3(-9, -5, 24)]:
 			Th.fire(k, p, 1.0, true)
-	if not g.flag("lv_taken"):
-		_shuttle(k)        # the Order's courier leaves with Cade
 	k.finish()
-
-## The Order's courier, hung by its back from the roof cradle on the port
-## side of the well (CLAUDE PROPOSAL look: black iron, one brass dome, no
-## markings at all). Scripted so the director can send it away.
-static func _shuttle(k) -> void:
-	var n: Node3D = Th.dyn(k, "OrderShuttle", Vector3(-7.2, 7.3, 28.5))      # scripted: it flies away
-	n.rotation = Vector3(0.0, 0.12, 0.0)
-	var st := SurfaceTool.new()
-	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var fwd := Transform3D(Basis(), Vector3.ZERO)       # lathe axis = local z (nose toward +z, the bay mouth)
-	MeshGen.lathe(st, fwd, [Vector2(0.0, -4.6), Vector2(0.9, -4.4), Vector2(1.5, -3.2), Vector2(1.7, -1.0), Vector2(1.6, 1.4), Vector2(1.1, 3.4), Vector2(0.45, 4.6), Vector2(0.0, 4.8)], 10)
-	for sx: float in [-1.0, 1.0]:
-		MeshGen.box(st, Transform3D(Basis(Vector3.BACK, sx * 0.5), Vector3(sx * 2.1, -0.5, -1.6)), Vector3(2.4, 0.16, 3.4))
-		MeshGen.lathe(st, Transform3D(Basis(), Vector3(sx * 1.5, 0.2, -4.4)), [Vector2(0.0, -0.9), Vector2(0.55, -0.8), Vector2(0.65, 0.4), Vector2(0.4, 0.9), Vector2(0.0, 0.9)], 8)
-	st.generate_tangents()
-	var mi := MeshInstance3D.new()
-	mi.mesh = st.commit()
-	mi.material_override = Kit.mat("iron")
-	n.add_child(mi)
-	st = SurfaceTool.new()
-	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	MeshGen.lathe(st, Transform3D(Basis(Vector3.RIGHT, PI / 2), Vector3(0, -1.35, 1.2)), [Vector2(0.0, 0.0), Vector2(0.95, 0.0), Vector2(0.85, 0.45), Vector2(0.5, 0.8), Vector2(0.0, 0.9)], 10)
-	for q in 2:                                                                       # the cradle clamps it hangs from
-		MeshGen.box(st, Transform3D(Basis(), Vector3(0, 2.6, -2.0 + q * 4.0)), Vector3(0.5, 2.4, 0.5))
-		MeshGen.box(st, Transform3D(Basis(), Vector3(0, 1.55, -2.0 + q * 4.0)), Vector3(3.0, 0.4, 0.8))
-	st.generate_tangents()
-	mi = MeshInstance3D.new()
-	mi.mesh = st.commit()
-	mi.material_override = Shrine.bronze()
-	n.add_child(mi)
-	for sx: float in [-1.0, 1.0]:
-		BeamFX.sprite(n, Color(1.0, 0.3, 0.1, 0.5), 1.0).position = Vector3(sx * 1.5, 0.2, -5.4)
-	var s := Th.spot(k, Vector3(-7.2, 5.6, 28.5), "order_courier")
-	s.reparent(n)

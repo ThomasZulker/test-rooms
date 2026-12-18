@@ -9,6 +9,7 @@ func _ready() -> void:
 	var room := ""
 	var flags: PackedStringArray = []
 	var views: Array[String] = []
+	var takes: PackedStringArray = []      # --take=key,key: State.taken keys set before the room is built (e.g. lv_bay:shown)
 	ArtDress.enabled = false
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--out="):
@@ -18,6 +19,8 @@ func _ready() -> void:
 			room = parts[0]
 			if parts.size() > 1:
 				flags = parts[1].split(",")
+		elif a.begins_with("--take="):
+			takes = a.substr(7).split(",")
 		elif a == "--art":
 			ArtDress.enabled = true
 		else:
@@ -27,9 +30,11 @@ func _ready() -> void:
 	Game.boot = {"room": room}
 	var g: Game = load("res://game.tscn").instantiate()
 	add_child(g)
-	if not flags.is_empty():
+	if not flags.is_empty() or not takes.is_empty():
 		for f in flags:
 			State.flags[f] = true
+		for t in takes:
+			State.taken[t] = true
 		g.world.start(room)
 	await get_tree().create_timer(1.0).timeout
 	g.player.cutscene = true

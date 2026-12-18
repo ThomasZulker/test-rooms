@@ -2,20 +2,20 @@ extends Area3D
 ## A wall locker you walk up to (CLAUDE PROPOSAL): refills missiles ("arms"),
 ## energy ("aid") or both ("muster"), as often as you like. It is the guard
 ## against running dry in a fight that needs missiles: one stands wherever a
-## door or a boss needs them. Not a save point. Faces local +Z; origin on the
-## floor at the wall.
+## door needs them. Not a save point. Faces local +Z; origin on the floor at
+## the wall. It carries no scan (v3: its old scan text taught the control,
+## and Tom's rule is that only a prompt does that).
 
 var kind := "arms"
-var scannable := true
+var scannable := false
 var scan_name := "ARMS LOCKER"
 var scan_text := ""
-var log_cat := "Crusader Records"
 var _cool := 0.0
 var _glow: StandardMaterial3D
 const TEXT := {
-	"arms": ["ARMS LOCKER", "Crusader ready-use locker. Stand at it to reload missiles. It restocks itself from the magazine below as long as the ship has power."],
-	"aid": ["AID STATION", "Crusader aid station. Stand at it to recharge suit energy. Standard fitting on every deck of a troopship."],
-	"muster": ["MUSTER STATION", "Crusader muster station: arms locker and aid station in one. Stand at it to recharge energy and reload missiles. Soldiers form up here before a drop."],
+	"arms": ["ARMS LOCKER", "Missiles."],
+	"aid": ["AID STATION", "Energy."],
+	"muster": ["MUSTER STATION", "Energy and missiles."],
 }
 
 func _ready() -> void:
@@ -49,7 +49,7 @@ func aim_pos() -> Vector3:
 	return global_transform * Vector3(0, 1.45, 0.45)
 
 func is_lockable() -> bool:
-	return true
+	return scannable
 
 func _physics_process(delta: float) -> void:
 	_cool -= delta

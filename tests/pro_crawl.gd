@@ -1,7 +1,9 @@
 extends "res://tests/pro_base.gd"
-## Undercroft (lv_crawl): the pump room, conduit 3 in ball form (grate, bomb
-## jump up the step, the hidden cable locker), the stair hall up to DL4, the
-## way back, and the alarm state.
+## Service Crawlway (lv_crawl), v3: the pump room, the conduit in ball form
+## (one bolted grate: one bomb; then a RAMP where v29 had a bomb jump; the
+## hidden locker behind a second grate), the stair hall up to DL4, the way
+## back, and the alarm state. Nothing in this room has a scan: its two
+## lessons are prompts (ball form, bomb).
 
 var o: Vector3
 
@@ -21,12 +23,6 @@ func blast_count(p: Vector3) -> int:
 func ball_y() -> float:
 	return pl.global_position.y - o.y
 
-## Against the step in ball form: lay a bomb, keep pushing forward.
-func bomb_jump_to(p: Vector3) -> bool:
-	await ball_stop()
-	tap("fire", 2)
-	return await roll_to(p, 0.4, 3.0)
-
 func conduit_in(tag: String) -> void:
 	await morph(true)
 	check(pl.morphed, tag + "ball form on in the pump room")
@@ -36,12 +32,11 @@ func conduit_in(tag: String) -> void:
 	check(n1 < 14, tag + "bomb at grate 1 touches few enough shapes (%d, limit 16)" % n1)
 	await bomb()
 	check(g.taken.has("lv_crawl:grate1"), tag + "a ball bomb breaks grate 1")
-	check(await roll_path([L(-31, 0, -52), L(-31, 0, -56), L(-27.8, 0, -56)], 0.45, 6.0), tag + "roll on round two turns to the foot of the step")
-	check(not await roll_to(L(-26, 0, -56), 0.4, 1.2), tag + "the step stops the ball")
+	check(await roll_path([L(-31, 0, -52), L(-31, 0, -56), L(-30.0, 0, -56)], 0.45, 6.0), tag + "roll on round two turns to the foot of the ramp")
 	check(absf(ball_y() + 6.0) < 0.1, tag + "still on the low floor (y %.2f)" % ball_y())
-	check(await bomb_jump_to(L(-25.4, 0, -56)), tag + "bomb jump: lay a bomb at the step, stay on it, push forward")
+	check(await roll_to(L(-25.4, 0, -56), 0.4, 4.0), tag + "the ball rolls up the ramp with no bomb (v29 needed a bomb jump here)")
 	await ball_stop()
-	check(absf(ball_y() + 5.0) < 0.1, tag + "the ball is up the step (y %.2f, want -5.00)" % ball_y())
+	check(absf(ball_y() + 5.0) < 0.1, tag + "the ball is on the upper floor (y %.2f, want -5.00)" % ball_y())
 
 ## Pictures of the conduit as it is played, in ball form (the screenshot tool
 ## cannot go in there). Needs a display:
@@ -71,10 +66,9 @@ func tour() -> void:
 	await roll_path([L(-31, 0, -52), L(-31, 0, -54.6)], 0.4, 4.0)
 	await shot()                                    # 2: round the first turn, the chase slot
 	await roll_path([L(-31, 0, -56), L(-28.2, 0, -56)], 0.4, 4.0)
-	await shot()                                    # 3: the foot of the step
-	await roll_to(L(-27.4, 0, -56), 0.3, 2.0)
-	await bomb_jump_to(L(-24.6, 0, -56))
-	await shot()                                    # 4: up the step, the long run, a slot into the pump room
+	await shot()                                    # 3: the foot of the ramp
+	await roll_to(L(-24.6, 0, -56), 0.3, 4.0)
+	await shot()                                    # 4: up the ramp, the long run, a slot into the pump room
 	await roll_to(L(-14.6, 0, -56), 0.4, 5.0)
 	await shot()                                    # 5: the side grate
 	await roll_to(L(-13.4, 0, -56), 0.3, 2.0)
@@ -95,15 +89,12 @@ func _ready() -> void:
 		await tour()
 		return
 	standard_checks("lv_crawl")
+	check(scan_names("lv_crawl").is_empty(), "nothing to scan in the crawlway (found %s)" % str(scan_names("lv_crawl")))
+	check(get_tree().get_nodes_in_group("enemies").filter(func(n): return room("lv_crawl").is_ancestor_of(n)).is_empty(), "no enemies in the crawlway")
 	# ---- the pump room ----
 	put(L(-21, -5.9, -50.2), 0.0)
 	await frames(20)
 	check(pl.is_on_floor() and absf(ball_y() + 6.0) < 0.2, "start: on the pump room floor inside DL3")
-	var note: Node = null
-	for c in get_tree().get_nodes_in_group("consoles"):
-		if c.lore_id == "crawl_note":
-			note = c
-	check(note != null and sees(note), "the maintenance tag terminal can be seen from the door")
 	check(await walk_to(L(-25.6, 0, -52), 0.5), "walk to the mouth of the conduit")
 	check(not await walk_to(L(-28.2, 0, -52), 0.4, 2.0), "standing, the hunter cannot walk into the conduit")
 	put(L(-25.4, -5.9, -52), PI / 2)
@@ -126,16 +117,8 @@ func _ready() -> void:
 	await ball_stop()
 	await morph(false)
 	check(not pl.morphed, "room to stand up in the cable locker")
-	var spot: Node = null
-	for n in get_tree().get_nodes_in_group("scannable"):
-		if n.get("lore_id") == "crawl_niche":
-			spot = n
-	check(spot != null and sees(spot), "the niche scan spot is there and in sight")
-	if spot:
-		var h: float = spot.global_position.y - floor_y(pl.global_position + Vector3(0, 0.5, 0))
-		check(h > 1.2 and h < 2.0, "niche scan spot at eye level (%.2f m above the floor)" % h)
-	check(node("lv_crawl", "NicheCandle") != null, "the candle burns in the niche")
-	check(kids("lv_crawl", "look").size() == 2, "two supply crates in the niche (found %d)" % kids("lv_crawl", "look").size())
+	check(node("lv_crawl", "NicheCandle") != null, "the candle burns in the locker (a first secret, with no text)")
+	check(kids("lv_crawl", "look").size() == 2, "two canisters in the locker (found %d)" % kids("lv_crawl", "look").size())
 	# ---- on to the stair hall ----
 	await morph(true)
 	check(await roll_path([L(-13, 0, -54.6), L(-13, 0, -56), L(-11, 0, -56), L(-11, 0, -58.6)], 0.4, 6.0), "roll out of the locker and on into the stair hall")
@@ -150,7 +133,7 @@ func _ready() -> void:
 	# ---- the way back ----
 	check(await walk_path([L(-21.5, 0, -59), L(-12, 0, -59)], 0.6, 12.0), "walk back down the stair")
 	await morph(true)
-	check(await roll_path([L(-11, 0, -58), L(-11, 0, -56), L(-25, 0, -56), L(-30.6, 0, -56), L(-31, 0, -52), L(-28, 0, -52), L(-25, 0, -52)], 0.45, 8.0), "return trip in ball form: off the step, round the turns, out into the pump room")
+	check(await roll_path([L(-11, 0, -58), L(-11, 0, -56), L(-25, 0, -56), L(-30.6, 0, -56), L(-31, 0, -52), L(-28, 0, -52), L(-25, 0, -52)], 0.45, 8.0), "return trip in ball form: down the ramp, round the turns, out into the pump room")
 	await ball_stop()
 	check(absf(ball_y() + 6.0) < 0.1, "back on the pump room floor (y %.2f)" % ball_y())
 	await morph(false)
@@ -160,9 +143,9 @@ func _ready() -> void:
 	g.queue_free()
 	await frames(5)
 	# ---- alarm state ----
-	await start("lv_crawl", {"lv_escape": true, "lv_hold_clear": true})
+	await start("lv_crawl", {"lv_escape": true})
 	standard_checks("lv_crawl")
-	check(node("lv_crawl", "Fire") != null, "alarm: a fire in the undercroft")
+	check(node("lv_crawl", "Fire") != null, "alarm: a fire in the crawlway")
 	put(L(-21, -5.9, -50.2), 0.0)
 	await frames(20)
 	check(await walk_to(L(-25.4, 0, -52), 0.5), "alarm: walk from DL3 to the mouth of the conduit")

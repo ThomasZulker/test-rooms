@@ -1,28 +1,30 @@
 extends RefCounted
-## RELIQUARY HOLD (CLAUDE PROPOSAL). The third room and the first fight: the
-## troopship's cargo hold, given over to the Order. You come in high on the
-## starboard gantry (y 0) and look down into container canyons (pit floor
-## y -6): white sealed crates of the Order stacked among grey Crusader stores,
-## under an underhung crane whose load still hangs over the one crate that
-## has been broken open by hand. One hard work lamp hangs over that crate.
+## CARGO HOLD (CLAUDE PROPOSAL). The third room and the first fight. You come
+## in high on the starboard gantry (y 0) and look down into container canyons
+## (pit floor y -6) under an underhung crane, one hard work lamp over the one
+## crate that was dropped and broken open.
+## LESSONS (Tom, playtest of v29: one idea at a time, no lockdown): three hull
+## mites walk short beats on the pit floor. You see them from the gantry and
+## meet them when you go down: lock on and fire at a thing that moves. Then
+## wreckage lies across the forward door: the charge shot. One logbook entry
+## on the gantry.
 ##
 ## Plan (local frame, +x starboard, -z forward):
 ##   starboard  x -14..-10  gantry (y 0) on a pointed arcade; DL2 at z -30
 ##   north      z -38..-36  the step row: 2-stack (top -0.8), 1-stack (-3.4),
 ##                          the way down by hops and back up by held jumps
 ##   middle                 the arena: the opened crate (an island), the lamp
-##   port       x -32..-29  the tall white wall, one alcove with a sentry
+##   port       x -32..-29  the tall white wall, one empty alcove
 ##   south      z -24..-22  cross row; behind it the lane to the stairs
 ##   aft wall               stairs from the pit back to the gantry (the quiet way)
-##   forward    z -47..-41  forecourt of DL3 (exit to the undercroft)
+##   forward    z -47..-41  forecourt of DL3 (exit to the crawlway), the wreckage across it
 ## Ceiling: five pointed barrel vaults running across the hold on girders;
 ## the widest and tallest is the bay of the hatch and the crate.
-## The ambush itself is scripts/prologue/lv_hold_fight.gd (node "HoldFight").
 
 const Kit := preload("res://scripts/prologue/kit.gd")
 const Th := preload("res://scripts/prologue/things.gd")
 const P := preload("res://scripts/prologue/pro_rooms.gd")
-const Fight := preload("res://scripts/prologue/lv_hold_fight.gd")
+const Debris := preload("res://scripts/prologue/debris.gd")
 
 const PIT := -6.0
 const SPRING := 4.5                                   # the vaults spring here
@@ -39,9 +41,17 @@ const HATCHES := [
 	[Vector3(-28.6, PIT, -36.7), Vector3(-27.2, PIT + 0.45, -36.7), Vector3(0, 0, 1), Vector3(-27.2, PIT + 0.45, -31.0)],
 	[Vector3(-28.6, PIT, -25.2), Vector3(-26.4, PIT + 0.45, -25.3), Vector3(0, 0, 1), Vector3(-26.4, PIT + 0.45, -29.0)],
 ]
-## Sentry plinths (floor points): the one further from you wakes.
+## Old sentry plinths (floor points): bare pedestals now.
 const PLINTHS := [Vector3(-30.2, PIT, -30.0), Vector3(-16.6, PIT, -25.4)]
 const PLINTH_H := 2.0
+## Hull mites on the pit floor: [home, heading of the beat, half its length].
+const MITES := [
+	[Vector3(-18.5, PIT + 0.45, -30.0), Vector3(0, 0, 1), 2.6],      # starboard lane, east of the crate island
+	[Vector3(-27.0, PIT + 0.45, -30.5), Vector3(0, 0, 1), 3.0],      # port lane
+	[Vector3(-23.0, PIT + 0.45, -26.6), Vector3(1, 0, 0), 2.6],      # south of the island (the steps land on the north side: kept clear)
+]
+## The wreckage that blocks the forward door DL3 (floor centre; it faces +z, into the hold).
+const DEBRIS := Vector3(-21.0, PIT, -46.4)
 
 static func build(rb: RefCounted) -> void:
 	var k := Kit.new(rb, P.SHIP)
@@ -257,81 +267,39 @@ static func _lights(k, esc: bool) -> void:
 
 # ---------------- things ----------------
 static func _things(k, g: Node, esc: bool) -> void:
-	# Scans.
-	Th.log_terminal(k, Vector3(-10.7, 0, -23.6), -PI / 2, "hold_manifest")
-	Th.log_terminal(k, Vector3(-10.7, PIT, -31.4), -PI / 2, "hold_fauna")
-	Th.spot(k, CRATE + Vector3(1.5, 1.5, -0.4), "hold_open_crate")
-	# A sealed crate at eye level beside the gantry (the top of the red 3-stack).
-	k.sec("fwd")
-	k.box(Vector3(-13.98, 1.3, -39.5), Vector3(0.06, 0.5, 0.7), "brass", false)
-	k.box(Vector3(-13.94, 1.3, -39.5), Vector3(0.03, 0.08, 0.4), "glow_red", false)
-	Th.spot(k, Vector3(-13.8, 1.3, -39.5), "reliquary_crate")
-	k.anchor("prop", Vector3(-13.95, 1.3, -39.5), Vector3(1, 0, 0), "every crate of the Order: limewashed white, WEIGHT LOGGED stencilled in black on each side, nothing else; here an Order seal and a weight tag on the crate end, vent slots above it")
-	# Checkpoints: the gantry by the hatch; the pit, under the gantry (reached
-	# from the foot of the steps too), out of the middle of the fight.
+	# The second story entry: on the gantry, facing the door you come in by.
+	Th.log_terminal(k, Vector3(-13.4, 0, -33.6), PI / 2, "log_cargo").name = "CargoLog"
+	# Checkpoints: the gantry by the hatch; the pit, under the gantry.
 	Th.checkpoint(k, Vector3(-12, 1.5, -30), Vector3(4, 3, 8), P.PT.hold_gantry + Vector3(0, 0.1, 0))
 	var pit_at := Vector3(-11.8, PIT + 0.1, -29.0)
 	Th.checkpoint(k, Vector3(-12, PIT + 1.5, -30), Vector3(3.6, 3, 8), pit_at)
 	Th.checkpoint(k, Vector3(-18.5, PIT + 1.5, -34.2), Vector3(7, 3, 2.6), pit_at)
-	# Missiles for the sentry: on the south side of the arena.
-	Th.station(k, Vector3(-20.6, PIT, -24.4), PI, "arms")
+	# The mites' crates keep their lids on: nothing comes out of them any more.
+	for i in HATCHES.size():
+		var lid: Node3D = Th.dyn(k, "HatchLid%d" % i, HATCHES[i][0] + Vector3(0, 1.17, 0))
+		Util.part(lid, Vector3.ZERO, Vector3(1.36, 0.14, 1.36), Kit.mat("cargo_white"))
+		Util.part(lid, Vector3(0, 0.08, 0), Vector3(0.4, 0.03, 0.4), Kit.mat("brass"))
 	if esc:
 		Th.fire(k, Vector3(-16.0, PIT, -33.4), 1.5, true)      # by the fallen load
 		Th.fire(k, Vector3(-20.6, PIT, -27.6), 1.2, true)
 		Th.fire(k, Vector3(-27.6, PIT, -42.6), 1.1, true)      # the forecourt, port side
-	else:
-		for p in [Vector3(-17.4, -0.8, -37.6), Vector3(-18.6, -0.8, -37.6), Vector3(-24.4, -3.4, -37.5),      # on the steps
-				Vector3(-11.0, 0, -21.6), Vector3(-10.9, 0, -20.4),                                           # gantry
-				Vector3(-10.8, PIT, -27.4), Vector3(-10.8, PIT, -26.2),                                       # under the gantry
-				Vector3(-30.9, PIT, -45.6), Vector3(-30.6, PIT, -46.5),                                       # forecourt, port corner
-				Vector3(-18.2, PIT, -21.2), Vector3(-17.0, PIT, -21.2), Vector3(-28.9, PIT, -28.0)]:
-			Th.crate(k, p)
-
-	# The ambush (not in the alarm state: by then the hold is empty of them).
-	var f := Node3D.new()
-	f.set_script(Fight)
-	f.name = "HoldFight"
-	f.g = g
-	f.o = k.o
-	f.room = k.root
-	f.off = esc
-	var opened: bool = g.flag("lv_hold_trap") or esc
-	for i in HATCHES.size():
-		var h: Array = HATCHES[i]
-		var top: Vector3 = h[0] + Vector3(0, 1.17, 0)
-		var lid: Node3D = null
-		if not opened:
-			lid = Th.dyn(k, "HatchLid%d" % i, top)
-			Util.part(lid, Vector3.ZERO, Vector3(1.36, 0.14, 1.36), Kit.mat("cargo_white"))
-			Util.part(lid, Vector3(0, 0.08, 0), Vector3(0.4, 0.03, 0.4), Kit.mat("brass"))
-		f.hatches.append({"crate": top, "at": h[1], "dir": h[2], "beat": h[3], "lid": lid})
-	# After the fight the plinth of the sentry that woke stays bare
-	# (g.taken["lv_hold:sentry"] = its index, written by the fight).
-	var bare: int = int(g.taken.get("lv_hold:sentry", 1)) if (g.flag("lv_hold_clear") or esc) else -1
-	for i in PLINTHS.size():
-		var top: Vector3 = PLINTHS[i] + Vector3(0, PLINTH_H, 0)
-		var dummy: Node3D = null
-		if i != bare:
-			dummy = _standby_sentry(k, "SentryStandby%d" % i, top, -PI / 2 if i == 0 else 0.0)
-		f.plinths.append({"at": top, "dummy": dummy})
-	k.root.add_child(f)
-
-## A deck sentry with its shutter down (scripted node: the fight removes it
-## when the real one wakes in its place).
-static func _standby_sentry(k, node_name: String, p: Vector3, yaw: float) -> Node3D:
-	var n: Node3D = Th.dyn(k, node_name, p)
-	n.rotation.y = yaw
-	Util.part(n, Vector3(0, 0.3, 0), Vector3(1.4, 0.6, 1.4), Kit.mat("trim"))
-	Util.part(n, Vector3(0, 0.82, 0), Vector3(1.2, 0.5, 1.2), Kit.mat("iron"))
-	Util.part(n, Vector3(0, 0.82, -0.56), Vector3(0.34, 0.1, 0.12), Kit.mat("trim"))
-	var body := StaticBody3D.new()
-	var cs := CollisionShape3D.new()
-	var sh := BoxShape3D.new()
-	sh.size = Vector3(1.4, 1.1, 1.4)
-	cs.shape = sh
-	cs.position = Vector3(0, 0.55, 0)
-	body.add_child(cs)
-	n.add_child(body)
-	var s: Node = Th.spot(k, p + Vector3(0, 0.85, 0), "", "DECK SENTRY, STANDBY", "Crusader deck sentry gun, shutter down. Set to standby in this hold at the handler's request. It will wake for the bridge and for no one else.", "Crusader Records")
-	s.reparent(n)
-	return n
+		return
+	# The first things that fight back: three hull mites on the pit floor. You
+	# see them from the gantry before you go down, and you meet them at your
+	# own level, where the lock-on finds them with the view held level (from
+	# the gantry they are 50 degrees below it: free look, not a first lesson).
+	# No lockdown, no waves: the doors never close on you here.
+	# (RULE: every beat is 8 m or more from both doors.)
+	for m in MITES:
+		Th.mite(k, m[0], m[1], m[2])
+	# A few supply canisters: two by the door you come in by, two below.
+	for p in [Vector3(-11.0, 0, -26.4), Vector3(-10.9, 0, -25.2), Vector3(-10.8, PIT, -27.4), Vector3(-28.9, PIT, -28.0)]:
+		Th.crate(k, p)
+	# The charge shot's lesson: wreckage across the forward door.
+	if not g.taken.has("lv_hold:debris"):
+		var d := StaticBody3D.new()
+		d.set_script(Debris)
+		d.name = "Debris"
+		d.key = "lv_hold:debris"
+		d.position = k.o + DEBRIS
+		k.root.add_child(d)

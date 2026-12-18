@@ -1,7 +1,7 @@
 extends StaticBody3D
 ## A terminal you scan (CLAUDE PROPOSAL look). Either a log (lore_id: the text
 ## comes from LoreDB and goes in the logbook) or a control (on_scanned runs
-## once: power, locks, lifts). The scan marker and lock point sit on the
+## once: power, locks; its one line is shown and NOT kept in the logbook). The scan marker and lock point sit on the
 ## SCREEN, at eye level, never at the base (Tom's playtest note).
 ## Faces local +Z. wall = true: a wall-mounted panel with no pedestal.
 
@@ -9,7 +9,7 @@ var scannable := true
 var scan_name := "TERMINAL"
 var scan_text := ""
 var lore_id := ""
-var log_cat := "Crusader Records"
+var log_cat = "Crusader Records"     # null for a control: the engine then keeps its scan out of the logbook
 var wall := false
 var on_scanned := Callable()
 var used := false
@@ -23,6 +23,8 @@ func _ready() -> void:
 	if LoreDB.has(lore_id):
 		scan_name = LoreDB.entry(lore_id).title.to_upper()
 		scan_text = LoreDB.entry(lore_id).text
+	else:
+		log_cat = null       # Tom: the logbook is for the story, never for a switch
 	if scannable:
 		add_to_group("scannable")
 	add_to_group("consoles")

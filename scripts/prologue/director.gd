@@ -1,38 +1,47 @@
 extends Node
-## THE PROLOGUE'S DIRECTOR (CLAUDE PROPOSAL on Tom's canon). Started by the
-## engine from Game.boot (scripts/prologue/boot.gd). It owns everything that is
-## not a room: the opening card, the tutorial tips, Warden Oss on the radio,
-## the sanctuary scene, the boss's entrance, the escape and its clock, the
-## scene outside the ship, the ritual, the fall and the waking. Every word it
-## shows is in scripts/prologue/script.gd.
+## THE PROLOGUE'S DIRECTOR (v3, SILENT; CLAUDE PROPOSAL on Tom's canon).
+## Started by the engine from Game.boot (scripts/prologue/boot.gd). It owns
+## everything that is not a room: the opening shots, the tutorial prompts,
+## the little scene that lights the hatch locks, the boss's entrance, the
+## escape and its clock, the scenes outside the ship, and the waking.
 ##
-## Flags it sets (the rooms read them, see pro_rooms.gd): lv_met, lv_taken,
-## lv_escape, ba_seen, prologue_done.
+## TOM'S RULES (playtest of v29, 2026-12-18), which this file exists to keep:
+##  * NOBODY TALKS TO THE PLAYER. No radio, no voice, no dialogue box, no
+##    narration. Every scene is silent. You are not told why you are here.
+##  * THE TUTORIAL IS PROMPTS: one short line in the visor's prompt box, one
+##    idea at a time, the button first. A prompt goes the moment the thing is
+##    done. The game SHOWS what to do (it lights up, the camera looks at it).
+##  * The story is in the logbook entries only (lore.gd).
+## Every word this file can show is in scripts/prologue/script.gd.
+##
+## Flags it sets (the rooms read them, see pro_rooms.gd): lv_escape,
+## prologue_done. In game.taken: "lv_bay:shown" (the locks have lit up).
 ##
 ## How it is built:
 ##  * It looks nodes up afresh every time (rooms are rebuilt on a death and
 ##    when the story changes them) and never keeps one across a frame.
+##  * It reads the story from the flags every frame and never from what it
+##    remembers having done, so it can be started in the middle (a loaded
+##    save) and it survives the engine putting the player back after a death.
 ##  * A scene is a coroutine between _begin() and _end(): the player has no
 ##    control, `scene` names it, and holding the jump button skips to its end
 ##    state. Everything a scene changes for good is done after its last wait,
 ##    so a skipped scene leaves the same world behind.
-##  * Things that happen while the player has control (the ritual in the
-##    furnace sanctum) are small state machines stepped from _physics_process,
-##    so a rebuilt room or a walk back out of the door cannot strand them.
-##  * NO LOCKOUTS: nothing here locks a door. The scenes only ever set flags
-##    that open doors.
+##  * NO LOCKOUTS: nothing here locks a door. It only ever sets flags that
+##    open doors.
 
 const P := preload("res://scripts/prologue/pro_rooms.gd")
 const S := preload("res://scripts/prologue/script.gd")
 const Boot := preload("res://scripts/prologue/boot.gd")
 const Screen := preload("res://scripts/prologue/screen.gd")
-const Th := preload("res://scripts/prologue/things.gd")
 
 const ESCAPE_T := 240.0            # seconds on the clock
 const ORBIT_ROOM := "pro_orbit"
 const WAKE_STAND_IN := "pro_wake"  # until the world design's dc_wake exists
-const CHAPEL_NEAR := 3.6           # this close to Cade and the scene begins
 const SKIP_HOLD := 0.7
+const STUCK_T := 7.0               # the escape has no prompts unless you stand this long at an obstacle
+const MOVE_ENOUGH := 2.5           # metres walked before the first prompt gives way to the next
+const BOSS_LINE := -89.2           # this far into the reactor and the boss wakes
 
 ## Tests: no opening scene, and every wait in a scene is this many times shorter.
 static var quick := false
@@ -47,7 +56,6 @@ var timer := -1.0                  # the escape clock (< 0: not running)
 
 var _can_skip := false
 var _hold := 0.0
-var _said := {}
 var _room := ""
 var _room_t := 0.0
 var _flag_t := {}                  # flag -> seconds since it was set (while this director has been running)
@@ -58,18 +66,13 @@ var _quake_t := 9.0
 var _cam_look := Vector3.ZERO
 var _track: Node3D
 var _tw: Tween
-var _rit: Array = []
-var _rit_i := -1
-var _rit_t := 0.0
-var _rit_form := 0.0
-var _armed := false
-var _armed_t := 0.0
 var _ended := false
-
-class Stub:
-	var o := Vector3.ZERO
-	var root: Node
-	var room_id := ""
+var _moved := 0.0                  # metres walked in the hangar so far
+var _last_p := Vector3.INF
+var _zone := ""                    # the escape obstacle the player is standing at
+var _zone_t := 0.0
+var _was_dead := false
+var _end_t := 0.0
 
 func _ready() -> void:
 	if game == null:
@@ -86,13 +89,19 @@ func _ready() -> void:
 	add_child(cam)
 	State.flag_changed.connect(_on_flag)
 	game.world.room_entered.connect(_on_room)
-	State.logbook["ledger_7781"] = S.ledger_entry(S.LEDGER_OPEN)
+	game.restored.connect(_on_restored)
 	_room = game.world.current
-	_rit = _ritual_steps()
-	if _room == "lv_bay" and not quick:
-		_scene_intro.call_deferred()
-	elif _room == "lv_bay":
-		_radio("bay_start")
+	if game.flag("prologue_done"):
+		_ended = true                    # a save from after the end: nothing left to direct
+		game.retire_director.call_deferred()
+		return
+	if game.flag("lv_escape"):
+		_start_clock()                   # started in the middle of the escape: a full clock
+	if _room == ORBIT_ROOM:
+		if quick:
+			_to_hangar.call_deferred()
+		else:
+			_scene_intro.call_deferred()
 
 # ================================================================ helpers
 func wake_room() -> String:
@@ -106,28 +115,9 @@ func _node(room_id: String, n: String) -> Node:
 	var r: Node = game.world.room_root(room_id)
 	return r.get_node_or_null(n) if r != null and is_instance_valid(r) else null
 
-func _radio(key: String) -> void:
-	if _said.has(key):
-		return
-	_said[key] = true
-	for l: String in S.RADIO.get(key, []):
-		_say(S.OSS, l)
-
-## A spoken line. In play it goes on the visor's own comms box. In a scene with
-## the bars up the HUD is hidden, so it goes on the director's screen instead.
-func _say(who: String, text: String) -> void:
-	if game.hud.visible:
-		game.hud.radio(who, text, Screen.line_time(text))
-	else:
-		ui.say(who, text)
-
-func _talking() -> bool:
-	return ui.talking() or game.hud.radio_text != "" or not game.hud.radio_queue.is_empty()
-
-## Every line showing or waiting is dropped.
-func _hush() -> void:
-	ui.clear_lines()
-	game.hud.clear_radio()
+func _door(id: String) -> Node:
+	var d: Node = game.world.doors.get(id)
+	return d if d != null and is_instance_valid(d) else null
 
 func _set_tip(id: String) -> void:
 	_tip = id
@@ -136,51 +126,58 @@ func _set_tip(id: String) -> void:
 func _since(flag: String) -> float:
 	return _flag_t.get(flag, INF)
 
+## A silent restore point: a death from here on comes back to this moment
+## (the engine's card says "Returning to the checkpoint"). The save station
+## in the armory is the one the player is shown; these are the safety net
+## under it, so that dying never costs more than the room you died in.
+func _mark() -> void:
+	game.mark_checkpoint("")
+
 func _on_flag(n: String, value: bool) -> void:
 	if not value:
 		return
 	_flag_t[n] = 0.0
-	match n:
-		"lv_power": _radio("nave_power")
-		"lv_hold_trap": _radio("hold_trap")
-		"lv_hold_clear": _radio("hold_clear")
+	if n == "lv_bay_open":
+		# The fourth lock is off: the hatch opens by itself. That is the
+		# lesson's answer (Prime 1's first gate does the same when the last
+		# of its four lit dots is shot: reference notes, Omega Metroid ch. 1).
+		game.shake(0.12, 0.5)
+		var d := _door("DL1")
+		if d != null:
+			game.world.request_open(d)
+	elif n == "lv_gun_dead" and scene == "" and not game.flag("lv_escape"):
+		_mark()                          # the gun stays dead if you die in the boss fight without having saved
 
-func _on_room(id: String, _first: bool) -> void:
+func _on_room(id: String, first: bool) -> void:
 	_room = id
 	_room_t = 0.0
-	if scene != "":
-		return
-	var esc: bool = game.flag("lv_escape")
-	match id:
-		"lv_nave":
-			if not esc: _radio("nave_enter")
-		"lv_hold":
-			if not esc: _radio("hold_enter")
-		"lv_crawl":
-			if not esc: _radio("crawl_enter")
-		"lv_breach":
-			if not esc: _radio("breach_enter")
-		"lv_reactor":
-			if not esc and not game.flag("lv_boss_dead"): _radio("reactor_enter")
-		"lv_bay":
-			if esc: _radio("bay_escape")
+	_zone = ""
+	_zone_t = 0.0
+	_last_p = Vector3.INF
+	# First time into the rooms that can hurt you: a death there comes back
+	# to the door, not to the start of the ship.
+	if first and scene == "" and not game.flag("lv_escape") and id in ["lv_hold", "lv_breach", "lv_chapel"]:
+		_mark()
+
+## The engine has put the player back after a death: the story is whatever
+## the flags now say (they went back to the restore point with everything else).
+func _on_restored(_point = null) -> void:
+	_was_dead = false
+	_dead_t = 0.0
+	_zone = ""
+	_zone_t = 0.0
+	_set_tip("")
+	if game.flag("lv_escape") and not game.flag("prologue_done"):
+		_start_clock()
+	else:
+		_stop_clock()
 
 # ---------------------------------------------------------------- scenes: the frame
-func _begin(n: String, bars := true, can_skip := true, keep_lines := false) -> void:
+func _begin(n: String, bars := true, can_skip := true) -> void:
 	scene = n
 	skip = false
 	_hold = 0.0
 	_can_skip = can_skip
-	if not keep_lines:
-		_hush()                          # a scene's own lines must not wait behind the radio
-	elif bars:
-		# The HUD is about to be hidden: carry its comms lines over to the screen.
-		var h: Node = game.hud
-		if h.radio_text != "":
-			ui.say(h.radio_speaker, h.radio_text, maxf(h.radio_t, 1.6))
-		for e: Array in h.radio_queue:
-			ui.say(e[0], e[1], e[2])
-		h.clear_radio()
 	game.player.cutscene = true
 	game.player.clear_targets()
 	_set_tip("")
@@ -211,20 +208,11 @@ func _wait(t: float, can_skip := true) -> void:
 		if not get_tree().paused:
 			left -= get_process_delta_time()
 
-func _line(who: String, text: String) -> void:
-	if skip:
-		return
-	_say(who, text)
-	await _wait(Screen.line_time(text) + 0.25)
-	if skip:
-		_hush()
-
 func _process(delta: float) -> void:
 	if scene != "" and _can_skip and not skip:
 		_hold = _hold + delta if Input.is_action_pressed("jump") else 0.0
 		if _hold >= SKIP_HOLD:
 			skip = true
-			_hush()
 	if cam.current:
 		if _track != null and is_instance_valid(_track):
 			_cam_look = _track.global_position
@@ -263,6 +251,10 @@ func _cam_off() -> void:
 func _view(yaw: float, pitch: float, secs: float) -> void:
 	var pl: Node = game.player
 	var to: float = pl.yaw + wrapf(yaw - pl.yaw, -PI, PI)
+	if secs <= 0.0:
+		pl.yaw = to
+		pl.pitch = pitch
+		return
 	var tw := create_tween().set_parallel(true)
 	tw.tween_property(pl, "yaw", to, secs * haste).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
 	tw.tween_property(pl, "pitch", pitch, secs * haste).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
@@ -307,7 +299,12 @@ func _physics_process(delta: float) -> void:
 	if scene != "" or game == null or not is_instance_valid(game.player):
 		return
 	var pl: Node = game.player
-	if pl.dead or pl.cutscene:
+	if pl.dead:
+		_was_dead = true
+		return
+	if _was_dead:
+		_on_restored()
+	if pl.cutscene:
 		return
 	_room_t += delta
 	for f: String in _flag_t:
@@ -315,6 +312,9 @@ func _physics_process(delta: float) -> void:
 	var id: String = game.world.current
 	var p := _lp()
 	var esc: bool = game.flag("lv_escape")
+	if id == ORBIT_ROOM:
+		_to_hangar()                     # nobody walks in the orbit set: wherever this came from, the game starts in the hangar
+		return
 	# ---- the story's triggers ----
 	if game.flag("lv_boss_dead") and not esc and id.begins_with("lv_"):
 		_dead_t += delta
@@ -324,299 +324,282 @@ func _physics_process(delta: float) -> void:
 	match id:
 		"lv_bay":
 			if not esc:
-				if p.z < 18.0 and _seals_left() > 0:
-					_radio("bay_seals")
+				_moved += 0.0 if _last_p == Vector3.INF else Vector2(p.x - _last_p.x, p.z - _last_p.z).length()
+				_last_p = p
+				if State.is_taken("lv_bay:cycle") and not State.is_taken("lv_bay:shown"):
+					_scene_locks()
+					return
 			else:
 				var b: Vector3 = P.PT.bay_board
 				if Vector2(p.x - b.x, p.z - b.z).length() < 2.2 and absf(p.y - b.y) < 2.0 and pl.is_on_floor():
-					_scene_orbit()
+					_scene_end()
 					return
 		"lv_chapel":
-			if not esc and not game.flag("lv_taken") and _node("lv_chapel", "Cade") != null:
-				var c: Vector3 = P.PT.chapel_cade
-				if Vector2(p.x - c.x, p.z - c.z).length() < CHAPEL_NEAR and p.y < 1.0 and pl.is_on_floor() and not pl.morphed:
-					_scene_chapel()
-					return
+			var st: Node = _node("lv_chapel", "SaveStation")
+			if st != null and st.saves > 0:
+				State.taken["lv_chapel:saved"] = true
 		"lv_reactor":
-			var boss: Node = _node("lv_reactor", "Thurible")
-			if boss != null and not boss.dead and not _boss_seen:
-				boss.auto_wake = false
-				if p.z < -89.2 and pl.is_on_floor():
+			var boss: Node = _node("lv_reactor", "Leech")
+			if boss != null and not boss.dead and not boss.awake and not _boss_seen:
+				boss.auto_wake = false       # held for the entrance shot
+				if p.z < BOSS_LINE and pl.is_on_floor():
 					_scene_boss()
 					return
-		"lv_spine":
-			if esc and p.z > -41.0 and p.y > 4.0:
-				_radio("spine_window")
-		"ba_flue":
-			if _room_t > 9.0:
-				_radio("flue_enter")
-		"ba_sanctum":
-			_ritual(delta, p)
-	if scene != "":
-		return                           # a trigger above just began a scene
-	if id == wake_room() and game.flag("prologue_done") and not _ended and (_room_t > 45.0 or State.logbook.has("seabed_lamp")):
-		_ended = true
-		ui.note(S.NOTES.end, 7.0)
+	if id == wake_room() and game.flag("prologue_done"):
+		if not _ended and (_room_t > 45.0 or State.logbook.has("seabed_lamp")):
+			_ended = true
+			_end_t = 0.0
+			ui.note(S.NOTES.end, 7.0)
+		elif _ended:
+			_end_t += delta
+			if _end_t > 8.0:
+				game.retire_director()       # the act is over: later saves carry no director
+				return
 	_escape_tick(delta)
-	var want := _want_tip(id, p, esc)
+	if scene != "":
+		return                           # the clock just ran out
+	var want := _want_tip(id, p, esc, delta)
 	if want != _tip:
 		_set_tip(want)
 
-func _seals_left() -> int:
+func _locks_left() -> int:
 	var n := 0
-	for i in 3:
-		if not State.is_taken("lv_bay:seal%d" % i):
+	for i in 4:
+		if not State.is_taken("lv_bay:lock%d" % i):
 			n += 1
 	return n
 
-# ---------------------------------------------------------------- tips
-## The tutorial prompt for where the player is and what is still to do.
-func _want_tip(id: String, p: Vector3, esc: bool) -> String:
+## A door that would open if it were shot, that the player is standing near,
+## and has not been through yet.
+func _door_waits(id: String, beyond: String, p: Vector3, near := 8.0) -> bool:
+	if State.visited.has(beyond):
+		return false
+	var d := _door(id)
+	if d == null or d.is_open or d.pending or d.is_locked():
+		return false
+	return d.global_position.distance_to(P.origin(game.world.current) + p) < near
+
+# ---------------------------------------------------------------- prompts
+## The one prompt for where the player is and what is still to do ("" = none).
+## On the way in: one idea a room. On the way out, on the clock: nothing,
+## unless the player stands STUCK_T seconds at an obstacle.
+func _want_tip(id: String, p: Vector3, esc: bool, delta: float) -> String:
 	var pl: Node = game.player
+	if esc:
+		return _escape_tip(id, p, delta)
 	match id:
 		"lv_bay":
-			if esc:
-				return "escape_run" if _room_t < 6.0 else ""
-			if game.flag("lv_bay_open"):
-				var d: Node = game.world.doors.get("DL1")
-				return "bay_hatch" if d != null and is_instance_valid(d) and not d.is_open else ""
-			if p.z > 24.0 and _seals_left() == 3 and not State.is_taken("lv_bay:cycle"):
-				return "bay_turn"
-			if not State.is_taken("lv_bay:seal0") or not State.is_taken("lv_bay:seal1"):
-				return "bay_lock"
-			if not State.is_taken("lv_bay:seal2"):
-				return "bay_look"
-			return "bay_scan"
+			if not State.is_taken("lv_bay:cycle"):
+				if _moved < MOVE_ENOUGH and _room_t < 8.0:
+					return "bay_move"
+				return "bay_scan_mode" if pl.visor != "scan" else "bay_scan"
+			if _locks_left() > 0:
+				return "bay_locks"
+			return "door" if _door_waits("DL1", "lv_nave", p, 14.0) else ""
 		"lv_nave":
-			if esc:
-				return ""
 			if not game.flag("lv_power"):
-				return "nave_dark"
-			return "nave_port" if _since("lv_power") < 14.0 and not State.visited.has("lv_hold") else ""
-		"lv_hold":
-			if esc:
+				var d: Vector3 = P.PT.nave_ward
+				if Vector2(p.x - d.x, p.z - d.z).length() < 10.0 and p.y < 3.0:
+					return "scan_mode" if pl.visor != "scan" else "scan_hold"
 				return ""
-			if game.flag("lv_hold_clear"):
-				return "hold_out" if _since("lv_hold_clear") < 9.0 else ""
-			var fight: Node = _node("lv_hold", "HoldFight")
-			if fight != null and fight.fighting:
-				return "hold_wave%d" % clampi(fight.wave, 1, 3)
-			return "hold_crates" if _room_t < 12.0 else ""
+			return "door" if _door_waits("DL2", "lv_hold", p) else ""
+		"lv_hold":
+			var deb: Node = _node("lv_hold", "Debris")
+			if deb != null and not deb.broken and p.y < -4.0 and deb.global_position.distance_to(pl.global_position) < 9.0:
+				return "charge"
+			return ""
 		"lv_crawl":
 			if not pl.morphed:
-				if p.y < -5.5 and p.z > -54.0 and p.x < -22.0:
-					return "crawl_ball"
-				return ""
+				return "ball" if p.y < -5.5 and p.z > -54.0 and p.x < -22.0 else ""       # at the mouth of the conduit
 			if not State.is_taken("lv_crawl:grate1"):
-				return "crawl_bomb" if p.x < -26.0 else ""
-			if p.y < -5.55 and (p.x < -29.4 or p.z < -54.0):
-				return "crawl_jump"
-			if p.x > -12.4 and p.z < -57.0:
-				return "crawl_stand"
-			return ""
+				return "bomb" if p.x < -26.0 else ""                                      # at the bolted grate
+			return "stand" if p.x > -12.4 and p.z < -57.0 else ""                         # out of the far end
 		"lv_breach":
-			if esc or pl.grappling:
-				return ""
-			if p.x > -30.0 and p.z > -73.0:
-				return "breach_swing"                       # deck A
-			if p.x < -29.4 and p.z < -74.0:
-				return "breach_heat" if p.z > -86.0 else "breach_swing"      # island B
+			if pl.grappling:
+				return "grapple_drop"
+			if p.y > 4.0 and p.x < -28.0 and p.x > -36.0 and p.z < -87.0:
+				return "grapple"                                                          # on the catwalk that points at the anchor
 			return ""
-		"lv_reactor":
-			var boss: Node = _node("lv_reactor", "Thurible")
-			if boss != null and boss.active and boss.vents.size() == 3:
-				return "reactor_boss"
-			return "escape_run" if esc and _since("lv_escape") < 8.0 else ""
-		"lv_spine":
-			if not esc:
-				return ""
-			if p.z < -92.4:
-				return "spine_shutter" if not State.is_taken("lv_spine:shutter") else ""
-			if p.z > -82.5 and p.z < -75.0 and not pl.grappling:
-				return "spine_swing"
-			if p.z > -66.0 and p.z < -59.6 and not pl.morphed:
-				return "spine_jam"
+		"lv_chapel":
+			var gun: Node = _node("lv_chapel", "Sentry")
+			if gun != null and not gun.dead and (gun.seen or p.z < -70.0):
+				return "missile" if pl.missiles > 0 else "restock"
+			# The gun is gone (or you walked the other way first): the save
+			# station. Once the gun is gone the prompt shows anywhere in the
+			# room until you have saved, so nobody walks into the boss unsaved
+			# without having been told (Tom: "That's what the save rooms are for").
+			if not State.is_taken("lv_chapel:saved"):
+				var st: Node = _node("lv_chapel", "SaveStation")
+				if st != null and (game.flag("lv_gun_dead") or st.global_position.distance_to(pl.global_position) < 7.0):
+					return "save"
 			return ""
-		"ba_flue":
-			return "flue_down" if _room_t < 10.0 else ""
-		"ba_sanctum":
-			if _armed:
-				return "sanctum_fire"
-			return "sanctum_watch" if _rit_i >= 1 and pl.visor != "scan" and not State.logbook.has("sanctum_fire") else ""
-	if id == wake_room():
-		return "wake_heavy" if _room_t < 10.0 else ""
 	return ""
 
+func _escape_tip(id: String, p: Vector3, delta: float) -> String:
+	var pl: Node = game.player
+	var zone := ""
+	var tip := ""
+	if id == "lv_spine":
+		if p.z < -92.4 and not State.is_taken("lv_spine:shutter"):
+			zone = "shutter"
+			tip = "missile" if pl.missiles > 0 else "locker"
+		elif p.z > -82.5 and p.z < -74.0 and not pl.grappling:
+			zone = "tear"
+			tip = "grapple"
+		elif p.z > -66.0 and p.z < -59.6 and not pl.morphed:
+			zone = "jam"
+			tip = "ball"
+	if zone != _zone:
+		_zone = zone
+		_zone_t = 0.0
+	_zone_t += delta
+	return tip if zone != "" and _zone_t > STUCK_T else ""
+
 # ================================================================ the opening
+## Silent. Outside: a ship hanging dark over a planet, one light blinking on
+## her spire, and a small craft coming in astern. Inside: the gunship down on
+## the pad. Then you are standing in front of it, facing the hatch.
 func _scene_intro() -> void:
 	_begin("intro")
-	var o: Vector3 = P.SHIP
 	ui.black(1.0)
-	_shot(o + Vector3(7.5, 4.6, 10.5), o + Vector3(0, 2.4, 26.0), 50.0)
-	await _wait(0.8)
-	if not skip:
-		ui.card(S.LEDGER_OPEN)
-	await _wait(8.0)
-	ui.card_hide()
-	await _wait(0.5)
-	# The hangar: the gunship on its pad, the bay mouth, the planet.
-	ui.black(0.0, 2.2 * haste)
-	_dolly(o + Vector3(4.6, 3.4, 15.0), o + Vector3(0, 2.2, 27.0), 8.0)
-	await _wait(6.5)
-	if not skip:
-		ui.black(1.0, 0.5 * haste)
+	var o: Vector3 = P.ORBIT
+	if game.world.current != ORBIT_ROOM:
+		_goto(ORBIT_ROOM, o + P.PT.orbit_park, 0.0)
+	await get_tree().physics_frame
+	var ship: Node3D = _node(ORBIT_ROOM, "Palmer")
+	var gs: Node3D = _node(ORBIT_ROOM, "Gunship")
+	if ship != null and gs != null and not skip:
+		_orbit_dress(ship, false)
+		gs.global_position = o + Vector3(345, 62, 470)
+		gs.look_at(o + Vector3(160, 6, 66))
+		create_tween().tween_property(gs, "global_position", o + Vector3(160, 6, 66), 9.0 * haste).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
+		_shot(o + Vector3(250, 60, 520), o + Vector3(20, 0, 0), 40.0)
+		_dolly(o + Vector3(210, 44, 470), o + Vector3(0, 0, 0), 9.0)
 		await _wait(0.6)
+		ui.black(0.0, 2.2 * haste)
+		await _wait(7.4)
+		if not skip:
+			ui.black(1.0, 0.8 * haste)
+			await _wait(1.0)
+	ui.black(1.0)
+	_goto("lv_bay", P.pt("lv_bay", "bay_start"), 0.0)
+	await get_tree().physics_frame
+	if not skip:
+		var s: Vector3 = P.SHIP
+		_shot(s + Vector3(7.5, 4.6, 10.5), s + Vector3(0, 2.4, 26.0), 50.0)
+		_dolly(s + Vector3(4.6, 3.4, 15.0), s + Vector3(0, 2.2, 27.0), 6.0)
+		ui.black(0.0, 1.6 * haste)
+		await _wait(4.4)
+		if not skip:
+			ui.black(1.0, 0.5 * haste)
+			await _wait(0.6)
 	ui.reset()
 	ui.black(1.0)
 	ui.black(0.0, 0.9 * haste)
 	_end()
-	_radio("bay_start")
+	_mark()                              # "the start" is here, in the hangar, not in the orbit set
 
-# ================================================================ the sanctuary
-func _scene_chapel() -> void:
-	_begin("chapel")
+## No opening (tests, or the player turned up in the orbit set some other way).
+func _to_hangar() -> void:
+	_goto("lv_bay", P.pt("lv_bay", "bay_start"), 0.0)
+	_mark()
+
+## The orbit set, before the fight (dark, the beacon blinking) or after it
+## (burning, no beacon).
+func _orbit_dress(ship: Node3D, burning: bool) -> void:
+	for half: Node in [ship.get_node("Fore"), ship.get_node("Aft")]:
+		for f: Node in half.get_children():
+			if f.has_meta("base"):
+				f.visible = burning
+	var b: MeshInstance3D = ship.get_node_or_null("Aft/Beacon")
+	if b != null:
+		b.visible = not burning
+		if not burning and b.material_override != null:
+			var tw := b.create_tween().set_loops()
+			tw.tween_property(b.material_override, "albedo_color:a", 1.0, 0.12)
+			tw.tween_interval(0.25)
+			tw.tween_property(b.material_override, "albedo_color:a", 0.0, 0.5)
+			tw.tween_interval(1.1)
+	if burning:
+		_orbit_fires(ship)
+
+# ================================================================ the hatch locks
+## The hatch control has been scanned. The camera looks at the hatch and the
+## four locks on its frame light up one after another. Then the prompt names
+## the buttons. (Tom: "there's like a little cutscene, showing like oh, these
+## things light up, and now it's saying ... left trigger to target on it and
+## push A to fire".)
+func _scene_locks() -> void:
+	_begin("locks")
 	var o: Vector3 = P.SHIP
 	var pl: Node = game.player
-	game.set_flag("lv_met")
-	var cade: Node = _node("lv_chapel", "Cade")
-	var brand: Node = _node("lv_chapel", "Brand")
-	var cade_at: Vector3 = o + P.PT.chapel_cade
-	var door_at: Vector3 = o + Vector3(0, 0, -84)
-	var readers: Array = []
-	# ---- the hunter stops; he gets up ----
-	var meet: Vector3 = o + P.PT.chapel_meet + Vector3(0, 0.05, 0)
-	if not skip:
-		create_tween().tween_property(pl, "global_position", meet, 1.1 * haste).set_trans(Tween.TRANS_SINE)
-		_view_at(cade_at + Vector3(0, 1.3, 0), 1.1)
-	await _wait(1.3)
-	if not skip and cade != null:
-		cade.kneel(false)
-		await _wait(0.9)
-		cade.face(pl.global_position)
-		_view_at(cade_at + Vector3(0, 1.6, 0), 0.8)
+	pl.visor = "combat"                      # you come out of it ready to shoot
+	pl.clear_targets()
+	var hatch := o + Vector3(0, 2.3, 1.0)
+	_shot(o + Vector3(0, 2.5, 10.4), hatch, 62.0)
+	_dolly(o + Vector3(0, 2.3, 8.2), hatch, 4.2)
 	await _wait(0.9)
-	await _line(S.CHAPEL.cade_1[0], S.CHAPEL.cade_1[1])
-	# ---- he lifts his seal to leave with the hunter; every hatch aboard lets go ----
-	if not skip:
-		ui.note(S.NOTES.seal_lifted, 3.2)
-		game.shake(0.08, 0.5)
-		if cade != null and brand != null:
-			cade.face(o + Vector3(0, 0, -78.4))
-		await _wait(0.9)
-		if cade != null and brand != null:                     # he takes up the tablet
-			brand.reparent(cade)
-			create_tween().tween_property(brand, "position", Vector3(0.28, 1.12, -0.34), 0.5 * haste)
-		await _wait(0.6)
-	# ---- the hatch behind him opens: the Readers ----
-	var d: Node = game.world.doors.get("DL6")
-	if not skip and d != null and is_instance_valid(d):
-		game.world.request_open(d)
-		var root: Node = game.world.room_root("lv_chapel")
-		var stub := Stub.new()
-		stub.o = o
-		stub.root = root
-		stub.room_id = "lv_chapel"
-		var from := [Vector3(0, 0, -87.6), Vector3(-1.1, 0, -89.2), Vector3(1.1, 0, -89.2)]
-		var to := [Vector3(0, 0, -80.9), Vector3(-1.5, 0, -79.5), Vector3(1.5, 0, -79.5)]
-		for i in 3:
-			var r: Node3D = Th.actor(stub, from[i], PI, "reader", "SceneReader%d" % i)
-			r.scannable = false
-			readers.append(r)
-		var t := 0.0
-		while t < 3.0 and not d.is_open and not skip:           # the room beyond is still being built
-			await _wait(0.1)
-			t += 0.1
-		_view_at(door_at + Vector3(0, 1.7, 0), 1.0)
-		if cade != null:
-			cade.face(door_at)
-		for i in 3:
-			readers[i].walk_to(o + to[i], 2.0 / haste)
-		t = 0.0
-		while t < 3.6 and not skip:
-			if is_instance_valid(d):
-				d.open_t = 0.0                                  # held open while they come through
-			await _wait(0.1)
-			t += 0.1
-	if not readers.is_empty() and is_instance_valid(readers[0]) and readers[0].flare_m != null:
-		readers[0].flare_m.emission_energy_multiplier = 4.0
-	await _line(S.CHAPEL.reader[0], S.CHAPEL.reader[1])
-	# ---- they take him; he turns back ----
-	if not skip and readers.size() == 3 and cade != null:
-		readers[1].walk_to(cade_at + Vector3(-0.85, 0, -0.5), 2.2 / haste)
-		readers[2].walk_to(cade_at + Vector3(0.85, 0, -0.5), 2.2 / haste)
-		await _wait(1.3)
-		cade.face(pl.global_position)
-		_view_at(cade_at + Vector3(0, 1.5, 0), 0.7)
+	for i in 4:
+		if skip:
+			break
+		var l: Node = _node("lv_bay", "HatchLock%d" % i)
+		if l != null:
+			l.light_up()
+			game.shake(0.05, 0.2)
 		await _wait(0.5)
-	await _line(S.CHAPEL.cade_2[0], S.CHAPEL.cade_2[1])
-	# ---- the lead Reader's staff: the visor whites out ----
-	if not skip and not readers.is_empty() and is_instance_valid(readers[0]):
-		_view_at(readers[0].global_position + Vector3(0, 2.0, 0), 0.6)
-		var fm: StandardMaterial3D = readers[0].flare_m
-		if fm != null:
-			create_tween().tween_property(fm, "emission_energy_multiplier", 30.0, 0.8 * haste)
-		await _wait(0.8)
-		ui.flash(Color(1.0, 0.9, 0.75, 1.0), 1.4)
-		game.shake(0.35, 0.8)
-	ui.black(1.0, 0.25 * haste)
-	await _wait(0.5, false)
-	# ---- end state (also after a skip): he is gone, the hatch is free ----
-	for r in readers:
-		if is_instance_valid(r):
-			r.queue_free()
-	game.set_flag("lv_taken")
-	game.world.reload("lv_chapel")
-	d = game.world.doors.get("DL6")
-	if d != null and is_instance_valid(d) and d.is_open:
-		d.close_now()
-		game.world.door_closed(d)
-	pl.global_position = meet
-	pl.velocity = Vector3.ZERO
-	pl.yaw = 0.0
-	pl.pitch = 0.95
-	State.logbook["ledger_7781"] = S.ledger_entry(S.LEDGER_OPEN + S.LEDGER_TAKEN.slice(1))
-	ui.reset()
-	await _wait(1.2)
-	if not skip:
-		ui.card(S.LEDGER_TAKEN)
-	await _wait(4.6)
-	ui.card_hide()
-	ui.black(0.0, 2.2 * haste)
-	_view(0.0, 0.0, 2.6)
-	await _wait(2.7, false)
+	await _wait(1.3)
+	# ---- end state (also after a skip): every lock is lit, and you are looking at them ----
+	State.taken["lv_bay:shown"] = true
+	for i in 4:
+		var l: Node = _node("lv_bay", "HatchLock%d" % i)
+		if l != null:
+			l.lit = true
+	_view_at(hatch, 0.0)
 	_end()
-	game.checkpoint()
-	_radio("chapel_after")
 
-# ================================================================ the Thurible
+# ================================================================ the boss
+## Silent: the camera finds the machine on the core, its eye comes up, and
+## the fight is yours. Once only; after a death it simply wakes when it sees you.
 func _scene_boss() -> void:
-	_begin("boss", true, true, true)
+	_begin("boss")
 	_boss_seen = true
 	var c: Vector3 = P.SHIP + P.PT.reactor_centre
 	var pl: Node = game.player
-	_view_at(c + Vector3(0, 4.6, 0), 0.6)
+	var eye := c + Vector3(0, 2.1, 0)
+	_view_at(eye, 0.6)
 	await _wait(0.5)
-	_shot(c + Vector3(3.5, 1.3, 11.0), c + Vector3(0, 5.2, 0), 62.0)
-	_dolly(c + Vector3(-2.5, 2.2, 9.2), c + Vector3(0, 4.6, 0), 5.5)
-	await _wait(1.0)
-	var boss: Node = _node("lv_reactor", "Thurible")
-	if boss != null:
+	_shot(c + Vector3(3.6, 1.5, 10.6), eye, 55.0)
+	_dolly(c + Vector3(-2.2, 2.3, 8.4), eye, 4.4)
+	await _wait(1.1)
+	var boss: Node = _node("lv_reactor", "Leech")
+	if boss != null and not skip:
 		boss.wake()
-	if not skip:
-		ui.note("THE THURIBLE", 3.4)
-	await _wait(3.6)
-	boss = _node("lv_reactor", "Thurible")
+	await _wait(2.9)
+	# ---- end state ----
+	boss = _node("lv_reactor", "Leech")
 	if boss != null:
 		boss.auto_wake = true
 		boss.wake()
-	pl.pitch = 0.0
+	_view_at(eye, 0.0)
 	_end()
 
 # ================================================================ the escape
+func _start_clock() -> void:
+	timer = ESCAPE_T
+	game.hud.timer_label = S.NOTES.timer
+	game.hud.timer = timer
+	_quake_t = 7.0
+
+func _stop_clock() -> void:
+	timer = -1.0
+	game.hud.timer = -1.0
+
+## The boss is dead and the core lets go: the ship is breaking up. Every room
+## is rebuilt in its alarm state, the way out opens, the clock starts.
 func _scene_escape() -> void:
 	_begin("escape", false, false)
+	_dead_t = 0.0
 	game.shake(0.5, 3.2)
-	ui.note(S.NOTES.contain, 4.5)
 	await _wait(1.3, false)
 	ui.flash(Color(1.0, 0.94, 0.86, 1.0), 1.3)
 	game.set_flag("lv_escape")
@@ -626,13 +609,10 @@ func _scene_escape() -> void:
 	await get_tree().physics_frame
 	var o: Vector3 = P.SHIP
 	_unstick([o + P.PT.reactor_entry, o + Vector3(11.0, 0.1, -100.0), o + Vector3(-11.0, 0.1, -100.0), o + Vector3(0, 0.1, -111.0), game.check.get("pos", game.player.global_position)])
-	timer = ESCAPE_T
-	game.hud.timer_label = S.NOTES.timer
-	game.hud.timer = timer
-	_quake_t = 7.0
+	_start_clock()
 	_end()
 	game.checkpoint()
-	_radio("escape")
+	_mark()                              # a death on the way out starts the escape again, with a full clock
 
 func _escape_tick(delta: float) -> void:
 	if timer < 0.0:
@@ -646,110 +626,120 @@ func _escape_tick(delta: float) -> void:
 	if timer <= 0.0:
 		_scene_lost()
 
-## The clock ran out: the ship breaks up with you in it. Back to the Crossing,
-## at the spine hatch, with a full clock.
+## The clock ran out: the ship breaks up with you in it. That is a death like
+## any other, and the engine puts you back (at the start of the escape).
 func _scene_lost() -> void:
 	_begin("lost", false, false)
-	timer = -1.0
-	game.hud.timer = -1.0
+	_stop_clock()
 	game.shake(0.5, 1.5)
-	ui.flash(Color(1.0, 0.95, 0.9, 1.0), 0.8)
-	ui.black(1.0, 0.5 * haste)
-	await _wait(0.6, false)
+	ui.flash(Color(1.0, 0.95, 0.9, 1.0), 0.9)
 	ui.note(S.NOTES.lost, 3.0)
-	_goto("lv_reactor", P.SHIP + Vector3(10.5, 0.1, -100.0), -PI / 2.0)
-	var pl: Node = game.player
-	if pl.morphed:
-		pl.revive()
-	pl.heal(pl.max_energy)
-	pl.refill_missiles(pl.max_missiles)
-	await _wait(2.6, false)
-	ui.black(0.0, 0.9 * haste)
-	timer = ESCAPE_T
-	game.hud.timer = timer
+	await _wait(0.5, false)
 	_end()
+	game.player.drain(99999.0, 1.0)
 
-# ================================================================ outside the ship
-func _scene_orbit() -> void:
-	_begin("orbit")
-	timer = -1.0
-	game.hud.timer = -1.0
+# ================================================================ the ending
+## You reach the gunship as the ship lets go. The blast breaks the suit (the
+## visor lists what it has lost), the ship breaks in two, the gunship is
+## thrown down at the planet. Black. You wake on the sea bed.
+func _scene_end() -> void:
+	_begin("end", false)
+	_stop_clock()
+	var pl: Node = game.player
+	# ---- the blast, as it happens to you ----
+	ui.flash(Color(1.0, 0.92, 0.8, 1.0), 1.8)
+	game.shake(0.6, 2.4)
+	game.hud.hurt()
+	_view(pl.yaw + 0.6, 0.75, 1.1)
+	await _wait(0.7)
+	ui.black(0.8, 2.6 * haste)
+	if not skip:
+		ui.loss(S.NOTES.stripped)
+	for s: Array in S.STRIPPED:
+		await _wait(0.45)
+		if not skip:
+			ui.loss(s[1])
+	await _wait(2.4)
+	ui.black(1.0, 0.6 * haste)
+	await _wait(0.9, false)
+	# ---- outside ----
 	var o: Vector3 = P.ORBIT
-	ui.flash(Color(1.0, 0.95, 0.9, 1.0), 0.5)
-	ui.black(1.0, 0.5 * haste)
-	await _wait(0.7, false)
+	game.hud.visible = false
+	ui.bars(true)
 	_goto(ORBIT_ROOM, o + P.PT.orbit_park, 0.0)
 	await get_tree().physics_frame
 	var ship: Node3D = _node(ORBIT_ROOM, "Palmer")
 	var gs: Node3D = _node(ORBIT_ROOM, "Gunship")
-	var fore: Node3D = ship.get_node("Fore") if ship != null else null
-	var aft: Node3D = ship.get_node("Aft") if ship != null else null
-	var hold: Node3D = ship.get_node("Hold") if ship != null else null
 	var sp: Node = _node(ORBIT_ROOM, "Space")
-	if ship != null and not skip:
-		_orbit_fires(ship)
+	if ship != null and gs != null and not skip:
+		ui.reset()
+		_orbit_dress(ship, true)
+		var fore: Node3D = ship.get_node("Fore")
+		var aft: Node3D = ship.get_node("Aft")
 		# Shot 1: she is burning along the keel; the gunship comes away from the stern toward us.
 		_shot(o + Vector3(250, 60, 520), o + Vector3(20, 0, 0), 40.0)
-		_dolly(o + Vector3(210, 44, 470), o + Vector3(0, 0, 0), 8.0)
-		create_tween().tween_property(gs, "position", o + Vector3(215, 34, 400), 7.5 * haste).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN)
+		_dolly(o + Vector3(210, 44, 470), o + Vector3(0, 0, 0), 7.0)
 		gs.look_at_from_position(gs.global_position, o + Vector3(215, 34, 400))
-		ui.black(0.0, 1.2 * haste)
-		await _wait(2.0)
+		create_tween().tween_property(gs, "global_position", o + Vector3(215, 34, 400), 6.5 * haste).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN)
+		ui.black(0.0, 1.0 * haste)
+		await _wait(1.8)
 		_boom(ship, Vector3(-60, -10, 20), 110.0)
 		game.shake(0.12, 0.6)
-		await _wait(1.6)
-		await _line(S.OSS, S.RADIO.orbit_1[0])
-		# Shot 2: she breaks; the sleeper hold comes away whole and falls north.
-		_shot(o + Vector3(-190, 95, 380), o + Vector3(-30, 30, 0), 36.0)
-		_boom(ship, Vector3(0, 0, 10), 170.0)
-		game.shake(0.3, 1.2)
-		var tw := create_tween().set_parallel(true)
-		tw.tween_property(fore, "position", Vector3(-46, -34, 0), 11.0 * haste).set_ease(Tween.EASE_IN)
-		tw.tween_property(fore, "rotation", Vector3(0.1, 0.05, 0.42), 11.0 * haste).set_ease(Tween.EASE_IN)
-		tw.tween_property(aft, "position", Vector3(34, -18, -10), 11.0 * haste).set_ease(Tween.EASE_IN)
-		tw.tween_property(aft, "rotation", Vector3(-0.2, -0.06, -0.3), 11.0 * haste).set_ease(Tween.EASE_IN)
-		tw.tween_property(hold, "position", hold.position + Vector3(-70, -240, -520), 11.0 * haste).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
-		tw.tween_property(hold, "rotation", Vector3(0.0, 0.5, -0.22), 11.0 * haste)
-		for n: String in ["Glow", "Trail"]:
-			var g: MeshInstance3D = hold.get_node_or_null(n)
-			if g != null and g.material_override != null:
-				tw.tween_property(g.material_override, "albedo_color:a", 0.95, 3.0 * haste)
-		await _wait(1.4)
-		_track = hold
 		await _wait(2.4)
-		_boom(ship, Vector3(70, -6, 16), 140.0)
-		await _wait(3.4)
-		# Shot 3: the gunship, the planet coming up; Oss and the gate.
-		_track = null
-		ship.visible = false                                   # nothing left to mark
-		gs.position = o + Vector3(240, 20, 300)
-		gs.rotation = Vector3(-0.3, 0.2, 0.0)
-		_shot(gs.position + Vector3(4.5, 3.6, 15.0), gs.position + Vector3(-6.0, -6.0, -40.0), 58.0)
-		_dolly(gs.position + Vector3(2.0, 3.0, 11.0), gs.position + Vector3(-6.0, -8.0, -40.0), 9.0)
-		if sp != null:
-			create_tween().tween_property(sp, "burn", 0.35, 8.0 * haste)
-		await _line(S.OSS, S.RADIO.orbit_2[0])
-		await _line(S.OSS, S.RADIO.orbit_2[1])
+		# Shot 2: she breaks in two.
 		if not skip:
-			ui.card(S.LEDGER_GATE, true, "l")
-		await _wait(4.4)
-		ui.card_hide()
-		await _wait(0.6)
-	_said["orbit_1"] = true
-	_said["orbit_2"] = true
+			_shot(o + Vector3(-190, 95, 380), o + Vector3(-30, 30, 0), 36.0)
+			_boom(ship, Vector3(0, 0, 10), 170.0)
+			game.shake(0.3, 1.2)
+			var tw := create_tween().set_parallel(true)
+			tw.tween_property(fore, "position", Vector3(-46, -34, 0), 11.0 * haste).set_ease(Tween.EASE_IN)
+			tw.tween_property(fore, "rotation", Vector3(0.1, 0.05, 0.42), 11.0 * haste).set_ease(Tween.EASE_IN)
+			tw.tween_property(aft, "position", Vector3(34, -18, -10), 11.0 * haste).set_ease(Tween.EASE_IN)
+			tw.tween_property(aft, "rotation", Vector3(-0.2, -0.06, -0.3), 11.0 * haste).set_ease(Tween.EASE_IN)
+		await _wait(2.6)
+		_boom(ship, Vector3(70, -6, 16), 240.0)
+		await _wait(0.9)
+		if not skip:
+			ui.flash(Color(1.0, 0.95, 0.85, 1.0), 1.2)             # the blast that catches the gunship
+			game.shake(0.4, 1.0)
+		await _wait(0.5)
+		# Shot 3: the gunship, hit and rolling, the planet coming up.
+		if not skip:
+			ship.visible = false
+			gs.global_position = o + Vector3(240, 20, 300)
+			gs.rotation = Vector3(-0.3, 0.2, 0.0)
+			var fire: MeshInstance3D = BeamFX.sprite(gs, Color(1.0, 0.5, 0.15, 0.9), 5.0, "sprite", true)
+			fire.position = Vector3(0.6, 2.2, 3.4)
+			var roll := create_tween().set_parallel(true)
+			roll.tween_property(gs, "rotation", Vector3(-0.75, 0.5, 5.2), 6.4 * haste).set_ease(Tween.EASE_IN)
+			roll.tween_property(gs, "global_position", gs.global_position + Vector3(-10, -34, -70), 6.4 * haste).set_ease(Tween.EASE_IN)
+			_shot(gs.global_position + Vector3(4.5, 3.6, 15.0), gs.global_position + Vector3(-6.0, -6.0, -40.0), 58.0)
+			_track = gs
+			if sp != null:
+				create_tween().tween_property(sp, "burn", 0.5, 5.5 * haste)
+		await _wait(4.6)
+		if not skip:
+			ui.flash(Color(1.0, 0.7, 0.4, 1.0), 0.8)
 	ui.reset()
-	ui.black(1.0, 0.6 * haste)
-	await _wait(0.8, false)
-	State.logbook["ledger_7781"] = S.ledger_entry(S.LEDGER_OPEN + S.LEDGER_TAKEN.slice(1) + S.LEDGER_GATE.slice(1))
+	ui.black(1.0, 0.5 * haste)
+	await _wait(0.9, false)
+	# ---- end state (also after a skip): the kit is gone, the sea bed ----
+	_strip()
+	var wr := wake_room()
+	var at: Vector3 = RoomDB.meta(wr).get("spawn", {}).get("pos", P.pt(WAKE_STAND_IN, "wake_start"))
+	var yaw: float = RoomDB.meta(wr).get("spawn", {}).get("yaw", 0.0)
 	_cam_off()
-	_goto("ba_flue", P.pt("ba_flue", "flue_start"), 0.0)
-	var pl: Node = game.player
-	pl.heal(pl.max_energy)
-	pl.refill_missiles(pl.max_missiles)
-	await _wait(1.0, false)
-	ui.note("WHITEWALL", 4.0)
-	ui.black(0.0, 1.6 * haste)
+	_goto(wr, at, yaw)
+	pl.pitch = 1.05
+	ui.bars(false)
+	await _wait(2.4, false)
+	game.set_flag("prologue_done")
+	ui.black(0.0, 4.5 * haste)
+	_view(yaw, 0.0, 5.0)
+	await _wait(4.6, false)
 	_end()
+	game.checkpoint()
+	game.save_game()
 
 func _orbit_fires(ship: Node3D) -> void:
 	for half: Node in [ship.get_node("Fore"), ship.get_node("Aft")]:
@@ -774,138 +764,8 @@ func _boom(ship: Node3D, at: Vector3, size: float) -> void:
 		tw.tween_property(b.material_override, "albedo_color:a", 0.0, (0.9 + 1.2 * k) * haste).set_ease(Tween.EASE_IN)
 		tw.chain().tween_callback(b.queue_free)
 
-# ================================================================ the furnace sanctum
-## The Circle's report, as timed steps. t = seconds after the step before.
-func _ritual_steps() -> Array:
-	var out: Array = [{"t": 1.4, "form": 0.14, "ft": 5.0}]
-	var wait := 2.6
-	var f := 0.14
-	for l: Array in S.RITUAL:
-		var st := {"t": wait, "who": l[0], "text": l[1]}
-		if l[0] == S.CIRCLE:
-			f += 0.11
-			st["surge"] = true
-			st["form"] = f
-			st["ft"] = 2.5
-		out.append(st)
-		wait = Screen.line_time(l[1]) + 0.5
-	out.append({"t": wait + 0.8, "big": S.KING_MORE, "surge": true, "form": 0.74, "ft": 3.0, "toll": 0.45, "shake": 0.25})
-	wait = 4.4
-	var first := true
-	for l: Array in S.RITUAL_BELL:
-		var st := {"t": wait, "who": l[0], "text": l[1]}
-		if first:
-			st["toll"] = 1.0
-			st["form"] = 1.0
-			st["ft"] = 7.0
-			first = false
-		if l[0] == S.CIRCLE:
-			st["surge"] = true
-		out.append(st)
-		wait = Screen.line_time(l[1]) + 0.5
-	out.append({"t": wait, "arm": true})
-	return out
-
-func _ritual(delta: float, p: Vector3) -> void:
-	if game.flag("ba_seen"):
-		return
-	var rit: Node = _node("ba_sanctum", "Ritual")
-	if rit == null:
-		return
-	if _rit_i < 0:
-		if p.z > -23.6 or p.y < -31.5:
-			return                                           # not out on the balcony yet
-		_rit_i = 0
-		_rit_t = 0.0
-	if absf(rit.formed() - _rit_form) > 0.3 and not rit.busy():   # the room was built again: catch its fire up
-		rit.form(_rit_form, 0.8)
-	if _armed:
-		_armed_t += delta
-		var pl: Node = game.player
-		var fired: bool = (Input.is_action_just_pressed("fire") or Input.is_action_just_pressed("missile")) and pl.visor == "combat" and not pl.morphed
-		if (fired and p.z < -23.0) or _armed_t > 18.0:
-			_scene_fall()
-		return
-	_rit_t += delta
-	var st: Dictionary = _rit[_rit_i]
-	if _rit_t < float(st.t) * haste:
-		return
-	_rit_t = 0.0
-	_rit_i += 1
-	if st.has("who"):
-		_say(st.who, st.text)
-	if st.has("big"):
-		ui.big(st.big, 3.4)
-	if st.has("surge"):
-		rit.surge()
-	if st.has("form"):
-		_rit_form = st.form
-		rit.form(st.form, st.ft * haste)
-	if st.has("toll"):
-		rit.toll(st.toll)
-	if st.has("shake"):
-		game.shake(st.shake, 1.6)
-	if st.has("arm"):
-		_armed = true
-		_armed_t = 0.0
-	if _rit_i >= _rit.size():
-		_rit_i = _rit.size() - 1
-
-# ================================================================ the fall
-func _scene_fall() -> void:
-	_begin("fall", false, false)
-	_armed = false
-	var pl: Node = game.player
-	var rit: Node = _node("ba_sanctum", "Ritual")
-	game.set_flag("ba_seen")
-	_hush()
-	game.shake(0.18, 2.6)
-	if rit != null:
-		rit.turn_to(pl.eye_pos())
-		_view_at(rit.head_pos(), 1.3)
-	await _wait(2.0, false)
-	ui.big(S.KING_KNOWS, 3.8)
-	await _wait(3.3, false)
-	rit = _node("ba_sanctum", "Ritual")
-	if rit != null:
-		rit.blast_at(pl.global_position + Vector3(0, 0.9, 0))
-	await _wait(0.8, false)
-	ui.flash(Color(1.0, 0.82, 0.5, 1.0), 2.4)
-	game.shake(0.5, 2.6)
-	game.hud.hurt()
-	_strip()
-	rit = _node("ba_sanctum", "Ritual")
-	if rit != null:
-		rit.collapse_balcony()
-	var hold: Node = _node("ba_sanctum", "BalconyHold")
-	if hold != null:
-		hold.enabled = false
-	_view(pl.yaw, 1.1, 1.0)
-	await _wait(1.05, false)
-	ui.black(1.0, 0.4 * haste)
-	await _wait(0.45, false)
-	# ---- black: the sea ----
-	var wr := wake_room()
-	var at: Vector3 = RoomDB.meta(wr).get("spawn", {}).get("pos", P.pt(WAKE_STAND_IN, "wake_start"))
-	var yaw: float = RoomDB.meta(wr).get("spawn", {}).get("yaw", 0.0)
-	_goto(wr, at, yaw)
-	pl.pitch = 1.05
-	State.logbook["ledger_7781"] = S.ledger_entry(S.LEDGER_OPEN + S.LEDGER_TAKEN.slice(1) + [S.LEDGER_DEAD[3]])
-	await _wait(2.2, false)
-	ui.card(S.LEDGER_DEAD)
-	await _wait(7.0, false)
-	ui.card_hide()
-	await _wait(1.6, false)
-	game.set_flag("prologue_done")
-	ui.black(0.0, 4.5 * haste)
-	_view(yaw, 0.0, 5.0)
-	await _wait(4.6, false)
-	_end()
-	game.checkpoint()
-	game.save_game()
-
-## The fire takes everything that was bolted on. What the believers made, the
-## beam and the visor, is all that is left (Tom's canon).
+## What the blast leaves (Tom's canon): the beam and the scan lens. Everything
+## else that was bolted on is gone, and the suit is nearly spent.
 func _strip() -> void:
 	var pl: Node = game.player
 	for k: String in pl.powers.keys():
@@ -913,7 +773,3 @@ func _strip() -> void:
 			pl.set_power(k, false, false)
 	pl.missiles = 0
 	pl.energy = mini(pl.energy, 12)
-	ui.loss(S.NOTES.stripped)
-	for s: Array in S.STRIPPED:
-		await _wait(0.4, false)
-		ui.loss(s[1])

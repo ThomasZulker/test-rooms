@@ -1,18 +1,20 @@
 extends RefCounted
-## SANCTUARY (CLAUDE PROPOSAL). The troopship's sanctuary, the room the
-## sleepers' nave faces: a short pointed nave between two narrow side aisles.
-##   forward (-z)  the NICHE WALL: twelve empty niches in two tiers, six each
-##                 side of the hatch to the reactor (DL6), standing on two low
-##                 platforms. The Readers cleared it on day 41: each niche
-##                 keeps its shelf, its empty lamp bracket and a cleaner patch
-##                 of steel. The Order's banner hangs over the scraped emblem.
-##   aft (+z)      the great bulkhead to the nave, shut under Cade's lockdown.
-##   port          DL5 from the wound, into the side aisle.
-## In the middle of the central aisle Brother Cade kneels, facing the niche
-## wall, in front of a low stand with the burned tablet and one candle: the
-## one warm light in a cold, robbed room, and what you see from the door.
-## State lv_taken (and the alarm): Cade and the tablet are gone; the candle
-## still burns. Local frame: P.SHIP. Floor y 0.
+## ARMORY (CLAUDE PROPOSAL; it was the "Sanctuary" of v29). A short pointed
+## hall between two narrow side aisles, the last room before the reactor.
+##   forward (-z)  twelve empty niches in two tiers, six each side of the
+##                 hatch to the reactor (DL6), standing on two low platforms.
+##                 A DECK SENTRY stands in front of the hatch.
+##   aft (+z)      the great bulkhead to the cryo deck, shut. In front of it
+##                 the SAVE STATION and the last logbook entry.
+##   port          DL5 from the hull breach, into the side aisle.
+## LESSONS (Tom, playtest of v29): the missile, on a gun that only missiles
+## break, BEFORE the boss. And a clear save point: step into the light,
+## energy and missiles are restored, and a death in the boss fight comes back
+## here (Prime 1 puts a save station next to its first boss the same way:
+## /mnt/project-files/reference/, Omega Metroid frigate chapter).
+## GONE since v29: the scene with Cade and the Readers, the tablet, the
+## candle, the banners, every scan but one. Nobody is in this room.
+## Local frame: P.SHIP. Floor y 0.
 
 const Kit := preload("res://scripts/prologue/kit.gd")
 const Th := preload("res://scripts/prologue/things.gd")
@@ -21,7 +23,11 @@ const P := preload("res://scripts/prologue/pro_rooms.gd")
 const PIER_Z := [-77.2, -70.8, -64.4]          # arcade piers stand at x = -5 and x = 5
 const NICHE_X := [3.9, 5.1, 6.3]               # niche columns each side of the hatch (mirrored)
 const NICHE_Y := [1.5, 4.0]                    # sill of the lower and the upper tier
-const STAND := Vector3(0, 0, -78.4)            # the low stand in front of Cade
+const GUN := Vector3(0, 0, -80.5)              # the deck sentry: in front of the reactor hatch, 9.2 m from DL5
+const SAVE := Vector3(0, 0, -63.6)             # the save station: aft, in the middle aisle
+const BAY_Z := -66.0                           # the old muster bay on the starboard wall
+const LOG_AT := Vector3(-6.98, 0, -68.2)       # the last entry's terminal: on the port wall, on the way from the door to the save station
+const OnDead := preload("res://scripts/prologue/on_dead.gd")
 const COLD := Color(0.55, 0.72, 1.0)
 
 static func _carve(k, lo: Vector3, hi: Vector3, holes: Array, tag := "wall") -> void:
@@ -35,7 +41,7 @@ static func _carve(k, lo: Vector3, hi: Vector3, holes: Array, tag := "wall") -> 
 	for p in parts:
 		k.box(p[0], p[1], tag)
 
-## A kneeling rail from x0 to x1 at z (you kneel on its aft side, facing -z).
+## A low bench from x0 to x1 at z (waist high: cover from the sentry's bolts).
 static func _rail(k, x0: float, x1: float, z: float) -> void:
 	var xm := (x0 + x1) / 2.0
 	var len := absf(x1 - x0)
@@ -49,7 +55,7 @@ static func build(rb: RefCounted) -> void:
 	var k := Kit.new(rb, P.SHIP)
 	var g: Node = k.g
 	var esc: bool = k.alarm
-	var gone: bool = g.flag("lv_taken") or esc      # the Readers have taken Cade and the tablet
+	var gun_dead: bool = g.flag("lv_gun_dead") or esc
 
 	# ================= shell: nave vault, side aisles, arcades =================
 	k.sec("floor")
@@ -113,13 +119,8 @@ static func build(rb: RefCounted) -> void:
 		k.box(Vector3(sx * 5.1, 3.55, -82.5), Vector3(3.8, 0.14, 0.28), "rib", false)                           # string course between the tiers
 		k.box(Vector3(sx * 5.1, 6.3, -82.5), Vector3(3.8, 0.2, 0.3), "rib", false)                              # cornice
 		k.anchor("prop", Vector3(sx * 5.1, 2.3, -82.8), Vector3(0, 0, 1), "six empty niches (two tiers of three): shelf, empty lamp bracket, a cleaner patch of steel where something hung; screw holes, wax drips")
-	# Over the hatch: the scraped emblem, and the Order's plain banner hung over it.
+	# Over the hatch: a plain pale panel.
 	k.box(Vector3(0, 8.7, -82.97), Vector3(2.8, 3.2, 0.05), "scraped", false)
-	k.pipe(Vector3(-1.3, 10.35, -82.8), Vector3(1.3, 10.35, -82.8), 0.05, "brass")
-	k.box(Vector3(0, 8.5, -82.8), Vector3(2.1, 3.7, 0.05), "banner", false)
-	k.anchor("emblem_scraped", Vector3(0, 8.7, -82.95), Vector3(0, 0, 1), "the Lit Door over the hatch, chiselled flat: only its outline is left")
-	k.anchor("banner", Vector3(0, 8.5, -82.8), Vector3(0, 0, 1), "banner of the Order: plain red cloth, no device, hung over the scraped emblem")
-	Th.spot(k, Vector3(3.9, 1.95, -82.35), "chapel_stripped")
 
 	# ================= aft: the great bulkhead to the nave, shut =================
 	k.sec("aft")
@@ -139,10 +140,10 @@ static func build(rb: RefCounted) -> void:
 			k.box(Vector3(sx * 3.25, y, -61.6), Vector3(0.5, 0.8, 0.42), "trim", false)
 		k.box(Vector3(0, y, -61.73), Vector3(0.6, 0.16, 0.04), "glow_red", false)         # held: lockdown
 	k.box(Vector3(0, 10.2, -61.03), Vector3(2.4, 1.6, 0.05), "scraped", false)
-	k.anchor("emblem_scraped", Vector3(0, 10.2, -61.05), Vector3(0, 0, -1), "the Lit Door over the bulkhead, chiselled flat")
-	k.anchor("prop", Vector3(0, 4.2, -61.5), Vector3(0, 0, -1), "the great bulkhead to the sleepers' nave from inside: two leaves, three locking bars thrown, lockdown lights")
+	k.anchor("emblem_scraped", Vector3(0, 10.2, -61.05), Vector3(0, 0, -1), "the ship's emblem over the bulkhead, chiselled flat")
+	k.anchor("prop", Vector3(0, 4.2, -61.5), Vector3(0, 0, -1), "the great bulkhead to the cryo deck from inside: two leaves, three locking bars thrown, lockdown lights")
 
-	# ================= the nave: kneeling rails, banners, what Cade has made of it =================
+	# ================= the hall: rows of low benches (cover from the sentry) =================
 	k.sec("nave")
 	for sx: float in [-1.0, 1.0]:
 		var rows: Array = [-63.6, -65.4, -67.2, -69.0]
@@ -153,11 +154,6 @@ static func build(rb: RefCounted) -> void:
 				k.obox(Vector3(-3.3, 0.3, -66.7), Basis.from_euler(Vector3(1.3, 0.4, 0.0)), Vector3(2.3, 0.86, 0.26), "trim", true)   # thrown down
 			else:
 				_rail(k, sx * 2.0, sx * 4.3, z)
-		for z: float in [PIER_Z[0], PIER_Z[1]]:                                           # the Order's banners on the piers
-			k.box(Vector3(sx * 4.535, 5.0, z), Vector3(0.03, 0.9, 0.7), "scraped", false)
-			k.box(Vector3(sx * 4.5, 4.1, z), Vector3(0.04, 2.8, 0.6), "banner", false)
-			k.anchor("banner", Vector3(sx * 4.5, 4.1, z), Vector3(-sx, 0, 0), "banner of the Order, plain red, over a scraped pier emblem")
-			k.anchor("emblem_scraped", Vector3(sx * 4.535, 5.0, z), Vector3(-sx, 0, 0), "pier emblem, chiselled flat")
 	# The corona: a ring of lamp cups hung in the nave. The cups are empty.
 	var ring := Vector3(0, 7.4, -70.8)
 	k.lathe("brass", ring, [Vector2(1.9, 0.0), Vector2(2.02, 0.0), Vector2(2.02, 0.16), Vector2(1.9, 0.16), Vector2(1.9, 0.0)], 16)
@@ -168,54 +164,49 @@ static func build(rb: RefCounted) -> void:
 		var a := TAU * i / 3.0 + 0.5
 		k.pipe(ring + Vector3(cos(a), 0, sin(a)) * 1.96 + Vector3(0, 0.16, 0), Vector3(0, 11.5, ring.z), 0.025, "brass")
 	k.anchor("prop", ring, Vector3.DOWN, "hanging corona: a brass ring of eight lamp cups on three chains, every cup empty")
-	# The stand, the candle (always), the tablet and Cade (until he is taken).
-	k.column(STAND, 0.15, 0.98, 6, "trim", true)
-	k.box(STAND + Vector3(0, 0.03, 0), Vector3(0.42, 0.06, 0.42), "trim", false)
-	k.box(STAND + Vector3(0, 1.0, 0), Vector3(0.46, 0.04, 0.38), "trim", false)
-	var candle: Node3D = Th.glint(k, STAND + Vector3(0.15, 1.15, 0.1), Color(1.0, 0.74, 0.36, 0.95), 0.2)
-	candle.name = "Candle"
-	Util.part(candle, Vector3(0, -0.08, 0), Vector3(0.05, 0.11, 0.05), Kit.mat("scraped"))
-	Util.light(candle, Vector3(0, 0.2, 0.5), Color(1.0, 0.66, 0.34), 2.0, 7.5)
-	if not gone:
-		var brand: Node3D = Th.dyn(k, "Brand", STAND + Vector3(0, 1.02, -0.06))
-		var slab := Util.part(brand, Vector3(0, 0.12, 0), Vector3(0.2, 0.24, 0.03), Kit.mat("brick"))
-		slab.rotation.x = -0.28
-		Util.part(brand, Vector3(0, 0.05, -0.06), Vector3(0.06, 0.1, 0.06), Kit.mat("trim"))            # what it leans on
-		var s: Node = Th.spot(k, STAND + Vector3(0, 1.2, 0.12), "brand_tablet")
-		s.reparent(brand)
-		k.anchor("prop", STAND + Vector3(0, 1.02, -0.06), Vector3(0, 0, 1), "the burned tablet (lore brand_tablet): greybox is a plain clay slab, the painting is the artist's; node Brand")
-		var cade: Node3D = Th.actor(k, P.PT.chapel_cade, 0.0, "cade", "Cade", "", "", "cade")
-		cade.kneel(true)
-	# Where he has been living: the starboard aisle, by the chapel terminal.
+	# The old muster bay on the starboard wall (empty: the save station restocks you).
 	k.sec("star")
-	Th.log_terminal(k, Vector3(6.98, 0, -79.0), -PI / 2, "cade_testimony", true)
-	k.box(Vector3(6.4, 0.06, -75.4), Vector3(0.8, 0.12, 1.9), "cargo_navy", false)
-	k.box(Vector3(6.4, 0.16, -76.2), Vector3(0.7, 0.2, 0.32), "cargo_grey", false)
-	k.lathe("iron", Vector3(5.75, 0, -76.3), [Vector2(0.0, 0.0), Vector2(0.09, 0.0), Vector2(0.11, 0.16), Vector2(0.0, 0.16)], 8)
-	k.anchor("prop", Vector3(6.4, 0, -75.4), Vector3(-1, 0, 0), "Cade's bedroll: a Crusader issue blanket, a water flask, ration tins, a tin cup; four days of living on the floor")
-	# The muster station in its bay on the starboard wall.
-	var st: Vector3 = P.PT.chapel_station
-	k.box(Vector3(6.5, 1.8, st.z), Vector3(1.0, 3.6, 2.7), "wall")
-	k.arch(Vector3(5.98, 0, st.z), Vector3(-1, 0, 0), 2.6, 2.3, 1.3, 0.2, 0.16)
-	Th.station(k, st, -PI / 2, "muster")
-	# DL5: the way in from the wound.
+	k.box(Vector3(6.5, 1.8, BAY_Z), Vector3(1.0, 3.6, 2.7), "wall")
+	k.arch(Vector3(5.98, 0, BAY_Z), Vector3(-1, 0, 0), 2.6, 2.3, 1.3, 0.2, 0.16)
+	# DL5: the way in from the hull breach.
 	k.sec("port")
 	k.arch(Vector3(-6.8, 0, -74), Vector3(1, 0, 0), 6.6, 2.9, 3.4, 0.45, 0.4, "rib", false)
 	k.strip(Vector3(-6.2, 0, -76.4), Vector3(-6.2, 0, -71.6), Vector3.UP, 0.2)
 
-	# ================= light: cold everywhere, one candle =================
+	# ================= light: cold everywhere =================
 	k.lamp(Vector3(0, 9.5, -70), COLD, 0.9, 15, true)                                     # high in the nave
 	k.lamp(Vector3(0, 6.2, -80.2), Color(0.62, 0.8, 1.0), 1.1, 11, true)                  # the niche wall
 	k.lamp(Vector3(0, 4.6, -64.8), Color(0.45, 0.8, 0.9), 1.9, 10, true)                  # the bulkhead
 	k.lamp(Vector3(-5.9, 4.6, -74), COLD, 0.7, 6.5, true)                                 # DL5
 	k.lamp(Vector3(5.9, 4.2, -69.5), COLD, 0.6, 7.0, true)                                # starboard aisle
 
-	# ================= checkpoints, alarm =================
+	# ================= things =================
 	Th.checkpoint(k, Vector3(-5.8, 1.5, -74), Vector3(2.4, 3, 5), Vector3(-6.0, 0.1, -74))
-	var cp: Node = Th.checkpoint(k, Vector3(0, 1.5, -80.6), Vector3(6, 3, 3.6), Vector3(0, 0.1, -80))
-	cp.yaw = 0.0                                                                           # facing DL6
+	if not esc:
+		# The save station, aft, in the middle of the hall: its column of light
+		# stands in the open aisle (a pier hides it from the doorway itself;
+		# two steps in and it is in view). Dying in the boss fight brings you
+		# back here (the engine's restore point).
+		Th.ent(k, "savepoint", {"pos": k.o + SAVE, "scannable": false}).name = "SaveStation"      # no scan: the prompt says what it is
+		# The last story entry, on the wall between the door and the save station.
+		Th.log_terminal(k, LOG_AT, PI / 2, "log_last", true).name = "LastLog"
+		for p in [Vector3(6.0, 0, -62.4), Vector3(-6.0, 0, -62.4)]:
+			Th.crate(k, p)
+	# The missile's lesson: a deck sentry in front of the reactor hatch. Only
+	# missiles break it (two). It sees 8.5 m and no further, so it does not
+	# fire at the door you come in by (9.2 m away) or at the save station:
+	# walk up the hall and it wakes. The hatch behind it (DL6) opens when it is gone.
+	if not gun_dead:
+		var gun: Node = Th.sentry(k, GUN, {"sense_range": 8.5})
+		gun.name = "Sentry"
+		gun.rotation.y = PI
+		var watch := Node.new()
+		watch.set_script(OnDead)
+		watch.name = "SentryWatch"
+		watch.who = gun
+		watch.then = func(): g.set_flag("lv_gun_dead")
+		k.root.add_child(watch)
 	if esc:
 		Th.fire(k, Vector3(-3.3, 0, -65.6), 1.3, true)
 		Th.fire(k, Vector3(5.9, 0, -72.2), 1.0, false)
-		k.obox(Vector3(4.2, 0.03, -71.0), Basis(Vector3.UP, 0.5), Vector3(0.6, 0.04, 2.8), "banner")     # a banner, down
 	k.finish()
