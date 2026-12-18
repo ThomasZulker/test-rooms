@@ -18,12 +18,12 @@ const PROP_NODES := {"Gunship": "gunship", "OrderShuttle": "order_courier"}
 static var _mats := {}
 static var made: Array = []      # every material created, for shader prewarm
 
-## The door model that stands between two rooms ("" = none yet: the engine's
-## generated door stays). Ship rooms (lv_*) take the Crusader portal.
-static func door_prop(a: String, b: String) -> String:
-	if (a.begins_with("lv_") or b.begins_with("lv_")) and has_prop("door_cr"):
-		return "door_cr"
-	return ""
+## The door model that stands between two rooms ("" = none: the engine's
+## generated door stays). Every door takes the Crusader portal for now, the
+## test rooms included; rooms of another builder get their own model here
+## when it exists (Whitewall, ba_*: the Order's door, still to be made).
+static func door_prop(_a: String, _b: String) -> String:
+	return "door_cr" if has_prop("door_cr") else ""
 
 static func has_room(name: String) -> bool:
 	return ResourceLoader.exists(DIR + "rooms/%s.glb" % name)
