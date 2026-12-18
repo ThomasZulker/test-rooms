@@ -248,7 +248,8 @@ class Kit:
             if prev_depth is not None and abs(prev_depth - depth) > 1e-4:
                 q0, q1 = a + n * prev_depth + UP * y, b + n * prev_depth + UP * y
                 mid = (p0 + p1 + q0 + q1) / 4.0
-                self.quad(p0, p1, q1, q0, {"band": lip}, u0=u0, face_to=mid + UP * (1.0 if depth > prev_depth else -1.0))
+                # a course that stands further out than the one below shows its underside; one set back shows the ledge top
+                self.quad(p0, p1, q1, q0, {"band": lip}, u0=u0, face_to=mid + UP * (-1.0 if depth > prev_depth else 1.0))
             prev_depth = depth
             y += h
         if cap and prev_depth:
