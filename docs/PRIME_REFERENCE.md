@@ -71,6 +71,9 @@ FreeLookCenteredTime 0.25 s, FreeLookTurnFactor 1.0.
   fields: 60, 0, 0.1, 4.0, 73, 0.3, 4.0, 73. Read by position that is camera
   speed 60 deg/s, jump start 0.1 s, full 4 s, angle 73 deg, fall start 0.3 s,
   full 4 s, angle 73 deg. **Inferred from field order, not confirmed.**
+  **Not in our game.** It was in build v29 with these values and Tom's playtest
+  (2026-12-18) rejected it: holding B panned the view down and letting go
+  snapped it back. The view no longer moves during a jump or fall.
 - Lock-on: the whole rotation toward the target is limited to
   dt x OrbitCameraSpeed until the aim is within dot > 0.9999, then it is rigid.
 - Hard landing (fall time > 0.3 s and impact speed at least that of a 30-unit

@@ -22,6 +22,7 @@ var step_up := 0.45            # ledges this low are walked up [PICK]
 # ---- walking
 var walk_speed := 7.0          # [TOM] (Prime 2: 16.5 units/s for a 2.7-unit body)
 var walk_accel := 45.0
+var walk_full_at := 0.6        # share of the stick's forward travel that already gives full speed [TOM 2026-12-18: turning must not slow the walk]
 var air_accel := 24.0
 var strafe_speed := 7.0
 var turn_speed := 2.5          # rad/s at full stick [P2 RotationMaxSpeed]
@@ -36,29 +37,28 @@ var jump_lift_time := 0.14
 var max_fall := 30.0
 var coyote := 0.1
 var jump_buffer := 0.12
-var jump_pitch_start := 0.1    # s of held jump before the view tips down [P2, by position]
-var jump_pitch_full := 4.0
-var jump_pitch_deg := 73.0
-var fall_pitch_start := 0.3
-var jump_pitch_on := true
+# No view tilt during a jump or fall [TOM 2026-12-18: the view tipping down on a held jump was awful and is gone].
 
 # ---- free look: the stick sets a target angle and the view eases to it [P1]
-var look_max_deg := 70.0       # [P2 FreeLookMaxZ]
+var look_max_deg := 80.0       # [P2 FreeLookMaxZ is 70; TOM 2026-12-18: free look was too restrictive]
+var look_full_at := 0.8        # share of the stick's travel that already gives the full angle [PICK]
 var look_speed_deg := 100.0    # [P2 FreeLookSpeed]
 var look_snap_deg := 200.0     # [P2 FreeLookSnapSpeed] stick relaxed: back to the horizon
 var look_dampen := 80.0        # [P2 FreeLookDampenFactor] camera smoothing, 1/s
 var look_fire_recentres := false   # Prime recentres the view while firing in free look; off so you can shoot what you look at [PICK]
 var look_return := 6.0         # rad/s the view levels at when free look ends [TOM]
 var mouse_sens := 0.0025
-var pitch_limit := 1.2
+var pitch_limit := 1.45
 
 # ---- lock-on (Prime calls it orbit) [P1 logic, P2 numbers]
 var lock_range := 45.0         # [TOM-era value; Prime 2: 100 units]
 var lock_zone_x := 0.5625      # ellipse half-width, share of half the screen [P2 180/320]
 var lock_zone_y := 0.80        # [P2 180/224]
-var scan_zone_x := 0.39        # scan visor: a box [P2 126/320]
-var scan_zone_y := 0.20        # [P2 44/224]
+var scan_zone_x := 0.55        # scan visor: a box [P2: 126/320 = 0.39; widened, TOM 2026-12-18: scanning was too hard]
+var scan_zone_y := 0.50        # [P2: 44/224 = 0.20; widened, same reason]
 var lock_near_tie := 2.0 * U   # within this of the nearest, the one nearer the reticle wins [P2]
+var los_slack := 0.6           # m: a wall this close in front of a lock or scan point does not hide it [PICK]
+var lock_seek_every := 0.1     # s between looks for a target while LT is held with none (0 = only on the press) [PICK]
 var lock_cam_speed_deg := 360.0   # [P2 OrbitCameraSpeed]
 var lock_max_elev_deg := 70.0  # [P2 OrbitUpperAngle / LowerAngle]
 var lock_break_deg := 45.0     # [P2 OrbitHorizAngle]
@@ -138,7 +138,6 @@ const TUNABLE := [
 	["look_max_deg", "Free look: max angle", 40.0, 85.0, 5.0],
 	["look_speed_deg", "Free look: speed", 50.0, 250.0, 10.0],
 	["look_snap_deg", "Free look: return speed", 0.0, 400.0, 20.0],
-	["jump_pitch_deg", "Jump: view tips down (deg)", 0.0, 90.0, 5.0],
 	["lock_range", "Lock-on range (m)", 20.0, 80.0, 5.0],
 	["aim_assist_deg", "Aim assist (deg)", 0.0, 10.0, 1.0],
 	["dash_speed", "Dash speed", 8.0, 22.0, 1.0],

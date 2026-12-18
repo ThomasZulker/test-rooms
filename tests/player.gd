@@ -39,6 +39,44 @@ func run() -> void:
 	check(tap_h > 0.6 and tap_h < 1.0, "tap jump is a short hop (%.2f m)" % tap_h)
 	check(full_h > 3.1 and full_h < 3.7, "held jump is the full height (%.2f m)" % full_h)
 
+	# ---- B never moves the view [TOM, playtest v29: held B panned down, release snapped back]
+	put(Vector3(0, 0.05, 0), 0.0)
+	await seconds(0.3)
+	var worst := 0.0
+	for n in 3:
+		press("jump")
+		for i in 25:
+			await get_tree().physics_frame
+			worst = maxf(worst, absf(asin(clampf(-p.cam.global_basis.z.y, -1.0, 1.0))))
+		release("jump")
+		for i in 12:
+			await get_tree().physics_frame
+			worst = maxf(worst, absf(asin(clampf(-p.cam.global_basis.z.y, -1.0, 1.0))))
+	check(worst < 0.01, "holding, releasing and spamming B never tilts the view (%.3f rad at most)" % worst)
+	await until(func(): return p.is_on_floor(), 240)
+	await seconds(0.3)
+
+	# ---- walking: a slight turn does not slow you down [TOM, playtest v29]
+	put(Vector3(8, 0.05, 9), 0.0)
+	await seconds(0.3)
+	press("move_forward", 0.85)
+	press("move_left", 0.5)
+	await seconds(0.8)
+	var turn_walk := Vector2(p.velocity.x, p.velocity.z).length()
+	release("move_forward")
+	release("move_left")
+	check(turn_walk > T.walk_speed - 0.3, "stick up and a little to the side still walks at full speed (%.1f of %.1f m/s)" % [turn_walk, T.walk_speed])
+	check(absf(p.yaw) > 0.2, "and turns while it walks (%.2f rad)" % absf(p.yaw))
+	await seconds(0.4)
+	put(Vector3(8, 0.05, 9), 0.0)
+	await seconds(0.2)
+	press("move_forward", 0.5)
+	await seconds(0.8)
+	var slow_walk := Vector2(p.velocity.x, p.velocity.z).length()
+	release("move_forward")
+	check(slow_walk > 1.5 and slow_walk < T.walk_speed - 1.5, "half a push still walks slowly (%.1f m/s)" % slow_walk)
+	await seconds(0.4)
+
 	# ---- RT in mid-air keeps the jump's momentum; on the ground it stops you (as in Prime)
 	put(Vector3(-8, 0.05, 8), 0.0)
 	await seconds(0.2)
@@ -76,7 +114,7 @@ func run() -> void:
 	await seconds(1.5)
 	var up_full: float = p.pitch
 	check(up_half > 0.35, "free look rises quickly at first (%.0f deg in 0.5 s)" % rad_to_deg(up_half))
-	check(up_full <= deg_to_rad(T.look_max_deg) + 0.001 and up_full > deg_to_rad(55), "and eases toward the 70 degree limit (%.0f deg)" % rad_to_deg(up_full))
+	check(up_full <= deg_to_rad(T.look_max_deg) + 0.001 and up_full > deg_to_rad(55), "and eases toward the look limit (%.0f deg)" % rad_to_deg(up_full))
 	check(p.global_position.distance_to(Vector3(0, 0.05, 0)) < 0.2, "free look does not walk")
 	release("move_back")
 	await seconds(0.4)
@@ -97,6 +135,38 @@ func run() -> void:
 	release("lock")
 	await seconds(0.5)
 	check(absf(p.pitch) < 0.05, "releasing LT levels the view")
+
+	# ---- LT during free look locks what is in the zone [TOM, playtest v29: could not lock things high up]
+	put(Vector3(0, 0.05, 6), 0.0)
+	var high_t := target(Vector3(0, 6.5, 0), 3)      # 6 m ahead, 39 degrees above the eye
+	await frames(3)
+	check(p.hover_target == null, "a target 39 degrees up is outside the lock zone of a level view")
+	press("free_aim")
+	press("move_back")
+	await until(func(): return p.pitch > 0.6, 120)
+	press("lock")
+	await frames(3)
+	check(p.lock_target == high_t and not p.view_lock, "look up at it with RT, press LT: it locks (before v30 this only held the view)")
+	release("move_back")
+	release("free_aim")
+	await seconds(0.4)
+	var hi_to := p.tpos(high_t) - p.eye_pos()
+	near(p.pitch, asin(hi_to.y / hi_to.length()), 0.03, "and the lock holds after RT is let go")
+	release("lock")
+	high_t.queue_free()
+	await seconds(0.6)
+	# LT held with nothing there keeps looking for a target
+	put(Vector3(0, 0.05, 6), 0.0)
+	await frames(2)
+	press("lock")
+	await frames(6)
+	check(p.lock_target == null and p.locking, "LT with nothing in the zone locks nothing")
+	var late_t := target(Vector3(0, 1.5, 0), 3)
+	await seconds(0.3)
+	check(p.lock_target == late_t, "a target that comes into the zone while LT is held is picked up")
+	release("lock")
+	late_t.queue_free()
+	await seconds(0.3)
 
 	# ---- lock-on [P1 rules]
 	put(Vector3(0, 0.05, 6), 0.0)
@@ -195,6 +265,22 @@ func run() -> void:
 	var shots := game.world.fx.get_children().filter(func(n): return n.get_script() == Player.ShotScript)
 	check(p.visor == "combat" and shots.is_empty(), "A leaves the scan visor without firing")
 	st.queue_free()
+	await seconds(0.3)
+
+	# ---- scan zone: a thing well above the reticle is still picked up [TOM, playtest v29]
+	var hi := target(Vector3(-8, 3.7, -2), 3, false, "HIGH THING")     # 15 degrees above a level view, away from the door
+	put(Vector3(-8, 0.05, 6), 0.0)
+	await frames(2)
+	await tap("visor_scan")
+	await frames(3)
+	check(p.visor == "scan" and p.hover_target == hi, "scan visor: a thing 15 degrees above the reticle is in the scan zone")
+	press("lock")
+	await seconds(0.3)
+	check(p.lock_target == hi, "and LT starts scanning it")
+	release("lock")
+	await seconds(0.35)
+	await tap("fire")
+	hi.queue_free()
 	await seconds(0.3)
 
 	# ---- morph ball
