@@ -498,15 +498,15 @@ func catwalk(pts: Array, w := 2.0, rails := true, tag := "grate") -> void:
 		wp.append(_w(p))
 	_rec("catwalk", {"path": wp, "w": w, "rails": rails})
 
-## A catwalk stub to launch a grapple swing from: stairs from foot up to top,
-## then a level run to its open end (the launch edge). l, r > 0: a rail on
-## the left / right side (seen walking up it). Why raised: the engine's
-## grapple line latches at the length it has when you leave the floor and
-## reels in slowly, so the low point of a swing from a level start dips under
-## the far edge. From 1.6 m above the landing deck, with the anchor 6 m out
-## and 10.8 m up and an 8.8 m gap, every lock timing clears the far edge.
-func launch_stub(foot: Vector3, top: Vector3, end: Vector3, l: float, r: float) -> void:
-	var w := 2.4
+## A raised catwalk to launch a grapple swing from: stairs from foot up to
+## top, then a level run to its open end (the launch edge). l, r > 0: a rail
+## on the left / right side (seen walking up it). w: its width.
+## Why raised (Tom, 2026-12-18: the anchor must be in view from the edge and
+## within easy reach, and the swing must not need a jump): the anchor hangs
+## 6.5 m ahead of the end and only 3 m above the eye, so the line is about
+## 7 m long. A swing on a line that short dips about 4 m, so the launch
+## stands 4.6 m above the deck you land on and the whole swing passes above it.
+func launch_stub(foot: Vector3, top: Vector3, end: Vector3, l: float, r: float, w := 2.4) -> void:
 	stairs(foot, top, w, "grate")
 	ramp(top, end, w, "grate", 0.2)
 	var f := (end - top).normalized()

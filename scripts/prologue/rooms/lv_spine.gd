@@ -8,7 +8,11 @@ extends RefCounted
 ##   the shutter    seized blast shutter: one missile
 ##   burning run    fires, two hull mites
 ##   the Tear       the outer hull and the deck are gone for 9 m: one swing
-##                  on the anchor, from a catwalk stub, planet below
+##                  on the anchor, planet below. Laid out like the lesson in
+##                  the hull breach (Tom, 2026-12-18): a stair the width of the
+##                  passage up to the launch, the anchor ahead and a little
+##                  above eye line, the far deck 4.6 m below the launch so the
+##                  swing passes over it and no jump is needed
 ##   the jam        a blast door stuck 1.1 m off the deck: ball form under it
 ##   the fall-in    the deck above has pancaked down in three slabs: jump up
 ##   top landing    the starboard port, DL8 to the cryo deck's gallery
@@ -29,12 +33,12 @@ const X1 := 21.6
 const STATION := Vector3(24.95, 0, -103.5)       # arms locker, on the lobby's starboard wall
 const SHUTTER := Vector3(18.8, 1.7, -92.5)       # centre of the seized shutter
 const SHUTTER_S := Vector3(3.2, 3.4, 0.5)
-const STAGE_H := 1.6                             # the launch stub stands this far above the landing deck
-const STUB_FOOT := Vector3(18.8, 0, -81.2)
-const STUB_TOP := Vector3(18.8, 1.6, -78.4)
-const LAUNCH := Vector3(18.8, 1.6, -76.0)        # jump from here
-const LIP_FAR := Vector3(18.8, 0, -67.2)         # far edge of the Tear, 8.8 m from LAUNCH
-const G := Vector3(18.8, 12.4, -70.0)            # cargo anchor: 6 m out from LAUNCH, 10.8 m above it
+const STAGE_H := 4.6                             # the launch stands this far above the landing deck
+const STUB_FOOT := Vector3(18.8, 0, -81.8)
+const STUB_TOP := Vector3(18.8, 4.6, -75.8)      # 37 degrees
+const LAUNCH := Vector3(18.8, 4.6, -74.8)        # swing from here
+const LIP_FAR := Vector3(18.8, 0, -65.5)         # far edge of the Tear, 9.3 m from LAUNCH
+const G := Vector3(18.8, 9.2, -68.3)             # cargo anchor: 6.5 m out from LAUNCH, 3.0 m above the eye of someone standing there
 const JAM_Z0 := -60.0                            # the jammed door: a crawlway from here ...
 const JAM_Z1 := -57.0                            # ... to here, 2.4 m wide, 1.1 m high
 const JAM_H := 1.1
@@ -42,7 +46,7 @@ const SLAB1 := 1.7                               # tops of the fallen slabs
 const SLAB2 := 3.4
 const TOP := 5.0                                 # the upper deck (DL8)
 const CP_LOBBY := Vector3(17.5, 0.1, -100.0)
-const CP_STUB := Vector3(18.8, 1.7, -77.6)       # where a fall in the Tear puts you back
+const CP_STUB := Vector3(18.8, 4.7, -75.6)       # where a fall in the Tear puts you back
 const CP_FAR := Vector3(18.8, 0.1, -63.5)
 const CP_TOP := Vector3(15.0, 5.1, -34.0)
 const SPACE_DIR := Vector3(0.8, -0.5, 0.3)       # the planet: to starboard and below (the ship has rolled)
@@ -116,10 +120,10 @@ static func build(rb: RefCounted) -> void:
 
 	# ---------------- the Tear ----------------
 	k.sec("tear")
-	k.floor_rect(X0, X1, -82.0, -77.2, 0.0, "floor", 0.6)                                 # near deck
-	k.floor_rect(X0, X1, -67.2, -60.0, 0.0, "floor", 0.6)                                 # far deck
-	k.box(Vector3(CX, -3.3, -79.6), Vector3(W, 5.4, 4.8), "hull")                         # what the decks stand on
-	k.box(Vector3(CX, -3.3, -63.6), Vector3(W, 5.4, 7.2), "hull")
+	k.floor_rect(X0, X1, -82.0, LAUNCH.z, 0.0, "floor", 0.6)                              # near deck (under the launch stair)
+	k.floor_rect(X0, X1, LIP_FAR.z, -60.0, 0.0, "floor", 0.6)                             # far deck
+	k.box(Vector3(CX, -3.3, (-82.0 + LAUNCH.z) / 2.0), Vector3(W, 5.4, LAUNCH.z + 82.0), "hull")   # what the decks stand on
+	k.box(Vector3(CX, -3.3, (LIP_FAR.z - 60.0) / 2.0), Vector3(W, 5.4, -60.0 - LIP_FAR.z), "hull")
 	k.wall(Vector2(15.75, -82.0), Vector2(15.75, -60.0), -6.0, 15.5, 0.5, "wall")         # the inboard wall survives
 	k.box(Vector3(CX, 10.25, -82.25), Vector3(W + 0.5, 10.5, 0.5), "wall")                # over the burning run's mouth
 	k.box(Vector3(CX, 15.25, -71.0), Vector3(W + 1.0, 0.5, 22.5), "vault")                # roof
@@ -149,18 +153,15 @@ static func build(rb: RefCounted) -> void:
 	k.anchor("vista", Vector3(20.0, 2.0, -74.0), SPACE_DIR, "the Tear: the planet filling the starboard side, the hull glowing along the keel, debris falling away")
 	k.anchor("window", Vector3(22.3, 3.0, -71.0), Vector3(-1, 0, 0), "emergency air field across the missing hull, faint shimmer")
 	# The catwalk stub you launch from, the rails, what hangs in the gap.
-	k.launch_stub(STUB_FOOT, STUB_TOP, LAUNCH, 1.0, 1.0)
-	k.rail(Vector3(21.55, 0, -82.0), Vector3(21.55, 0, -77.3))                            # the open side of both decks
-	k.rail(Vector3(21.55, 0, -67.1), Vector3(21.55, 0, -60.2))
-	k.rail(Vector3(16.1, 0, -77.25), Vector3(17.5, 0, -77.25))                            # the near deck's edge either side of the stub
-	k.rail(Vector3(20.1, 0, -77.25), Vector3(21.5, 0, -77.25))
-	k.strip(Vector3(CX, 0, -66.6), Vector3(CX, 0, -60.6), Vector3.UP, 0.18)               # guide strip: landing -> the jam
+	k.launch_stub(STUB_FOOT, STUB_TOP, LAUNCH, 1.0, 0.0, W - 0.3)                         # the width of the passage: the only way on is up it; a rail on the open hull side
+	k.rail(Vector3(21.55, 0, LIP_FAR.z + 0.1), Vector3(21.55, 0, -60.2))                  # the open side of the far deck
+	k.strip(Vector3(CX, 0, LIP_FAR.z + 0.6), Vector3(CX, 0, -60.6), Vector3.UP, 0.18)     # guide strip: landing -> the jam
 	for d in [[Vector3(17.2, -2.4, -74.6), 0.5, 3.4], [Vector3(20.3, -3.6, -70.2), -0.4, 2.6], [Vector3(18.4, -1.6, -68.4), 0.9, 1.8]]:   # deck girders left in the gap
 		k.obox(d[0], Basis(Vector3.UP, d[1]) * Basis(Vector3.RIGHT, 0.25), Vector3(0.4, 0.5, d[2]), "rib")
 	for q in 4:                                                                          # plating hanging off both deck ends
 		var hx := X0 + 0.7 + q * 1.4
-		k.obox(Vector3(hx, -0.55, -76.9 + rng.randf_range(-0.1, 0.2)), Basis(Vector3.RIGHT, rng.randf_range(0.9, 1.4)), Vector3(1.1, 0.07, rng.randf_range(0.9, 1.6)), "plate")
-		k.obox(Vector3(hx, -0.55, -67.5 + rng.randf_range(-0.2, 0.1)), Basis(Vector3.RIGHT, -rng.randf_range(0.9, 1.4)), Vector3(1.1, 0.07, rng.randf_range(0.9, 1.6)), "grate")
+		k.obox(Vector3(hx, -0.55, LAUNCH.z + 0.3 + rng.randf_range(-0.1, 0.2)), Basis(Vector3.RIGHT, rng.randf_range(0.9, 1.4)), Vector3(1.1, 0.07, rng.randf_range(0.9, 1.6)), "plate")
+		k.obox(Vector3(hx, -0.55, LIP_FAR.z - 0.3 + rng.randf_range(-0.2, 0.1)), Basis(Vector3.RIGHT, -rng.randf_range(0.9, 1.4)), Vector3(1.1, 0.07, rng.randf_range(0.9, 1.6)), "grate")
 	# The overhead cargo rail the anchor hangs from (no collision).
 	k.box(Vector3(CX, G.y + 1.3, -71.0), Vector3(0.5, 0.5, 22.0), "trim", false)
 	for z: float in [-80.0, -75.5, -66.5, -62.0]:
@@ -168,9 +169,9 @@ static func build(rb: RefCounted) -> void:
 	k.box(Vector3(CX, G.y + 0.75, G.z), Vector3(0.22, 0.7, 0.22), "rib", false)
 	k.box(Vector3(CX, G.y + 1.0, G.z), Vector3(1.1, 0.3, 0.9), "rib", false)
 	k.lamp(Vector3(24.0, -3.0, -71.0), Color(1.0, 0.5, 0.2), 3.2, 30)                    # the burning planet-side, from below
-	k.lamp(Vector3(CX, 4.6, -79.0), Color(1.0, 0.8, 0.55), 1.0, 8, true)
+	k.lamp(Vector3(CX, 8.4, -78.0), Color(1.0, 0.8, 0.55), 1.0, 10, true)
 	k.lamp(Vector3(CX, 4.0, -63.0), Color(1.0, 0.8, 0.55), 1.0, 9, true)
-	k.lamp(Vector3(CX, 13.4, -70.0), Color(0.55, 0.85, 0.9), 0.8, 9)                     # the anchor
+	k.lamp(G + Vector3(0, 0.9, 0), Color(0.55, 0.9, 1.0), 1.3, 9)                         # the anchor: lit, so the eye goes to it
 
 	# ---------------- the jam: a blast door stuck 1.1 m off the deck ----------------
 	k.sec("jam")
@@ -245,8 +246,8 @@ static func build(rb: RefCounted) -> void:
 	Th.mite(k, Vector3(19.8, 0, -83.6), Vector3(0, 0, -1), 1.2)
 	Th.grapple(k, G)
 	Th.checkpoint(k, Vector3(20.5, 1.6, -100.0), Vector3(9.0, 3.2, 14.0), CP_LOBBY)
-	Th.checkpoint(k, Vector3(CX, 2.2, -79.6), Vector3(W, 4.4, 4.8), CP_STUB)
-	Th.checkpoint(k, Vector3(CX, 1.6, -63.6), Vector3(W, 3.2, 7.0), CP_FAR)
+	Th.checkpoint(k, Vector3(CX, STAGE_H + 1.4, -75.8), Vector3(W, 3.6, 2.6), CP_STUB)    # at the top of the launch stair
+	Th.checkpoint(k, Vector3(CX, 1.6, (LIP_FAR.z - 60.0) / 2.0), Vector3(W, 3.2, -60.4 - LIP_FAR.z), CP_FAR)
 	Th.checkpoint(k, Vector3(15.8, TOP + 1.6, -34.5), Vector3(11.4, 3.2, 10.6), CP_TOP)
 	for p in [Vector3(24.2, 0, -94.2), Vector3(23.2, 0, -105.9), Vector3(16.9, 0, -105.8), Vector3(20.9, 0, -61.0), Vector3(20.7, TOP, -45.6), Vector3(11.0, TOP, -30.0)]:
 		Th.crate(k, p)

@@ -183,9 +183,10 @@ static func build(rb: RefCounted) -> void:
 	# ================= things =================
 	Th.checkpoint(k, Vector3(-5.8, 1.5, -74), Vector3(2.4, 3, 5), Vector3(-6.0, 0.1, -74))
 	if not esc:
-		# The save station, aft, in the middle of the hall: its light is the
-		# first thing you see when you turn left out of the door. Dying in the
-		# boss fight brings you back here (the engine's restore point).
+		# The save station, aft, in the middle of the hall: its column of light
+		# stands in the open aisle (a pier hides it from the doorway itself;
+		# two steps in and it is in view). Dying in the boss fight brings you
+		# back here (the engine's restore point).
 		Th.ent(k, "savepoint", {"pos": k.o + SAVE, "scannable": false}).name = "SaveStation"      # no scan: the prompt says what it is
 		# The last story entry, on the wall between the door and the save station.
 		Th.log_terminal(k, LOG_AT, PI / 2, "log_last", true).name = "LastLog"

@@ -42,7 +42,8 @@ const TIPS := {
 	"bomb": "Press {fire} to lay a bomb",
 	"stand": "Press {ball} to stand up",
 	# hull breach
-	"grapple": "Press {jump} to jump, then hold {lock} to grapple",
+	"grapple": "Hold {lock} on the anchor and step off the edge",
+	"grapple_drop": "Let go of {lock} to drop",
 	# armory
 	"missile": "Press {missile} to fire a missile",
 	"restock": "Step into the light for missiles",

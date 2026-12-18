@@ -145,6 +145,8 @@ func _on_flag(n: String, value: bool) -> void:
 		var d := _door("DL1")
 		if d != null:
 			game.world.request_open(d)
+	elif n == "lv_gun_dead" and scene == "" and not game.flag("lv_escape"):
+		_mark()                          # the gun stays dead if you die in the boss fight without having saved
 
 func _on_room(id: String, first: bool) -> void:
 	_room = id
@@ -413,16 +415,22 @@ func _want_tip(id: String, p: Vector3, esc: bool, delta: float) -> String:
 				return "bomb" if p.x < -26.0 else ""                                      # at the bolted grate
 			return "stand" if p.x > -12.4 and p.z < -57.0 else ""                         # out of the far end
 		"lv_breach":
-			if not pl.grappling and p.x < -28.0 and p.z < -85.5:
-				return "grapple"                                                          # on the stub that faces the far deck
+			if pl.grappling:
+				return "grapple_drop"
+			if p.y > 4.0 and p.x < -28.0 and p.x > -36.0 and p.z < -87.0:
+				return "grapple"                                                          # on the catwalk that points at the anchor
 			return ""
 		"lv_chapel":
 			var gun: Node = _node("lv_chapel", "Sentry")
 			if gun != null and not gun.dead and (gun.seen or p.z < -70.0):
 				return "missile" if pl.missiles > 0 else "restock"
+			# The gun is gone (or you walked the other way first): the save
+			# station. Once the gun is gone the prompt shows anywhere in the
+			# room until you have saved, so nobody walks into the boss unsaved
+			# without having been told (Tom: "That's what the save rooms are for").
 			if not State.is_taken("lv_chapel:saved"):
 				var st: Node = _node("lv_chapel", "SaveStation")
-				if st != null and st.global_position.distance_to(pl.global_position) < 7.0:
+				if st != null and (game.flag("lv_gun_dead") or st.global_position.distance_to(pl.global_position) < 7.0):
 					return "save"
 			return ""
 	return ""
@@ -435,7 +443,7 @@ func _escape_tip(id: String, p: Vector3, delta: float) -> String:
 		if p.z < -92.4 and not State.is_taken("lv_spine:shutter"):
 			zone = "shutter"
 			tip = "missile" if pl.missiles > 0 else "locker"
-		elif p.z > -82.5 and p.z < -75.0 and not pl.grappling:
+		elif p.z > -82.5 and p.z < -74.0 and not pl.grappling:
 			zone = "tear"
 			tip = "grapple"
 		elif p.z > -66.0 and p.z < -59.6 and not pl.morphed:

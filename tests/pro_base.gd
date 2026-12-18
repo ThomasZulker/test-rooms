@@ -165,20 +165,27 @@ func jump_toward(p: Vector3, hold_s := 0.3, run_s := 0.25) -> void:
 ## at `far` (the middle of the far edge, world), jump where the floor ends,
 ## lock on (LT) in the air, hold until `past` metres beyond the far edge and
 ## still moving that way, let go, land. Returns {latched, fell, pos, t}.
-func swing(from: Vector3, far: Vector3, past := 1.0, timeout := 9.0, lock_at := 0.1) -> Dictionary:
+## lock_at < 0: LT is held from the start, on the ground, before walking.
+## jump false: no jump at all, the player just walks off the end.
+func swing(from: Vector3, far: Vector3, past := 1.0, timeout := 9.0, lock_at := 0.1, jump := true) -> Dictionary:
 	put(from)
 	face(far)
 	await frames(12)
 	var dirh: Vector3 = far - from
 	dirh.y = 0.0
 	dirh = dirh.normalized()
+	if lock_at < 0.0:
+		press("lock")
+		await frames(12)
 	press("move_forward")
 	var n := 300
 	while n > 0 and floor_y(pl.global_position + dirh * 0.5 + Vector3(0, 0.5, 0)) > pl.global_position.y - 1.0:
 		n -= 1
-		face(far)
+		if lock_at >= 0.0:
+			face(far)
 		await frames(1)
-	press("jump")
+	if jump:
+		press("jump")
 	var t := 0.0
 	var latched := false
 	var let_go := false
@@ -377,7 +384,10 @@ func check(ok: bool, what: String) -> bool:
 ##    room's side (you can stand there and shoot it).
 ## blocked_ok: doors of this room that something stands in front of on
 ## purpose (wreckage that a lesson has you blow apart): no clear-shot check.
-func standard_checks(room_id: String, low_ok := [], blocked_ok := []) -> void:
+## guard_ok: scan names of enemies that stand guard at a door on purpose (a
+## gun in front of a hatch that is locked while the gun stands: nobody comes
+## in by that door while it is there, which is what the 8 m rule is for).
+func standard_checks(room_id: String, low_ok := [], blocked_ok := [], guard_ok := []) -> void:
 	var root: Node = room(room_id)
 	for n in get_tree().get_nodes_in_group("scannable"):
 		if not root.is_ancestor_of(n) or n.get("scan_name") in low_ok:
@@ -392,7 +402,7 @@ func standard_checks(room_id: String, low_ok := [], blocked_ok := []) -> void:
 		if d.a != room_id and d.b != room_id:
 			continue
 		for n in get_tree().get_nodes_in_group("enemies"):
-			if root.is_ancestor_of(n):
+			if root.is_ancestor_of(n) and not (n.get("scan_name") in guard_ok and d.lock != ""):
 				check(n.global_position.distance_to(d.pos) >= 8.0, "enemy '%s' starts %.1f m from door %s (min 8)" % [n.get("scan_name"), n.global_position.distance_to(d.pos), d.id])
 		var into := Vector3.ZERO      # unit vector from the door into this room
 		var c: Vector3 = P.info(room_id).space[0].get_center()
