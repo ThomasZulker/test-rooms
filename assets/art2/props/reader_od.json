@@ -1,0 +1,46 @@
+{
+ "name": "reader_od",
+ "fx": [],
+ "stats": {
+  "Body": {
+   "main_tris": 926,
+   "decal_tris": 0,
+   "mats": {
+    "od_trim": 926
+   }
+  },
+  "ArmR": {
+   "main_tris": 240,
+   "decal_tris": 0,
+   "mats": {
+    "od_trim": 240
+   }
+  },
+  "Muzzle": {
+   "main_tris": 8,
+   "decal_tris": 0,
+   "mats": {
+    "glow_ffffff_2": 8
+   }
+  },
+  "Slit": {
+   "main_tris": 2,
+   "decal_tris": 0,
+   "mats": {
+    "glow_ffffff_2": 2
+   }
+  }
+ },
+ "nodes": [
+  "Body",
+  "ArmR",
+  "Muzzle",
+  "Slit"
+ ],
+ "faces": "-z",
+ "shoulder": [
+  0.42,
+  1.4,
+  0.0
+ ]
+}
